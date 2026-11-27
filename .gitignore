@@ -1,0 +1,25 @@
+# Dependencias
+node_modules/
+
+# Compilación de Vite
+dist/
+*.tsbuildinfo
+
+# Variables de entorno y secretos (solo se versiona el .example)
+.env
+.env.*
+!.env.example
+
+# Pruebas
+coverage/
+playwright-report/
+test-results/
+
+# Depuración
+npm-debug.*
+
+# macOS
+.DS_Store
+
+# Configuracion local de Claude Code
+.claude/settings.local.json

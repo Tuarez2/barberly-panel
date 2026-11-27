@@ -1,0 +1,166 @@
+/* Tema del panel (D-26, api/docs/identidad-visual.md §2, §3, §4 y §10): mismos tokens que la app,
+   como variables CSS. Si cambia un valor, se cambia en identidad-visual.md, en Figma y en colores.ts
+   (tema.prueba.ts compara ambos). Modo claro por defecto; el oscuro sigue al sistema. */
+@import 'tailwindcss';
+
+@theme {
+  /* Solo la paleta de la marca: sin los colores por defecto de Tailwind. */
+  --color-*: initial;
+
+  --color-fondo: #f4efe6;
+  --color-superficie: #fbf8f2;
+  --color-tinta: #1b1a17;
+  --color-texto-secundario: #5c574e;
+  --color-borde: #ddd5c6;
+  --color-primario: #9e2a2b;
+  --color-primario-presionado: #7f1f20;
+  --color-sobre-primario: #f4efe6;
+  --color-texto-primario: #9e2a2b;
+  --color-acento: #b08d57;
+  --color-acento-texto: #7a5e2e;
+  --color-exito: #2f6b3f;
+  --color-error: #b3261e;
+  --color-aviso: #7a5e2e;
+  --color-velo: #1b1a17;
+  --color-calor1: #f2d7d4;
+  --color-calor2: #e8ada7;
+  --color-calor3: #d47c76;
+  --color-calor4: #b24743;
+  --color-calor5: #7f2021;
+
+  --font-titulo: 'Fraunces', ui-serif, Georgia, serif;
+  --font-cuerpo: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-cuerpo);
+
+  --radius-chico: 8px;
+  --radius-boton: 12px;
+  --radius-tarjeta: 16px;
+  --radius-total: 999px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-fondo: #161512;
+    --color-superficie: #211f1b;
+    --color-tinta: #f4efe6;
+    --color-texto-secundario: #b5ae9f;
+    --color-borde: #34312b;
+    --color-primario: #b3262e;
+    --color-primario-presionado: #8f1f25;
+    --color-sobre-primario: #f4efe6;
+    --color-texto-primario: #d9544f;
+    --color-acento: #c9a56b;
+    --color-acento-texto: #c9a56b;
+    --color-exito: #5db27a;
+    --color-error: #f0716a;
+    --color-aviso: #c9a56b;
+    --color-velo: #000000;
+    --color-calor1: #442321;
+    --color-calor2: #773733;
+    --color-calor3: #ad4b47;
+    --color-calor4: #d66f69;
+    --color-calor5: #f19e97;
+  }
+}
+
+/* Nombres que usan los componentes de shadcn/ui, apuntando a la paleta. Sin sombras difusas (§4):
+   al adaptar un componente se quitan sus shadow-*. */
+@theme inline {
+  --color-background: var(--color-fondo);
+  --color-foreground: var(--color-tinta);
+  --color-card: var(--color-superficie);
+  --color-card-foreground: var(--color-tinta);
+  --color-popover: var(--color-superficie);
+  --color-popover-foreground: var(--color-tinta);
+  --color-primary: var(--color-primario);
+  --color-primary-foreground: var(--color-sobre-primario);
+  --color-secondary: var(--color-superficie);
+  --color-secondary-foreground: var(--color-tinta);
+  --color-muted: var(--color-superficie);
+  --color-muted-foreground: var(--color-texto-secundario);
+  --color-accent: var(--color-borde);
+  --color-accent-foreground: var(--color-tinta);
+  --color-destructive: var(--color-error);
+  --color-border: var(--color-borde);
+  --color-input: var(--color-borde);
+  --color-ring: var(--color-primario);
+
+  --radius-sm: var(--radius-chico);
+  --radius-md: var(--radius-chico);
+  --radius-lg: var(--radius-boton);
+  --radius-xl: var(--radius-tarjeta);
+}
+
+/* Estilos de texto (§3). Tamanos en rem sobre 16 px. */
+@utility titulo-grande {
+  font-family: var(--font-titulo);
+  font-weight: 700;
+  font-size: 2rem;
+  line-height: 2.375rem;
+}
+
+@utility titulo {
+  font-family: var(--font-titulo);
+  font-weight: 700;
+  font-size: 1.5rem;
+  line-height: 1.875rem;
+}
+
+@utility subtitulo {
+  font-family: var(--font-titulo);
+  font-weight: 600;
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+}
+
+@utility cuerpo {
+  font-family: var(--font-cuerpo);
+  font-weight: 400;
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+
+@utility cuerpo-fuerte {
+  font-family: var(--font-cuerpo);
+  font-weight: 600;
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+
+@utility texto-chico {
+  font-family: var(--font-cuerpo);
+  font-weight: 400;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+@utility etiqueta {
+  font-family: var(--font-cuerpo);
+  font-weight: 600;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+@utility cifra {
+  font-family: var(--font-cuerpo);
+  font-weight: 600;
+  font-size: 1.5rem;
+  line-height: 1.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-borde);
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-fondo);
+    color: var(--color-tinta);
+    font-family: var(--font-cuerpo);
+    -webkit-font-smoothing: antialiased;
+  }
+}
