@@ -1,0 +1,23 @@
+/// <reference types="vitest/config" />
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vite';
+
+// D-10: panel del propietario. El alias @ apunta a src/, igual que en components.json.
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+  resolve: {
+    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+  },
+  test: {
+    environment: 'jsdom',
+    include: ['src/**/*.prueba.{ts,tsx}'],
+    setupFiles: ['./src/pruebas/configurar-pruebas.ts'],
+    // tema.prueba.ts lee estilos.css?raw; sin esto Vitest lo reemplaza por un texto vacio.
+    css: { include: [/estilos\.css/] },
+    restoreMocks: true,
+    unstubEnvs: true,
+    unstubGlobals: true,
+  },
+});
