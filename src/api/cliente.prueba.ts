@@ -94,4 +94,77 @@ describe('Cliente HTTP (T1.18)', () => {
     );
     expect(cabeceras).toEqual(['Bearer viejo', 'Bearer nuevo']);
   });
+
+  it('D-17: dos solicitudes con TOKEN_VENCIDO esperan una sola renovacion', async () => {
+    let token = 'viejo';
+    let terminarRenovacion: (valor: boolean) => void = () => undefined;
+    const renovarSesion = vi.fn(
+      () =>
+        new Promise<boolean>((resolver) => {
+          terminarRenovacion = (valor) => {
+            token = 'nuevo';
+            resolver(valor);
+          };
+        }),
+    );
+    configurarCliente({ obtenerTokenAcceso: () => token, renovarSesion });
+    fetchFalso.mockImplementation(async (_url, init) => {
+      const autorizacion = (init?.headers as Record<string, string>).Authorization;
+      return autorizacion === 'Bearer nuevo'
+        ? respuestaJson({ datos: { ok: true } }, 200)
+        : respuestaJson({ error: { codigo: 'TOKEN_VENCIDO', mensaje: 'Vencido' } }, 401);
+    });
+
+    const primera = pedir('/usuarios/yo', { autenticado: true });
+    const segunda = pedir('/barberias/b1/agenda', { autenticado: true });
+    await vi.waitFor(() => expect(fetchFalso).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(renovarSesion).toHaveBeenCalled());
+    terminarRenovacion(true);
+
+    await expect(Promise.all([primera, segunda])).resolves.toHaveLength(2);
+    expect(renovarSesion).toHaveBeenCalledOnce();
+  });
+
+  it('D-12: si la renovacion se rechaza avisa que la sesion no sirve y no repite', async () => {
+    const alSesionInvalida = vi.fn();
+    configurarCliente({
+      obtenerTokenAcceso: () => 'viejo',
+      renovarSesion: async () => false,
+      alSesionInvalida,
+    });
+    fetchFalso.mockResolvedValue(
+      respuestaJson({ error: { codigo: 'TOKEN_VENCIDO', mensaje: 'Vencido' } }, 401),
+    );
+
+    await expect(pedir('/usuarios/yo', { autenticado: true })).rejects.toMatchObject({
+      codigo: 'TOKEN_VENCIDO',
+    });
+    expect(fetchFalso).toHaveBeenCalledOnce();
+    expect(alSesionInvalida).toHaveBeenCalledOnce();
+  });
+
+  it('D-12: solo AUTENTICACION_REQUERIDA invalida la sesion; la red o un 500 no', async () => {
+    const alSesionInvalida = vi.fn();
+    configurarCliente({ obtenerTokenAcceso: () => 't', alSesionInvalida });
+
+    fetchFalso.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await expect(pedir('/usuarios/yo', { autenticado: true })).rejects.toMatchObject({
+      codigo: 'SIN_CONEXION',
+    });
+    fetchFalso.mockResolvedValueOnce(
+      respuestaJson({ error: { codigo: 'INTERNO', mensaje: 'Error' } }, 500),
+    );
+    await expect(pedir('/usuarios/yo', { autenticado: true })).rejects.toMatchObject({
+      codigo: 'INTERNO',
+    });
+    expect(alSesionInvalida).not.toHaveBeenCalled();
+
+    fetchFalso.mockResolvedValueOnce(
+      respuestaJson({ error: { codigo: 'AUTENTICACION_REQUERIDA', mensaje: 'No' } }, 401),
+    );
+    await expect(pedir('/usuarios/yo', { autenticado: true })).rejects.toMatchObject({
+      codigo: 'AUTENTICACION_REQUERIDA',
+    });
+    expect(alSesionInvalida).toHaveBeenCalledOnce();
+  });
 });
