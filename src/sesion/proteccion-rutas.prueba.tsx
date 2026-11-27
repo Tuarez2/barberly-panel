@@ -1,0 +1,229 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  crearApiFalsa,
+  errorApi,
+  json,
+  perfil,
+  RENOVACION_GUARDADA,
+  RENOVACION_NUEVA,
+  sinRed,
+} from '@/pruebas/api-falsa';
+import { renderizarPanel, rutaActual } from '@/pruebas/renderizar';
+
+import { CLAVE_RENOVACION } from './almacen-sesion';
+import { PLAZO_CIERRE_MS } from './proveedor-sesion';
+
+// Panel abierto con un token de renovacion guardado que la API acepta.
+function conSesionGuardada(roles: ('PROPIETARIO' | 'BARBERO')[]) {
+  const api = crearApiFalsa();
+  localStorage.setItem(CLAVE_RENOVACION, RENOVACION_GUARDADA);
+  api.responder('POST /autenticacion/renovar', () =>
+    json({ datos: { tokenAcceso: 'acceso-nuevo', tokenRenovacion: RENOVACION_NUEVA } }),
+  );
+  api.responder('GET /usuarios/yo', () => json({ datos: perfil(roles) }));
+  return api;
+}
+
+describe('Proteccion de rutas y sesion al abrir el panel (HU-AUT-02, AUT-08, D-12)', () => {
+  it('sin sesion, / lleva a /iniciar-sesion', async () => {
+    const api = crearApiFalsa();
+    const { enrutador } = renderizarPanel('/');
+
+    expect(await screen.findByRole('heading', { name: 'Qué bueno verte' })).toBeInTheDocument();
+    expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
+    expect(api.fetch).not.toHaveBeenCalled();
+  });
+
+  it('HU-AUT-02: con una sesion vigente, al reabrir renueva, pide /usuarios/yo y sigue dentro', async () => {
+    const api = conSesionGuardada(['PROPIETARIO']);
+    const { enrutador } = renderizarPanel('/');
+
+    expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
+    expect(rutaActual(enrutador)).toBe('/');
+    expect(api.solicitudes('POST /autenticacion/renovar')).toHaveLength(1);
+    expect(api.solicitudes('GET /usuarios/yo')[0]?.autorizacion).toBe('Bearer acceso-nuevo');
+    expect(localStorage.getItem(CLAVE_RENOVACION)).toBe(RENOVACION_NUEVA);
+    expect(JSON.stringify({ ...localStorage })).not.toContain('acceso-nuevo');
+  });
+
+  it('HU-AUT-02: con el token de renovacion revocado pide iniciar sesion y borra la sesion', async () => {
+    const api = crearApiFalsa();
+    localStorage.setItem(CLAVE_RENOVACION, RENOVACION_GUARDADA);
+    api.responder('POST /autenticacion/renovar', () => errorApi('AUTENTICACION_REQUERIDA', 401));
+    const { enrutador } = renderizarPanel('/');
+
+    expect(await screen.findByRole('heading', { name: 'Qué bueno verte' })).toBeInTheDocument();
+    expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
+    expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
+  });
+
+  it('D-12: un error de red al abrir no borra la sesion y deja reintentar', async () => {
+    const api = conSesionGuardada(['PROPIETARIO']);
+    api.responder('POST /autenticacion/renovar', sinRed, () =>
+      json({ datos: { tokenAcceso: 'acceso-nuevo', tokenRenovacion: RENOVACION_NUEVA } }),
+    );
+    renderizarPanel('/');
+
+    expect(
+      await screen.findByText('No hay conexión. Revisa tu internet e intenta de nuevo.'),
+    ).toBeInTheDocument();
+    expect(localStorage.getItem(CLAVE_RENOVACION)).toBe(RENOVACION_GUARDADA);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
+  });
+
+  it('AUT-03: desde el error al abrir se puede cerrar la sesion', async () => {
+    const api = conSesionGuardada(['PROPIETARIO']);
+    api.responder('POST /autenticacion/renovar', sinRed);
+    api.responder('POST /autenticacion/cerrar-sesion', sinRed);
+    const { enrutador } = renderizarPanel('/');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
+
+    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+    expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
+    expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
+  });
+
+  it('D-12: un 500 al abrir no borra la sesion', async () => {
+    const api = conSesionGuardada(['PROPIETARIO']);
+    api.responder('POST /autenticacion/renovar', () => errorApi('INTERNO', 500));
+    renderizarPanel('/');
+
+    expect(
+      await screen.findByText('Algo salió mal de nuestro lado. Intenta de nuevo.'),
+    ).toBeInTheDocument();
+    expect(localStorage.getItem(CLAVE_RENOVACION)).toBe(RENOVACION_GUARDADA);
+  });
+
+  it('D-12: un error de red en /usuarios/yo no borra la sesion', async () => {
+    const api = conSesionGuardada(['PROPIETARIO']);
+    api.responder('GET /usuarios/yo', sinRed);
+    renderizarPanel('/');
+
+    expect(
+      await screen.findByText('No hay conexión. Revisa tu internet e intenta de nuevo.'),
+    ).toBeInTheDocument();
+    expect(localStorage.getItem(CLAVE_RENOVACION)).toBe(RENOVACION_NUEVA);
+  });
+
+  it('HU-AUT-02: un usuario sin membresia PROPIETARIO ve Sin acceso y no llega a /', async () => {
+    conSesionGuardada(['BARBERO']);
+    const { enrutador } = renderizarPanel('/');
+
+    expect(
+      await screen.findByRole('heading', { name: 'Este panel es para propietarios' }),
+    ).toBeInTheDocument();
+    expect(rutaActual(enrutador)).toBe('/sin-acceso');
+    expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Hola/ })).not.toBeInTheDocument();
+  });
+
+  it('un propietario que abre /sin-acceso entra a /', async () => {
+    conSesionGuardada(['PROPIETARIO']);
+    const { enrutador } = renderizarPanel('/sin-acceso');
+
+    expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
+    expect(rutaActual(enrutador)).toBe('/');
+  });
+
+  it('sin sesion, /sin-acceso lleva a /iniciar-sesion', async () => {
+    crearApiFalsa();
+    const { enrutador } = renderizarPanel('/sin-acceso');
+
+    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+    expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
+  });
+
+  it('con sesion, /iniciar-sesion entra a /', async () => {
+    conSesionGuardada(['PROPIETARIO']);
+    const { enrutador } = renderizarPanel('/iniciar-sesion');
+
+    await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
+    expect(rutaActual(enrutador)).toBe('/');
+  });
+
+  it('D-05: si /usuarios/yo responde AUTENTICACION_REQUERIDA, borra la sesion y pide iniciarla', async () => {
+    const api = conSesionGuardada(['PROPIETARIO']);
+    api.responder('GET /usuarios/yo', () => errorApi('AUTENTICACION_REQUERIDA', 401));
+    const { enrutador } = renderizarPanel('/');
+
+    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+    expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
+    expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
+  });
+});
+
+describe('Cerrar sesion (AUT-03)', () => {
+  it('envia el token de renovacion a cerrar-sesion, borra la sesion y vuelve a /iniciar-sesion', async () => {
+    const api = conSesionGuardada(['PROPIETARIO']);
+    api.responder('POST /autenticacion/cerrar-sesion', () => new Response(null, { status: 204 }));
+    const { enrutador } = renderizarPanel('/');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
+
+    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+    expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
+    const [cierre] = api.solicitudes('POST /autenticacion/cerrar-sesion');
+    expect(cierre?.cuerpo).toEqual({ tokenRenovacion: RENOVACION_NUEVA });
+    expect(cierre?.autorizacion).toBe('Bearer acceso-nuevo');
+    expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
+  });
+
+  it('borra la sesion local aunque falle la red', async () => {
+    const api = conSesionGuardada(['BARBERO']);
+    api.responder('POST /autenticacion/cerrar-sesion', sinRed);
+    const { enrutador } = renderizarPanel('/');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
+
+    await waitFor(() => expect(rutaActual(enrutador)).toBe('/iniciar-sesion'));
+    expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
+  });
+
+  it('si la API no responde, borra la sesion local al vencer el plazo', async () => {
+    const api = conSesionGuardada(['PROPIETARIO']);
+    api.responder('POST /autenticacion/cerrar-sesion', () => new Promise<Response>(() => {}));
+    const { enrutador } = renderizarPanel('/');
+    const boton = await screen.findByRole('button', { name: 'Cerrar sesión' });
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      fireEvent.click(boton);
+      await vi.advanceTimersByTimeAsync(PLAZO_CIERRE_MS - 1);
+      expect(localStorage.getItem(CLAVE_RENOVACION)).toBe(RENOVACION_NUEVA);
+      await vi.advanceTimersByTimeAsync(1);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+    expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
+    expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
+  });
+
+  it('si el token de acceso vencio, cierra tambien el token rotado al renovar', async () => {
+    const api = conSesionGuardada(['PROPIETARIO']);
+    const rotado = 'z'.repeat(43);
+    api.responder(
+      'POST /autenticacion/cerrar-sesion',
+      () => errorApi('TOKEN_VENCIDO', 401),
+      () => new Response(null, { status: 204 }),
+    );
+    renderizarPanel('/');
+    await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
+    api.responder('POST /autenticacion/renovar', () =>
+      json({ datos: { tokenAcceso: 'acceso-otro', tokenRenovacion: rotado } }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+
+    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+    const cuerpos = api.solicitudes('POST /autenticacion/cerrar-sesion').map((s) => s.cuerpo);
+    expect(cuerpos.at(-1)).toEqual({ tokenRenovacion: rotado });
+    expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
+  });
+});
