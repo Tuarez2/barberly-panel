@@ -1,10 +1,12 @@
 // Proteccion de rutas del panel (HU-AUT-02, AUT-08, D-10): sin sesion → /iniciar-sesion; con
 // sesion y sin membresia PROPIETARIO → /sin-acceso; con PROPIETARIO → la administracion.
+import { useEffect } from 'react';
 import { Navigate, Outlet } from 'react-router';
 
 import { EstadoCarga } from '@/pantallas/estado-carga';
 import { EstadoError } from '@/pantallas/estado-error';
 
+import { useBarberiaActiva } from './barberia-activa';
 import { useSesion } from './proveedor-sesion';
 
 type Acceso = 'cargando' | 'error' | 'sin-sesion' | 'propietario' | 'sin-propietario';
@@ -29,6 +31,30 @@ export function SoloPropietario() {
   if (acceso === 'error') return <EstadoError error={error} alReintentar={reintentar} />;
   if (acceso === 'sin-sesion') return <Navigate to="/iniciar-sesion" replace />;
   if (acceso === 'sin-propietario') return <Navigate to="/sin-acceso" replace />;
+  return <Outlet />;
+}
+
+// AUT-09: rutas que trabajan sobre una barberia (van dentro de SoloPropietario). Con varias y
+// ninguna elegida → /elegir-barberia. La que se eligio sola (una, o la primera por nombre si la
+// guardada ya no aparece) se guarda para las proximas visitas.
+export function ConBarberiaActiva() {
+  const { resultado, elegir } = useBarberiaActiva();
+  const { membresiaGuardadaId } = useSesion();
+  const elegidaId = resultado.estado === 'elegida' ? resultado.membresia.id : null;
+  useEffect(() => {
+    if (elegidaId && elegidaId !== membresiaGuardadaId) elegir(elegidaId);
+  }, [elegidaId, membresiaGuardadaId, elegir]);
+  if (resultado.estado === 'elegir') return <Navigate to="/elegir-barberia" replace />;
+  if (resultado.estado === 'ninguna') return <Navigate to="/sin-acceso" replace />;
+  return <Outlet />;
+}
+
+// /registrar-barberia (AUT-10, D-13): cualquier usuario con sesion, sea o no propietario.
+export function ConSesion() {
+  const { acceso, error, reintentar } = useAcceso();
+  if (acceso === 'cargando') return <EstadoCarga />;
+  if (acceso === 'error') return <EstadoError error={error} alReintentar={reintentar} />;
+  if (acceso === 'sin-sesion') return <Navigate to="/iniciar-sesion" replace />;
   return <Outlet />;
 }
 
