@@ -1,0 +1,107 @@
+// API falsa para las pruebas: responde por "METODO /ruta" (sin /api/v1). Cada respuesta encolada se
+// usa una vez; la ultima se repite.
+import { vi } from 'vitest';
+
+export interface Solicitud {
+  cuerpo: unknown;
+  autorizacion: string | undefined;
+}
+
+type Manejador = (solicitud: Solicitud) => Response | Promise<Response>;
+
+export function json(cuerpo: unknown, status = 200): Response {
+  return new Response(JSON.stringify(cuerpo), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+export function errorApi(codigo: string, status: number, detalles?: unknown): Response {
+  return json({ error: { codigo, mensaje: codigo, detalles } }, status);
+}
+
+export function sinRed(): never {
+  throw new TypeError('Failed to fetch');
+}
+
+export function crearApiFalsa() {
+  const manejadores = new Map<string, Manejador[]>();
+  const solicitudes = new Map<string, Solicitud[]>();
+
+  const fetchFalso = vi.fn<typeof fetch>(async (entrada, init) => {
+    const ruta = new URL(String(entrada)).pathname.replace(/^\/api\/v1/, '');
+    const clave = `${init?.method ?? 'GET'} ${ruta}`;
+    const cabeceras = (init?.headers ?? {}) as Record<string, string>;
+    const solicitud: Solicitud = {
+      cuerpo: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+      autorizacion: cabeceras.Authorization,
+    };
+    solicitudes.set(clave, [...(solicitudes.get(clave) ?? []), solicitud]);
+    const cola = manejadores.get(clave);
+    const manejador = cola && cola.length > 1 ? cola.shift() : cola?.[0];
+    if (!manejador) throw new Error(`Sin respuesta falsa para ${clave}`);
+    return manejador(solicitud);
+  });
+
+  vi.stubEnv('VITE_URL_API', 'http://api.prueba');
+  vi.stubGlobal('fetch', fetchFalso);
+
+  return {
+    fetch: fetchFalso,
+    responder(clave: string, ...respuestas: Manejador[]) {
+      manejadores.set(clave, respuestas);
+    },
+    solicitudes: (clave: string): Solicitud[] => solicitudes.get(clave) ?? [],
+  };
+}
+
+export const usuario = {
+  id: '6f1c2a40-0000-4000-8000-000000000001',
+  nombre: 'Ana Pérez',
+  correo: 'ana@correo.com',
+  telefono: '+593991234567',
+};
+
+export function perfil(roles: ('PROPIETARIO' | 'BARBERO')[]) {
+  return {
+    ...usuario,
+    consentimientoIaEn: null,
+    membresias: roles.map((rol, indice) => ({
+      id: `6f1c2a40-0000-4000-8000-00000000010${indice}`,
+      rol,
+      barberoId: null,
+      barberia: { id: `6f1c2a40-0000-4000-8000-00000000020${indice}`, nombre: 'Corte Fino' },
+    })),
+  };
+}
+
+// Tokens de renovacion con la forma real (43 caracteres en base64url).
+export const RENOVACION_GUARDADA = 'r'.repeat(43);
+export const RENOVACION_NUEVA = 'n'.repeat(43);
+
+// Membresia con nombre de barberia propio (AUT-09: se ordenan por nombre).
+export function membresia(rol: 'PROPIETARIO' | 'BARBERO', nombre: string, numero: number) {
+  const sufijo = String(numero).padStart(2, '0');
+  return {
+    id: `6f1c2a40-0000-4000-8000-0000000003${sufijo}`,
+    rol,
+    barberoId: rol === 'BARBERO' ? `6f1c2a40-0000-4000-8000-0000000005${sufijo}` : null,
+    barberia: { id: `6f1c2a40-0000-4000-8000-0000000004${sufijo}`, nombre },
+  };
+}
+
+export function perfilCon(membresias: ReturnType<typeof membresia>[]) {
+  return { ...usuario, consentimientoIaEn: null, membresias };
+}
+
+// Sesion guardada que la API renueva; GET /usuarios/yo responde con los perfiles en orden (el ultimo
+// se repite).
+export function conSesionGuardada(...perfiles: unknown[]) {
+  const api = crearApiFalsa();
+  localStorage.setItem('barberly.tokenRenovacion', RENOVACION_GUARDADA);
+  api.responder('POST /autenticacion/renovar', () =>
+    json({ datos: { tokenAcceso: 'acceso-nuevo', tokenRenovacion: RENOVACION_NUEVA } }),
+  );
+  api.responder('GET /usuarios/yo', ...perfiles.map((datos) => () => json({ datos })));
+  return api;
+}
