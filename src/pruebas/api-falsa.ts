@@ -78,3 +78,30 @@ export function perfil(roles: ('PROPIETARIO' | 'BARBERO')[]) {
 // Tokens de renovacion con la forma real (43 caracteres en base64url).
 export const RENOVACION_GUARDADA = 'r'.repeat(43);
 export const RENOVACION_NUEVA = 'n'.repeat(43);
+
+// Membresia con nombre de barberia propio (AUT-09: se ordenan por nombre).
+export function membresia(rol: 'PROPIETARIO' | 'BARBERO', nombre: string, numero: number) {
+  const sufijo = String(numero).padStart(2, '0');
+  return {
+    id: `6f1c2a40-0000-4000-8000-0000000003${sufijo}`,
+    rol,
+    barberoId: rol === 'BARBERO' ? `6f1c2a40-0000-4000-8000-0000000005${sufijo}` : null,
+    barberia: { id: `6f1c2a40-0000-4000-8000-0000000004${sufijo}`, nombre },
+  };
+}
+
+export function perfilCon(membresias: ReturnType<typeof membresia>[]) {
+  return { ...usuario, consentimientoIaEn: null, membresias };
+}
+
+// Sesion guardada que la API renueva; GET /usuarios/yo responde con los perfiles en orden (el ultimo
+// se repite).
+export function conSesionGuardada(...perfiles: unknown[]) {
+  const api = crearApiFalsa();
+  localStorage.setItem('barberly.tokenRenovacion', RENOVACION_GUARDADA);
+  api.responder('POST /autenticacion/renovar', () =>
+    json({ datos: { tokenAcceso: 'acceso-nuevo', tokenRenovacion: RENOVACION_NUEVA } }),
+  );
+  api.responder('GET /usuarios/yo', ...perfiles.map((datos) => () => json({ datos })));
+  return api;
+}

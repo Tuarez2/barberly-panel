@@ -13,20 +13,21 @@ import {
 } from '@/componentes/ui/form';
 import { Input } from '@/componentes/ui/input';
 
-type Props<T extends FieldValues> = {
-  control: Control<T>;
+// S: valores tras el resolver (Zod puede transformarlos, p. ej. '' → null).
+type Props<T extends FieldValues, S extends FieldValues> = {
+  control: Control<T, unknown, S>;
   nombre: FieldPath<T>;
   etiqueta: string;
   ayuda?: string;
 } & Omit<ComponentProps<'input'>, 'name' | 'value' | 'onChange' | 'onBlur' | 'ref'>;
 
-export function CampoTexto<T extends FieldValues>({
+export function CampoTexto<T extends FieldValues, S extends FieldValues = T>({
   control,
   nombre,
   etiqueta,
   ayuda,
   ...propiedades
-}: Props<T>) {
+}: Props<T, S>) {
   return (
     <FormField
       control={control}

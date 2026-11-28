@@ -15,6 +15,7 @@ import { configurarCliente, renovarSesion } from '@/api/cliente';
 import type { DatosSesion, PerfilUsuario } from '@/api/contrato';
 
 import { almacenSesion, renovarTokens } from './almacen-sesion';
+import { almacenBarberiaActiva } from './almacen-barberia-activa';
 
 // 'error': la renovacion al abrir fallo por red o servidor; la sesion sigue guardada.
 export type EstadoSesion = 'cargando' | 'error' | 'sin-sesion' | 'con-sesion';
@@ -29,6 +30,11 @@ export interface Sesion {
   entrar: (datos: DatosSesion) => void;
   salir: () => Promise<void>;
   reintentar: () => void;
+  // Vuelve a pedir GET /usuarios/yo (p. ej., tras registrar una barberia, AUT-10).
+  recargarPerfil: () => Promise<PerfilUsuario>;
+  // AUT-09: id de la membresia elegida, guardado en localStorage; la valida useBarberiaActiva.
+  membresiaGuardadaId: string | null;
+  guardarMembresia: (id: string) => void;
 }
 
 const CLAVE_PERFIL = ['perfil'] as const;
@@ -48,13 +54,22 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
   );
   const [errorInicio, setErrorInicio] = useState<unknown>(null);
   const [intento, setIntento] = useState(0);
+  const [membresiaGuardadaId, setMembresiaGuardadaId] = useState(almacenBarberiaActiva.leer);
 
-  // D-12: borra la sesion local (memoria y localStorage) y lo que se consulto con ella.
+  // AUT-09: la barberia activa guardada es de quien tenia la sesion; otro usuario no la hereda.
+  const olvidarBarberia = useCallback(() => {
+    almacenBarberiaActiva.limpiar();
+    setMembresiaGuardadaId(null);
+  }, []);
+
+  // D-12, AUT-09: borra la sesion local (memoria y localStorage), la barberia activa guardada y lo
+  // que se consulto con ella.
   const olvidar = useCallback(() => {
     almacenSesion.limpiar();
+    olvidarBarberia();
     clienteConsultas.clear();
     setEstado('sin-sesion');
-  }, [clienteConsultas]);
+  }, [clienteConsultas, olvidarBarberia]);
 
   // Va antes de la renovacion inicial: los efectos corren en orden.
   useEffect(() => {
@@ -72,7 +87,10 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
     let activo = true;
     renovarSesion().then(
       (renovada) => {
-        if (activo) setEstado(renovada ? 'con-sesion' : 'sin-sesion');
+        if (!activo) return;
+        // Sin sesion que recuperar (rechazada o sin token): tampoco queda su barberia activa.
+        if (!renovada) olvidarBarberia();
+        setEstado(renovada ? 'con-sesion' : 'sin-sesion');
       },
       (error: unknown) => {
         if (!activo) return;
@@ -83,7 +101,7 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
     return () => {
       activo = false;
     };
-  }, [intento]);
+  }, [intento, olvidarBarberia]);
 
   // AUT-08: las membresias deciden a donde entra.
   const consultaPerfil = useQuery({
@@ -97,11 +115,12 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
   const entrar = useCallback(
     (datos: DatosSesion) => {
       almacenSesion.guardar(datos);
+      olvidarBarberia();
       clienteConsultas.removeQueries({ queryKey: CLAVE_PERFIL });
       setErrorInicio(null);
       setEstado('con-sesion');
     },
-    [clienteConsultas],
+    [clienteConsultas, olvidarBarberia],
   );
 
   // AUT-03: revoca esta sesion en el servidor y la borra aqui aunque falle la red o la API no
@@ -129,6 +148,23 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
     olvidar();
   }, [olvidar]);
 
+  const guardarMembresia = useCallback((id: string) => {
+    almacenBarberiaActiva.guardar(id);
+    setMembresiaGuardadaId(id);
+  }, []);
+
+  // Rechaza si GET /usuarios/yo falla; el perfil anterior sigue en la cache.
+  const recargarPerfil = useCallback(
+    () =>
+      clienteConsultas.fetchQuery({
+        queryKey: CLAVE_PERFIL,
+        queryFn: consultarPerfil,
+        staleTime: 0,
+        retry: false,
+      }),
+    [clienteConsultas],
+  );
+
   const reintentar = useCallback(() => {
     if (estado === 'error') {
       setEstado('cargando');
@@ -151,8 +187,23 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
       entrar,
       salir,
       reintentar,
+      recargarPerfil,
+      membresiaGuardadaId,
+      guardarMembresia,
     }),
-    [estado, errorInicio, perfil, errorPerfil, esPropietario, entrar, salir, reintentar],
+    [
+      estado,
+      errorInicio,
+      perfil,
+      errorPerfil,
+      esPropietario,
+      entrar,
+      salir,
+      reintentar,
+      recargarPerfil,
+      membresiaGuardadaId,
+      guardarMembresia,
+    ],
   );
 
   return <ContextoSesion.Provider value={valor}>{children}</ContextoSesion.Provider>;
