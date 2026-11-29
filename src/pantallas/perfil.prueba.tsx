@@ -1,17 +1,16 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import {
   conSesionGuardada,
+  crearApiFalsa,
   errorApi,
   json,
   membresia,
   perfilCon,
-  RENOVACION_NUEVA,
   usuario,
 } from '@/pruebas/api-falsa';
 import { renderizarPanel, rutaActual } from '@/pruebas/renderizar';
-import { CLAVE_RENOVACION } from '@/sesion/almacen-sesion';
 
 const propietario = perfilCon([membresia('PROPIETARIO', 'Corte Fino', 1)]);
 
@@ -69,67 +68,94 @@ describe('Editar perfil (AUT-05)', () => {
   });
 });
 
-describe('Cambiar contrasena (AUT-06, D-05)', () => {
-  async function cambiar(actual: string, nueva: string) {
-    await screen.findByRole('heading', { name: 'Cambiar contraseña' });
-    escribir('Contraseña actual', actual);
-    escribir('Contraseña nueva', nueva);
-    fireEvent.click(screen.getByRole('button', { name: 'Cambiar contraseña' }));
-  }
-
-  it('AUT-06: desde / cambia la contraseña con la actual correcta (204)', async () => {
-    const api = conSesionGuardada(propietario);
-    api.responder('PATCH /usuarios/yo/clave', () => new Response(null, { status: 204 }));
-    const { enrutador } = renderizarPanel('/');
-
-    fireEvent.click(await screen.findByRole('link', { name: 'Cambiar contraseña' }));
-    expect(rutaActual(enrutador)).toBe('/perfil/clave');
-    await cambiar('clave1234', 'nueva1234');
-
-    expect(await screen.findByText('Tu contraseña se cambió.')).toBeInTheDocument();
-    const [solicitud] = api.solicitudes('PATCH /usuarios/yo/clave');
-    expect(solicitud?.cuerpo).toEqual({ claveActual: 'clave1234', claveNueva: 'nueva1234' });
-    expect(solicitud?.autorizacion).toBe('Bearer acceso-nuevo');
-    expect(screen.getByLabelText('Contraseña actual')).toHaveValue('');
-  });
-
-  it('D-05: con la actual incorrecta (CREDENCIALES_INVALIDAS) muestra el error y NO cierra la sesion', async () => {
-    const api = conSesionGuardada(propietario);
-    api.responder('PATCH /usuarios/yo/clave', () => errorApi('CREDENCIALES_INVALIDAS', 401));
+describe('Cambiar contraseña retirado (AUT-06, D-40)', () => {
+  it('D-40: / ya no ofrece cambiar la contraseña y /perfil/clave lleva a /', async () => {
+    conSesionGuardada(propietario);
     const { enrutador } = renderizarPanel('/perfil/clave');
 
-    await cambiar('equivocada1', 'nueva1234');
+    await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
+    expect(rutaActual(enrutador)).toBe('/');
+    expect(screen.queryByRole('link', { name: 'Cambiar contraseña' })).not.toBeInTheDocument();
+  });
+});
 
-    expect(await screen.findByText('La contraseña actual no es correcta.')).toBeInTheDocument();
-    expect(rutaActual(enrutador)).toBe('/perfil/clave');
-    expect(localStorage.getItem(CLAVE_RENOVACION)).toBe(RENOVACION_NUEVA);
-    expect(api.solicitudes('POST /autenticacion/cerrar-sesion')).toHaveLength(0);
-    expect(api.solicitudes('POST /autenticacion/renovar')).toHaveLength(1);
-    expect(screen.getByLabelText('Contraseña actual')).toHaveAttribute('aria-invalid', 'true');
+describe('Completa tu perfil (D-40, AUT-05)', () => {
+  const incompleto = { ...propietario, telefono: null, perfilCompleto: false };
+
+  it('D-40: con perfilCompleto falso ninguna ruta de administracion se abre', async () => {
+    const api = conSesionGuardada(incompleto);
+    const { enrutador } = renderizarPanel('/perfil/editar');
+
+    await screen.findByRole('heading', { name: 'Completa tu perfil' });
+    expect(rutaActual(enrutador)).toBe('/completar-perfil');
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Ana Pérez');
+    expect(screen.getByLabelText('Teléfono')).toHaveValue('');
+    expect(api.solicitudes('PATCH /usuarios/yo')).toHaveLength(0);
   });
 
-  it('AUT-06: con 5 fallos (DEMASIADAS_SOLICITUDES) muestra la espera', async () => {
-    const api = conSesionGuardada(propietario);
-    api.responder('PATCH /usuarios/yo/clave', () => errorApi('DEMASIADAS_SOLICITUDES', 429));
-    renderizarPanel('/perfil/clave');
+  it('D-40: pide nombre y telefono, los guarda con PATCH /usuarios/yo y entra', async () => {
+    const api = conSesionGuardada(incompleto, propietario);
+    api.responder('PATCH /usuarios/yo', () => json({ datos: usuario }));
+    const { enrutador } = renderizarPanel('/completar-perfil');
 
-    await cambiar('clave1234', 'nueva1234');
+    await screen.findByRole('heading', { name: 'Completa tu perfil' });
+    escribir('Teléfono', '099 123 4567');
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
 
-    expect(
-      await screen.findByText('Demasiados intentos. Espera unos minutos e intenta de nuevo.'),
-    ).toBeInTheDocument();
-    expect(localStorage.getItem(CLAVE_RENOVACION)).toBe(RENOVACION_NUEVA);
+    await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
+    expect(rutaActual(enrutador)).toBe('/');
+    const [solicitud] = api.solicitudes('PATCH /usuarios/yo');
+    expect(solicitud?.cuerpo).toEqual({ nombre: 'Ana Pérez', telefono: '+593991234567' });
+    expect(solicitud?.autorizacion).toBe('Bearer acceso-nuevo');
   });
 
-  it('AUT-06: una nueva de 7 caracteres muestra el requisito y no se envia', async () => {
-    const api = conSesionGuardada(propietario);
-    renderizarPanel('/perfil/clave');
+  it('D-40: el telefono es obligatorio y se valida antes de enviar', async () => {
+    const api = conSesionGuardada(incompleto);
+    renderizarPanel('/completar-perfil');
 
-    await cambiar('clave1234', 'nueva12');
+    await screen.findByRole('heading', { name: 'Completa tu perfil' });
+    escribir('Nombre', 'A');
+    escribir('Teléfono', '12');
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
 
     expect(
-      await screen.findByText('La contraseña debe tener al menos 8 caracteres'),
+      await screen.findByText('El nombre debe tener al menos 2 caracteres'),
     ).toBeInTheDocument();
-    await waitFor(() => expect(api.solicitudes('PATCH /usuarios/yo/clave')).toHaveLength(0));
+    expect(screen.getByText('El teléfono debe tener de 7 a 15 dígitos')).toBeInTheDocument();
+    expect(api.solicitudes('PATCH /usuarios/yo')).toHaveLength(0);
+  });
+
+  it('D-40: DATOS_INVALIDOS de la API se muestra junto al campo y sigue en la pantalla', async () => {
+    const api = conSesionGuardada(incompleto);
+    api.responder('PATCH /usuarios/yo', () =>
+      errorApi('DATOS_INVALIDOS', 422, [
+        { campo: 'telefono', mensaje: 'El teléfono debe tener de 7 a 15 dígitos' },
+      ]),
+    );
+    const { enrutador } = renderizarPanel('/completar-perfil');
+
+    await screen.findByRole('heading', { name: 'Completa tu perfil' });
+    escribir('Teléfono', '0991234567');
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Revisa los datos marcados.');
+    expect(screen.getByLabelText('Teléfono')).toHaveAttribute('aria-invalid', 'true');
+    expect(rutaActual(enrutador)).toBe('/completar-perfil');
+  });
+
+  it('D-40: con el perfil completo, /completar-perfil lleva a /', async () => {
+    conSesionGuardada(propietario);
+    const { enrutador } = renderizarPanel('/completar-perfil');
+
+    await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
+    expect(rutaActual(enrutador)).toBe('/');
+  });
+
+  it('sin sesion, /completar-perfil lleva a /iniciar-sesion', async () => {
+    crearApiFalsa();
+    const { enrutador } = renderizarPanel('/completar-perfil');
+
+    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+    expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
   });
 });

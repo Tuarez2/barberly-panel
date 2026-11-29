@@ -1,21 +1,21 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { canjeCorrecto, crearApiFalsa, errorApi, json, perfil } from '@/pruebas/api-falsa';
 import {
-  crearApiFalsa,
-  errorApi,
-  json,
-  perfil,
-  RENOVACION_NUEVA,
-  usuario,
-} from '@/pruebas/api-falsa';
+  createUserWithEmailAndPassword,
+  firebaseFalso,
+  sendEmailVerification,
+  signInWithPopup,
+  signOut,
+  updateProfile,
+} from '@/pruebas/firebase-falso';
 import { renderizarPanel, rutaActual } from '@/pruebas/renderizar';
 import { CLAVE_RENOVACION } from '@/sesion/almacen-sesion';
 
 const validos = {
   Nombre: 'Ana Pérez',
-  Correo: 'ana@correo.com',
-  Teléfono: '099 123 4567',
+  Correo: 'Ana@Correo.com',
   Contraseña: 'clave1234',
 };
 
@@ -27,7 +27,7 @@ async function registrar(cambios: Partial<typeof validos> = {}) {
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }));
 }
 
-describe('Registro (HU-AUT-01, AUT-01, D-14)', () => {
+describe('Registro con Firebase (HU-AUT-01, AUT-01, D-40)', () => {
   it('HU-AUT-01: con una contraseña de menos de 8 caracteres dice que requisito falta', async () => {
     const api = crearApiFalsa();
     renderizarPanel('/registro');
@@ -37,67 +37,102 @@ describe('Registro (HU-AUT-01, AUT-01, D-14)', () => {
     expect(
       await screen.findByText('La contraseña debe tener al menos 8 caracteres'),
     ).toBeInTheDocument();
+    expect(createUserWithEmailAndPassword).not.toHaveBeenCalled();
     expect(api.fetch).not.toHaveBeenCalled();
   });
 
-  it('valida nombre, correo, telefono y contraseña con el contrato', async () => {
-    const api = crearApiFalsa();
+  it('valida nombre, correo y contraseña con el contrato antes de llamar a Firebase', async () => {
+    crearApiFalsa();
     renderizarPanel('/registro');
 
-    await registrar({ Nombre: 'A', Correo: 'ana', Teléfono: '12', Contraseña: 'solotexto' });
+    await registrar({ Nombre: 'A', Correo: 'no-es-correo', Contraseña: 'solamenteletras' });
 
-    expect(
-      await screen.findByText('El nombre debe tener al menos 2 caracteres'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Escribe un correo válido')).toBeInTheDocument();
-    expect(screen.getByText('El teléfono debe tener de 7 a 15 dígitos')).toBeInTheDocument();
+    expect(await screen.findByText('Escribe un correo válido')).toBeInTheDocument();
     expect(screen.getByText('La contraseña debe tener al menos un número')).toBeInTheDocument();
-    expect(api.fetch).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText('Teléfono')).not.toBeInTheDocument();
+    expect(createUserWithEmailAndPassword).not.toHaveBeenCalled();
   });
 
-  it('HU-AUT-01: con datos validos crea la cuenta, abre la sesion y, sin barberia, ve Sin acceso', async () => {
+  it('HU-AUT-01: crea la cuenta en Firebase con el nombre y, sin verificar, pasa a "Verifica tu correo"', async () => {
     const api = crearApiFalsa();
-    api.responder('POST /autenticacion/registro', () =>
-      json(
-        { datos: { usuario, tokenAcceso: 'acceso-secreto', tokenRenovacion: RENOVACION_NUEVA } },
-        201,
-      ),
-    );
-    api.responder('GET /usuarios/yo', () => json({ datos: perfil([]) }));
+    api.responder('POST /autenticacion/firebase', () => errorApi('CORREO_NO_VERIFICADO', 403));
     const { enrutador } = renderizarPanel('/registro');
 
     await registrar();
 
-    await screen.findByRole('heading', { name: 'Este panel es para propietarios' });
-    expect(rutaActual(enrutador)).toBe('/sin-acceso');
-    expect(api.solicitudes('POST /autenticacion/registro')[0]?.cuerpo).toEqual({
-      nombre: 'Ana Pérez',
-      correo: 'ana@correo.com',
-      telefono: '+593991234567',
-      clave: 'clave1234',
+    expect(await screen.findByRole('heading', { name: 'Verifica tu correo' })).toBeInTheDocument();
+    expect(rutaActual(enrutador)).toBe('/verificar-correo');
+    expect(createUserWithEmailAndPassword).toHaveBeenCalledWith(
+      firebaseFalso.auth,
+      'ana@correo.com',
+      'clave1234',
+    );
+    expect(updateProfile).toHaveBeenCalledWith(expect.anything(), { displayName: 'Ana Pérez' });
+    expect(api.solicitudes('POST /autenticacion/firebase')[0]?.cuerpo).toEqual({
+      idToken: 'id-token-firebase',
       dispositivo: 'panel web',
     });
-    expect(localStorage.getItem(CLAVE_RENOVACION)).toBe(RENOVACION_NUEVA);
-    expect(JSON.stringify({ ...localStorage })).not.toContain('acceso-secreto');
-  });
-
-  it('HU-AUT-01: con un correo ya registrado muestra un error claro', async () => {
-    const api = crearApiFalsa();
-    api.responder('POST /autenticacion/registro', () => errorApi('CORREO_REGISTRADO', 409));
-    const { enrutador } = renderizarPanel('/registro');
-
-    await registrar();
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Ya existe una cuenta con ese correo. Inicia sesión.',
-    );
-    expect(rutaActual(enrutador)).toBe('/registro');
+    expect(sendEmailVerification).toHaveBeenCalledTimes(1);
+    expect(signOut).not.toHaveBeenCalled();
     expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
   });
 
-  it('DEMASIADAS_SOLICITUDES: pide esperar', async () => {
+  it('AUT-01: si updateProfile falla tras crear la cuenta, lo ignora y sigue con el canje', async () => {
     const api = crearApiFalsa();
-    api.responder('POST /autenticacion/registro', () => errorApi('DEMASIADAS_SOLICITUDES', 429));
+    api.responder('POST /autenticacion/firebase', () => errorApi('CORREO_NO_VERIFICADO', 403));
+    firebaseFalso.fallar('updateProfile', 'auth/network-request-failed');
+    const { enrutador } = renderizarPanel('/registro');
+
+    await registrar();
+
+    expect(await screen.findByRole('heading', { name: 'Verifica tu correo' })).toBeInTheDocument();
+    expect(rutaActual(enrutador)).toBe('/verificar-correo');
+    expect(updateProfile).toHaveBeenCalledTimes(1);
+    expect(api.solicitudes('POST /autenticacion/firebase')).toHaveLength(1);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('D-40: con Google y perfilCompleto falso pasa a "Completa tu perfil"', async () => {
+    const api = crearApiFalsa();
+    api.responder('POST /autenticacion/firebase', canjeCorrecto(false));
+    api.responder('GET /usuarios/yo', () =>
+      json({ datos: { ...perfil([]), telefono: null, perfilCompleto: false } }),
+    );
+    const { enrutador } = renderizarPanel('/registro');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Continuar con Google' }));
+
+    expect(await screen.findByRole('heading', { name: 'Completa tu perfil' })).toBeInTheDocument();
+    expect(rutaActual(enrutador)).toBe('/completar-perfil');
+    expect(signInWithPopup).toHaveBeenCalledTimes(1);
+    expect(createUserWithEmailAndPassword).not.toHaveBeenCalled();
+    expect(signOut).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['auth/email-already-in-use', 'Ya existe una cuenta con ese correo. Inicia sesión.'],
+    [
+      'auth/weak-password',
+      'Esa contraseña es muy débil. Usa al menos 8 caracteres, con letras y números.',
+    ],
+    ['auth/invalid-email', 'Escribe un correo válido.'],
+    ['auth/network-request-failed', 'No hay conexión. Revisa tu internet e intenta de nuevo.'],
+  ])('Firebase %s: lo traduce y no canjea', async (codigo, mensaje) => {
+    const api = crearApiFalsa();
+    firebaseFalso.fallar('iniciar', codigo);
+    const { enrutador } = renderizarPanel('/registro');
+
+    await registrar();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(mensaje);
+    expect(rutaActual(enrutador)).toBe('/registro');
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Ana Pérez');
+    expect(api.fetch).not.toHaveBeenCalled();
+  });
+
+  it('DEMASIADAS_SOLICITUDES en el canje: pide esperar', async () => {
+    const api = crearApiFalsa();
+    api.responder('POST /autenticacion/firebase', () => errorApi('DEMASIADAS_SOLICITUDES', 429));
     renderizarPanel('/registro');
 
     await registrar();
@@ -105,22 +140,7 @@ describe('Registro (HU-AUT-01, AUT-01, D-14)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Demasiados intentos. Espera unos minutos e intenta de nuevo.',
     );
-  });
-
-  it('DATOS_INVALIDOS de la API: muestra cada mensaje junto a su campo', async () => {
-    const api = crearApiFalsa();
-    api.responder('POST /autenticacion/registro', () =>
-      errorApi('DATOS_INVALIDOS', 422, [
-        { campo: 'telefono', mensaje: 'El teléfono debe tener de 7 a 15 dígitos' },
-      ]),
-    );
-    renderizarPanel('/registro');
-
-    await registrar();
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Revisa los datos marcados.');
-    expect(screen.getByLabelText('Teléfono')).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByText('El teléfono debe tener de 7 a 15 dígitos')).toBeInTheDocument();
+    expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
   });
 
   it('lleva a /iniciar-sesion', async () => {

@@ -12,7 +12,7 @@ import {
 
 import { cerrarSesion, consultarPerfil } from '@/api/autenticacion';
 import { configurarCliente, renovarSesion } from '@/api/cliente';
-import type { DatosSesion, PerfilUsuario } from '@/api/contrato';
+import type { DatosRenovacion, PerfilUsuario } from '@/api/contrato';
 
 import { almacenSesion, renovarTokens } from './almacen-sesion';
 import { almacenBarberiaActiva } from './almacen-barberia-activa';
@@ -27,7 +27,8 @@ export interface Sesion {
   errorPerfil: unknown;
   // HU-AUT-02: solo una membresia PROPIETARIO (ACTIVO, D-18) entra a la administracion.
   esPropietario: boolean;
-  entrar: (datos: DatosSesion) => void;
+  // D-40: recibe los tokens del canje de Firebase.
+  entrar: (datos: DatosRenovacion) => void;
   salir: () => Promise<void>;
   reintentar: () => void;
   // Vuelve a pedir GET /usuarios/yo (p. ej., tras registrar una barberia, AUT-10).
@@ -113,7 +114,7 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
   const perfil = estado === 'con-sesion' ? consultaPerfil.data : undefined;
 
   const entrar = useCallback(
-    (datos: DatosSesion) => {
+    (datos: DatosRenovacion) => {
       almacenSesion.guardar(datos);
       olvidarBarberia();
       clienteConsultas.removeQueries({ queryKey: CLAVE_PERFIL });

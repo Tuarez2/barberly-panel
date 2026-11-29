@@ -1,5 +1,5 @@
 // Ruta / (T1.19, T1.20): inicio provisional del propietario hasta tener el Resumen (17:990). Muestra
-// la barberia activa (AUT-09) y los enlaces al perfil (AUT-05, AUT-06).
+// la barberia activa (AUT-09) y el enlace al perfil (AUT-05).
 import { Link } from 'react-router';
 
 import { BotonCerrarSesion } from '@/componentes/boton-cerrar-sesion';
@@ -48,9 +48,6 @@ export function Inicio() {
         <nav className={cn(tipografia.textoChico, 'mt-8 flex gap-6')}>
           <Link to="/perfil/editar" className={ENLACE}>
             {textos.inicio.editarPerfil}
-          </Link>
-          <Link to="/perfil/clave" className={ENLACE}>
-            {textos.inicio.cambiarClave}
           </Link>
         </nav>
       </section>

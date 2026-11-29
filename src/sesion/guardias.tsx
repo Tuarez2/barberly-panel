@@ -1,5 +1,6 @@
-// Proteccion de rutas del panel (HU-AUT-02, AUT-08, D-10): sin sesion → /iniciar-sesion; con
-// sesion y sin membresia PROPIETARIO → /sin-acceso; con PROPIETARIO → la administracion.
+// Proteccion de rutas del panel (HU-AUT-02, AUT-08, D-10, D-40): sin sesion → /iniciar-sesion; con
+// el perfil incompleto (sin telefono) → /completar-perfil; sin membresia PROPIETARIO → /sin-acceso;
+// con PROPIETARIO → la administracion.
 import { useEffect } from 'react';
 import { Navigate, Outlet } from 'react-router';
 
@@ -9,7 +10,10 @@ import { EstadoError } from '@/pantallas/estado-error';
 import { useBarberiaActiva } from './barberia-activa';
 import { useSesion } from './proveedor-sesion';
 
-type Acceso = 'cargando' | 'error' | 'sin-sesion' | 'propietario' | 'sin-propietario';
+type Acceso =
+  'cargando' | 'error' | 'sin-sesion' | 'perfil-incompleto' | 'propietario' | 'sin-propietario';
+
+export const RUTA_COMPLETAR_PERFIL = '/completar-perfil';
 
 function useAcceso(): { acceso: Acceso; error: unknown; reintentar: () => void } {
   const { estado, errorInicio, perfil, errorPerfil, esPropietario, reintentar } = useSesion();
@@ -21,6 +25,7 @@ function useAcceso(): { acceso: Acceso; error: unknown; reintentar: () => void }
       ? { acceso: 'error', error: errorPerfil, reintentar }
       : { acceso: 'cargando', error: null, reintentar };
   }
+  if (!perfil.perfilCompleto) return { acceso: 'perfil-incompleto', error: null, reintentar };
   return { acceso: esPropietario ? 'propietario' : 'sin-propietario', error: null, reintentar };
 }
 
@@ -30,6 +35,7 @@ export function SoloPropietario() {
   if (acceso === 'cargando') return <EstadoCarga />;
   if (acceso === 'error') return <EstadoError error={error} alReintentar={reintentar} />;
   if (acceso === 'sin-sesion') return <Navigate to="/iniciar-sesion" replace />;
+  if (acceso === 'perfil-incompleto') return <Navigate to={RUTA_COMPLETAR_PERFIL} replace />;
   if (acceso === 'sin-propietario') return <Navigate to="/sin-acceso" replace />;
   return <Outlet />;
 }
@@ -55,6 +61,7 @@ export function ConSesion() {
   if (acceso === 'cargando') return <EstadoCarga />;
   if (acceso === 'error') return <EstadoError error={error} alReintentar={reintentar} />;
   if (acceso === 'sin-sesion') return <Navigate to="/iniciar-sesion" replace />;
+  if (acceso === 'perfil-incompleto') return <Navigate to={RUTA_COMPLETAR_PERFIL} replace />;
   return <Outlet />;
 }
 
@@ -64,11 +71,22 @@ export function SoloSinPropietario() {
   if (acceso === 'cargando') return <EstadoCarga />;
   if (acceso === 'error') return <EstadoError error={error} alReintentar={reintentar} />;
   if (acceso === 'sin-sesion') return <Navigate to="/iniciar-sesion" replace />;
+  if (acceso === 'perfil-incompleto') return <Navigate to={RUTA_COMPLETAR_PERFIL} replace />;
   if (acceso === 'propietario') return <Navigate to="/" replace />;
   return <Outlet />;
 }
 
-// /iniciar-sesion y /registro: con la sesion abierta se entra; si la renovacion fallo por red, se
+// /completar-perfil (D-40): con sesion y sin telefono; nada mas se abre hasta completarlo.
+export function SoloPerfilIncompleto() {
+  const { acceso, error, reintentar } = useAcceso();
+  if (acceso === 'cargando') return <EstadoCarga />;
+  if (acceso === 'error') return <EstadoError error={error} alReintentar={reintentar} />;
+  if (acceso === 'sin-sesion') return <Navigate to="/iniciar-sesion" replace />;
+  if (acceso !== 'perfil-incompleto') return <Navigate to="/" replace />;
+  return <Outlet />;
+}
+
+// /iniciar-sesion, /registro, /recuperar-clave y /verificar-correo: con la sesion abierta se entra; si la renovacion fallo por red, se
 // puede iniciar sesion de nuevo.
 export function SoloSinSesion() {
   const { estado } = useSesion();
