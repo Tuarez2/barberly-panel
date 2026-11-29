@@ -1,24 +1,16 @@
-// Endpoints de autenticacion del panel (DERCAS §10.2, AUT-01 a AUT-04, AUT-08, D-14, D-16 a D-18).
+// Endpoints de autenticacion del panel (DERCAS §10.2, AUT-01 a AUT-04, AUT-08, D-17, D-18, D-40).
 import { pedir } from './cliente';
 import type {
   DatosRenovacion,
-  DatosSesion,
-  EntradaInicioSesion,
-  EntradaRegistro,
+  DatosSesionFirebase,
+  EntradaCanjeFirebase,
   PerfilUsuario,
 } from './contrato';
 
-// AUT-01: responde 201 con los mismos tokens que el inicio de sesion.
-export async function registrar(entrada: EntradaRegistro): Promise<DatosSesion> {
-  const { datos } = await pedir<DatosSesion>('/autenticacion/registro', {
-    metodo: 'POST',
-    cuerpo: entrada,
-  });
-  return datos;
-}
-
-export async function iniciarSesion(entrada: EntradaInicioSesion): Promise<DatosSesion> {
-  const { datos } = await pedir<DatosSesion>('/autenticacion/iniciar-sesion', {
+// D-40: canjea el ID token de Firebase por la sesion de la API. Es publica: un 401 aqui no toca la
+// sesion local.
+export async function canjearFirebase(entrada: EntradaCanjeFirebase): Promise<DatosSesionFirebase> {
+  const { datos } = await pedir<DatosSesionFirebase>('/autenticacion/firebase', {
     metodo: 'POST',
     cuerpo: entrada,
   });
@@ -44,7 +36,7 @@ export async function cerrarSesion(tokenRenovacion: string, senal?: AbortSignal)
   });
 }
 
-// AUT-08, D-18: solo membresias ACTIVO de barberias activas.
+// AUT-08, D-18: solo membresias ACTIVO de barberias activas; perfilCompleto (D-40).
 export async function consultarPerfil(): Promise<PerfilUsuario> {
   const { datos } = await pedir<PerfilUsuario>('/usuarios/yo', { autenticado: true });
   return datos;

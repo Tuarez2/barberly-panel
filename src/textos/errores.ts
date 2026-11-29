@@ -1,25 +1,74 @@
-// Codigo de error de la API → texto para la persona (api/docs/errores.md, identidad-visual.md §7).
-// Nunca se muestra el mensaje crudo del servidor ni el stack.
+// Codigo de error de la API o de Firebase → texto para la persona (api/docs/errores.md,
+// identidad-visual.md §7). Nunca se muestra el mensaje crudo del servidor ni el stack.
 import { ErrorApi } from '@/api/cliente';
 
+const SIN_CONEXION = 'No hay conexión. Revisa tu internet e intenta de nuevo.';
+const DEMASIADOS_INTENTOS = 'Demasiados intentos. Espera unos minutos e intenta de nuevo.';
+const CREDENCIALES = 'Correo o contraseña incorrectos.';
+const CORREO_EN_USO = 'Ya existe una cuenta con ese correo. Inicia sesión.';
+
 const MENSAJES: Record<string, string> = {
-  SIN_CONEXION: 'No hay conexión. Revisa tu internet e intenta de nuevo.',
+  SIN_CONEXION,
   DATOS_INVALIDOS: 'Revisa los datos marcados.',
   AUTENTICACION_REQUERIDA: 'Tu sesión terminó. Inicia sesión de nuevo.',
   TOKEN_VENCIDO: 'Tu sesión terminó. Inicia sesión de nuevo.',
   ACCESO_DENEGADO: 'No tienes permiso para hacer esto.',
   NO_ENCONTRADO: 'No encontramos lo que buscabas.',
-  CORREO_REGISTRADO: 'Ya existe una cuenta con ese correo. Inicia sesión.',
-  CREDENCIALES_INVALIDAS: 'Correo o contraseña incorrectos.',
-  DEMASIADAS_SOLICITUDES: 'Demasiados intentos. Espera unos minutos e intenta de nuevo.',
+  CORREO_REGISTRADO: CORREO_EN_USO,
+  CORREO_NO_VERIFICADO: 'Verifica tu correo para continuar.',
+  DEMASIADAS_SOLICITUDES: DEMASIADOS_INTENTOS,
   INTERNO: 'Algo salió mal de nuestro lado. Intenta de nuevo.',
+};
+
+// D-40: en el canje del ID token, AUTENTICACION_REQUERIDA y CORREO_REGISTRADO no hablan de una sesion
+// abierta sino de la cuenta con la que se intento entrar.
+const MENSAJES_CANJE: Record<string, string> = {
+  AUTENTICACION_REQUERIDA: 'No pudimos validar tu cuenta. Intenta de nuevo.',
+  CORREO_REGISTRADO:
+    'Ese correo ya está vinculado con otra cuenta. Entra con el método que usaste la primera vez.',
+};
+
+// Firebase Authentication (D-40): FirebaseError trae code 'auth/...'.
+const MENSAJES_FIREBASE: Record<string, string> = {
+  'auth/invalid-credential': CREDENCIALES,
+  'auth/invalid-login-credentials': CREDENCIALES,
+  'auth/wrong-password': CREDENCIALES,
+  'auth/user-not-found': CREDENCIALES,
+  'auth/email-already-in-use': CORREO_EN_USO,
+  'auth/account-exists-with-different-credential':
+    'Ese correo ya tiene una cuenta. Entra con tu correo y contraseña.',
+  'auth/weak-password':
+    'Esa contraseña es muy débil. Usa al menos 8 caracteres, con letras y números.',
+  'auth/invalid-email': 'Escribe un correo válido.',
+  'auth/too-many-requests': DEMASIADOS_INTENTOS,
+  'auth/network-request-failed': SIN_CONEXION,
+  'auth/popup-closed-by-user': 'Cerraste la ventana de Google antes de terminar. Intenta de nuevo.',
+  'auth/cancelled-popup-request':
+    'Cerraste la ventana de Google antes de terminar. Intenta de nuevo.',
+  'auth/user-cancelled': 'Cerraste la ventana de Google antes de terminar. Intenta de nuevo.',
+  'auth/popup-blocked':
+    'Tu navegador bloqueó la ventana de Google. Permite las ventanas emergentes e intenta de nuevo.',
 };
 
 const GENERICO = 'No pudimos completar la acción. Intenta de nuevo.';
 
+// Sin importar firebase aqui: basta con el code de su error.
+export function codigoFirebase(error: unknown): string | null {
+  const codigo = (error as { code?: unknown } | null)?.code;
+  return typeof codigo === 'string' && codigo.startsWith('auth/') ? codigo : null;
+}
+
 export function mensajeDeError(error: unknown): string {
   if (error instanceof ErrorApi) return MENSAJES[error.codigo] ?? GENERICO;
+  const firebase = codigoFirebase(error);
+  if (firebase) return MENSAJES_FIREBASE[firebase] ?? GENERICO;
   return GENERICO;
+}
+
+// Pantallas de acceso (D-40): errores de Firebase o del canje del ID token.
+export function mensajeDeAcceso(error: unknown): string {
+  const propio = error instanceof ErrorApi ? MENSAJES_CANJE[error.codigo] : undefined;
+  return propio ?? mensajeDeError(error);
 }
 
 // DATOS_INVALIDOS trae { campo, mensaje } por cada problema (validar.ts de la API).

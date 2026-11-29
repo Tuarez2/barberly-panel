@@ -2,13 +2,22 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import {
+  canjeCorrecto,
   crearApiFalsa,
   errorApi,
   json,
   perfil,
   RENOVACION_NUEVA,
-  usuario,
+  sinRed,
 } from '@/pruebas/api-falsa';
+import {
+  firebaseFalso,
+  GoogleAuthProvider,
+  sendEmailVerification,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+} from '@/pruebas/firebase-falso';
 import { renderizarPanel, rutaActual } from '@/pruebas/renderizar';
 import { CLAVE_RENOVACION } from '@/sesion/almacen-sesion';
 
@@ -23,14 +32,19 @@ async function iniciar(correo = 'Ana@Correo.com', clave = 'clave1234') {
   fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
 }
 
-function respuestaInicio() {
-  return json({
-    datos: { usuario, tokenAcceso: 'acceso-secreto', tokenRenovacion: RENOVACION_NUEVA },
-  });
+async function conGoogle() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Continuar con Google' }));
 }
 
-describe('Inicio de sesion (HU-AUT-02, AUT-02, D-16)', () => {
-  it('valida con el contrato antes de enviar', async () => {
+function apiPropietario() {
+  const api = crearApiFalsa();
+  api.responder('POST /autenticacion/firebase', canjeCorrecto());
+  api.responder('GET /usuarios/yo', () => json({ datos: perfil(['PROPIETARIO']) }));
+  return api;
+}
+
+describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
+  it('valida con el contrato antes de llamar a Firebase', async () => {
     const api = crearApiFalsa();
     renderizarPanel('/iniciar-sesion');
 
@@ -38,31 +52,49 @@ describe('Inicio de sesion (HU-AUT-02, AUT-02, D-16)', () => {
 
     expect(await screen.findByText('Escribe un correo válido')).toBeInTheDocument();
     expect(screen.getByText('Escribe tu contraseña')).toBeInTheDocument();
+    expect(signInWithEmailAndPassword).not.toHaveBeenCalled();
     expect(api.fetch).not.toHaveBeenCalled();
   });
 
-  it('HU-AUT-02: con credenciales correctas de un propietario entra a /', async () => {
-    const api = crearApiFalsa();
-    api.responder('POST /autenticacion/iniciar-sesion', respuestaInicio);
-    api.responder('GET /usuarios/yo', () => json({ datos: perfil(['PROPIETARIO']) }));
+  it('HU-AUT-02: con correo y contraseña canjea el ID token, cierra Firebase y entra a /', async () => {
+    const api = apiPropietario();
     const { enrutador } = renderizarPanel('/iniciar-sesion');
 
     await iniciar();
 
     expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
     expect(rutaActual(enrutador)).toBe('/');
-    expect(api.solicitudes('POST /autenticacion/iniciar-sesion')[0]?.cuerpo).toEqual({
-      correo: 'ana@correo.com',
-      clave: 'clave1234',
+    expect(signInWithEmailAndPassword).toHaveBeenCalledWith(
+      firebaseFalso.auth,
+      'ana@correo.com',
+      'clave1234',
+    );
+    expect(api.solicitudes('POST /autenticacion/firebase')[0]?.cuerpo).toEqual({
+      idToken: 'id-token-firebase',
       dispositivo: 'panel web',
     });
     expect(api.solicitudes('GET /usuarios/yo')[0]?.autorizacion).toBe('Bearer acceso-secreto');
+    expect(signOut).toHaveBeenCalled();
+    expect(firebaseFalso.auth.currentUser).toBeNull();
+  });
+
+  it('D-40: con Google abre la ventana para elegir cuenta y canjea el ID token', async () => {
+    const api = apiPropietario();
+    const { enrutador } = renderizarPanel('/iniciar-sesion');
+
+    await conGoogle();
+
+    await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
+    expect(rutaActual(enrutador)).toBe('/');
+    const proveedor = signInWithPopup.mock.calls[0]?.[1] as GoogleAuthProvider;
+    expect(proveedor).toBeInstanceOf(GoogleAuthProvider);
+    expect(proveedor.parametros).toEqual({ prompt: 'select_account' });
+    expect(api.solicitudes('POST /autenticacion/firebase')).toHaveLength(1);
+    expect(signOut).toHaveBeenCalled();
   });
 
   it('D-12: el token de acceso nunca aparece en localStorage, sessionStorage ni cookies', async () => {
-    const api = crearApiFalsa();
-    api.responder('POST /autenticacion/iniciar-sesion', respuestaInicio);
-    api.responder('GET /usuarios/yo', () => json({ datos: perfil(['PROPIETARIO']) }));
+    apiPropietario();
     renderizarPanel('/iniciar-sesion');
 
     await iniciar();
@@ -75,11 +107,12 @@ describe('Inicio de sesion (HU-AUT-02, AUT-02, D-16)', () => {
       document.cookie,
     ].join('|');
     expect(guardado).not.toContain('acceso-secreto');
+    expect(guardado).not.toContain('id-token-firebase');
   });
 
   it('HU-AUT-02: un usuario sin membresia PROPIETARIO llega a /sin-acceso', async () => {
     const api = crearApiFalsa();
-    api.responder('POST /autenticacion/iniciar-sesion', respuestaInicio);
+    api.responder('POST /autenticacion/firebase', canjeCorrecto());
     api.responder('GET /usuarios/yo', () => json({ datos: perfil([]) }));
     const { enrutador } = renderizarPanel('/iniciar-sesion');
 
@@ -91,25 +124,69 @@ describe('Inicio de sesion (HU-AUT-02, AUT-02, D-16)', () => {
     expect(rutaActual(enrutador)).toBe('/sin-acceso');
   });
 
-  it('CREDENCIALES_INVALIDAS: muestra el mensaje generico y no guarda sesion', async () => {
+  it('D-40: con perfilCompleto falso pasa a "Completa tu perfil"', async () => {
     const api = crearApiFalsa();
-    api.responder('POST /autenticacion/iniciar-sesion', () =>
-      errorApi('CREDENCIALES_INVALIDAS', 401),
+    api.responder('POST /autenticacion/firebase', canjeCorrecto(false));
+    api.responder('GET /usuarios/yo', () =>
+      json({ datos: { ...perfil(['PROPIETARIO']), telefono: null, perfilCompleto: false } }),
     );
+    const { enrutador } = renderizarPanel('/iniciar-sesion');
+
+    await conGoogle();
+
+    expect(await screen.findByRole('heading', { name: 'Completa tu perfil' })).toBeInTheDocument();
+    expect(rutaActual(enrutador)).toBe('/completar-perfil');
+  });
+
+  it('CORREO_NO_VERIFICADO: envia el enlace, conserva Firebase y pasa a "Verifica tu correo"', async () => {
+    const api = crearApiFalsa();
+    api.responder('POST /autenticacion/firebase', () => errorApi('CORREO_NO_VERIFICADO', 403));
     const { enrutador } = renderizarPanel('/iniciar-sesion');
 
     await iniciar();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Correo o contraseña incorrectos.');
-    expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
+    expect(await screen.findByRole('heading', { name: 'Verifica tu correo' })).toBeInTheDocument();
+    expect(rutaActual(enrutador)).toBe('/verificar-correo');
+    expect(screen.getByText(/ana@correo\.com/)).toBeInTheDocument();
+    expect(sendEmailVerification).toHaveBeenCalledTimes(1);
+    expect(signOut).not.toHaveBeenCalled();
     expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
   });
 
-  it('DEMASIADAS_SOLICITUDES: pide esperar', async () => {
+  it.each([
+    ['auth/invalid-credential', 'Correo o contraseña incorrectos.'],
+    ['auth/too-many-requests', 'Demasiados intentos. Espera unos minutos e intenta de nuevo.'],
+    ['auth/network-request-failed', 'No hay conexión. Revisa tu internet e intenta de nuevo.'],
+  ])('Firebase %s con correo: lo traduce y no canjea', async (codigo, mensaje) => {
     const api = crearApiFalsa();
-    api.responder('POST /autenticacion/iniciar-sesion', () =>
-      errorApi('DEMASIADAS_SOLICITUDES', 429),
+    firebaseFalso.fallar('iniciar', codigo);
+    const { enrutador } = renderizarPanel('/iniciar-sesion');
+
+    await iniciar();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(mensaje);
+    expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
+    expect(screen.getByLabelText('Correo')).toHaveValue('Ana@Correo.com');
+    expect(api.fetch).not.toHaveBeenCalled();
+    expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
+  });
+
+  it('Firebase auth/popup-closed-by-user: dice que se cerro la ventana de Google', async () => {
+    const api = crearApiFalsa();
+    firebaseFalso.fallar('iniciar', 'auth/popup-closed-by-user');
+    renderizarPanel('/iniciar-sesion');
+
+    await conGoogle();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Cerraste la ventana de Google antes de terminar. Intenta de nuevo.',
     );
+    expect(api.fetch).not.toHaveBeenCalled();
+  });
+
+  it('DEMASIADAS_SOLICITUDES en el canje: pide esperar y cierra Firebase', async () => {
+    const api = crearApiFalsa();
+    api.responder('POST /autenticacion/firebase', () => errorApi('DEMASIADAS_SOLICITUDES', 429));
     renderizarPanel('/iniciar-sesion');
 
     await iniciar();
@@ -117,27 +194,44 @@ describe('Inicio de sesion (HU-AUT-02, AUT-02, D-16)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Demasiados intentos. Espera unos minutos e intenta de nuevo.',
     );
+    expect(signOut).toHaveBeenCalled();
+    expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
   });
 
-  it('sin conexion: lo dice sin cerrar el formulario', async () => {
+  it('CORREO_REGISTRADO en el canje: pide entrar con el metodo de la primera vez', async () => {
     const api = crearApiFalsa();
-    api.responder('POST /autenticacion/iniciar-sesion', () => {
-      throw new TypeError('Failed to fetch');
-    });
+    api.responder('POST /autenticacion/firebase', () => errorApi('CORREO_REGISTRADO', 409));
+    renderizarPanel('/iniciar-sesion');
+
+    await conGoogle();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Ese correo ya está vinculado con otra cuenta. Entra con el método que usaste la primera vez.',
+    );
+  });
+
+  it('sin conexion con la API: lo dice, conserva el formulario y la sesion de Firebase', async () => {
+    const api = crearApiFalsa();
+    api.responder('POST /autenticacion/firebase', sinRed);
     renderizarPanel('/iniciar-sesion');
 
     await iniciar();
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('No hay conexión'));
     expect(screen.getByLabelText('Correo')).toHaveValue('Ana@Correo.com');
+    expect(signOut).not.toHaveBeenCalled();
   });
 
-  it('lleva a /registro', async () => {
+  it('lleva a /registro y a /recuperar-clave', async () => {
     crearApiFalsa();
     const { enrutador } = renderizarPanel('/iniciar-sesion');
 
-    fireEvent.click(await screen.findByRole('link', { name: 'Crear cuenta' }));
+    fireEvent.click(await screen.findByRole('link', { name: '¿Olvidaste tu contraseña?' }));
+    await screen.findByRole('heading', { name: 'Recupera tu contraseña' });
+    expect(rutaActual(enrutador)).toBe('/recuperar-clave');
 
+    fireEvent.click(screen.getByRole('link', { name: 'Volver a iniciar sesión' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Crear cuenta' }));
     await screen.findByRole('heading', { name: 'Crea tu cuenta' });
     expect(rutaActual(enrutador)).toBe('/registro');
   });
