@@ -2,13 +2,11 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import {
+  canjeCorrecto,
   conSesionGuardada,
   errorApi,
-  json,
   membresia,
   perfilCon,
-  RENOVACION_NUEVA,
-  usuario,
 } from '@/pruebas/api-falsa';
 import { renderizarPanel, rutaActual } from '@/pruebas/renderizar';
 
@@ -120,9 +118,7 @@ describe('Barberia activa del propietario (AUT-09)', () => {
     localStorage.setItem(CLAVE_BARBERIA_ACTIVA, corteFino.id);
     const api = conSesionGuardada(perfilCon([barbaNegra, corteFino]));
     api.responder('POST /autenticacion/renovar', () => errorApi('AUTENTICACION_REQUERIDA', 401));
-    api.responder('POST /autenticacion/iniciar-sesion', () =>
-      json({ datos: { usuario, tokenAcceso: 'acceso-otro', tokenRenovacion: RENOVACION_NUEVA } }),
-    );
+    api.responder('POST /autenticacion/firebase', canjeCorrecto(true, 'acceso-otro'));
     const { enrutador } = renderizarPanel('/');
 
     await screen.findByRole('heading', { name: 'Qué bueno verte' });
@@ -140,9 +136,7 @@ describe('Barberia activa del propietario (AUT-09)', () => {
     localStorage.removeItem('barberly.tokenRenovacion');
     const api = conSesionGuardada(perfilCon([barbaNegra, corteFino]));
     localStorage.removeItem('barberly.tokenRenovacion');
-    api.responder('POST /autenticacion/iniciar-sesion', () =>
-      json({ datos: { usuario, tokenAcceso: 'acceso-otro', tokenRenovacion: RENOVACION_NUEVA } }),
-    );
+    api.responder('POST /autenticacion/firebase', canjeCorrecto(true, 'acceso-otro'));
     const { enrutador } = renderizarPanel('/iniciar-sesion');
 
     await screen.findByRole('heading', { name: 'Qué bueno verte' });

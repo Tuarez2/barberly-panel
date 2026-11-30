@@ -54,7 +54,7 @@ describe('Cliente HTTP (T1.18)', () => {
       ),
     );
 
-    const error = await pedir('/autenticacion/registro', { metodo: 'POST', cuerpo: {} }).catch(
+    const error = await pedir('/usuarios/yo', { metodo: 'PATCH', cuerpo: {} }).catch(
       (e: unknown) => e,
     );
     expect(error).toBeInstanceOf(ErrorApi);

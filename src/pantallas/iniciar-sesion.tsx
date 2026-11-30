@@ -1,76 +1,88 @@
-// /iniciar-sesion (HU-AUT-02, AUT-02, D-16; nodo 13:555). Estados: credenciales invalidas (13:581)
-// y demasiados intentos (13:609). Al entrar, la proteccion de rutas decide entre / y /sin-acceso.
+// /iniciar-sesion (HU-AUT-02, AUT-02, D-40; nodo 67:172): con Google o con correo y contraseña en
+// Firebase, y canje del ID token. Al entrar, la proteccion de rutas decide entre /completar-perfil,
+// / y /sin-acceso.
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router';
-import type { z } from 'zod';
+import { z } from 'zod';
 
-import { iniciarSesion } from '@/api/autenticacion';
-import { esquemaInicioSesion } from '@/api/contrato';
+import { esquemaCorreo } from '@/api/contrato';
 import { AvisoError } from '@/componentes/aviso-error';
 import { CampoTexto } from '@/componentes/campo-texto';
 import { MarcoAcceso } from '@/componentes/marco-acceso';
 import { Button } from '@/componentes/ui/button';
 import { Form } from '@/componentes/ui/form';
-import { DISPOSITIVO, useSesion } from '@/sesion/proveedor-sesion';
+import { entrarConCorreo, entrarConGoogle } from '@/firebase/acceso';
+import { esCorreoNoVerificado, useAccesoFirebase } from '@/sesion/acceso-firebase';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
-import { erroresPorCampo, mensajeDeError } from '@/textos/errores';
+import { mensajeDeAcceso } from '@/textos/errores';
 import { cn } from '@/utilidades/cn';
 
-const esquemaFormulario = esquemaInicioSesion.omit({ dispositivo: true });
+import { AccesoGoogle } from './acceso-google';
+
+// Al entrar no se piden las reglas de la contraseña: solo que no este vacia.
+const esquemaFormulario = z.object({
+  correo: esquemaCorreo,
+  clave: z.string().min(1, 'Escribe tu contraseña'),
+});
 type Entrada = z.input<typeof esquemaFormulario>;
 type Salida = z.output<typeof esquemaFormulario>;
 
+const ENLACE = 'font-semibold text-texto-primario hover:underline';
+
 export function IniciarSesion() {
-  const { entrar } = useSesion();
+  const acceso = useAccesoFirebase();
   const formulario = useForm<Entrada, unknown, Salida>({
     resolver: zodResolver(esquemaFormulario),
     defaultValues: { correo: '', clave: '' },
   });
-
-  const mutacion = useMutation({
-    mutationFn: (datos: Salida) => iniciarSesion({ ...datos, dispositivo: DISPOSITIVO }),
-    onSuccess: entrar,
-    onError: (error) => {
-      for (const [campo, mensaje] of Object.entries(erroresPorCampo(error))) {
-        if (campo === 'correo' || campo === 'clave')
-          formulario.setError(campo, { message: mensaje });
-      }
-    },
-  });
+  const t = textos.inicioSesion;
+  const conError = acceso.isError && !esCorreoNoVerificado(acceso.error);
 
   return (
-    <MarcoAcceso titulo={textos.inicioSesion.titulo} subtitulo={textos.inicioSesion.subtitulo}>
+    <MarcoAcceso titulo={t.titulo} subtitulo={t.subtitulo}>
       <Form {...formulario}>
         <form
           noValidate
           className="grid gap-4"
-          onSubmit={formulario.handleSubmit((datos) => mutacion.mutate(datos))}
+          onSubmit={formulario.handleSubmit(({ correo, clave }) =>
+            acceso.mutate(() => entrarConCorreo(correo, clave)),
+          )}
         >
-          {mutacion.isError ? <AvisoError mensaje={mensajeDeError(mutacion.error)} /> : null}
+          {conError ? <AvisoError mensaje={mensajeDeAcceso(acceso.error)} /> : null}
+          <AccesoGoogle
+            texto={t.google}
+            separador={t.separador}
+            ocupado={acceso.isPending}
+            alPulsar={() => acceso.mutate(entrarConGoogle)}
+          />
           <CampoTexto
             control={formulario.control}
             nombre="correo"
-            etiqueta={textos.inicioSesion.correo}
+            etiqueta={t.correo}
             type="email"
             autoComplete="email"
           />
           <CampoTexto
             control={formulario.control}
             nombre="clave"
-            etiqueta={textos.inicioSesion.clave}
+            etiqueta={t.clave}
             type="password"
             autoComplete="current-password"
           />
-          <Button type="submit" disabled={mutacion.isPending} aria-busy={mutacion.isPending}>
-            {mutacion.isPending ? textos.inicioSesion.entrando : textos.inicioSesion.entrar}
+          <Button type="submit" disabled={acceso.isPending} aria-busy={acceso.isPending}>
+            {acceso.isPending ? t.entrando : t.entrar}
           </Button>
+          <p className={cn(tipografia.textoChico, 'text-center')}>
+            <Link to="/recuperar-clave" className={ENLACE}>
+              {t.olvideClave}
+            </Link>
+          </p>
           <p className={cn(tipografia.textoChico, 'text-center text-texto-secundario')}>
-            {textos.inicioSesion.sinCuenta}{' '}
-            <Link to="/registro" className="font-semibold text-texto-primario hover:underline">
-              {textos.inicioSesion.crearCuenta}
+            {t.sinCuenta}{' '}
+            <Link to="/registro" className={ENLACE}>
+              {t.crearCuenta}
             </Link>
           </p>
         </form>

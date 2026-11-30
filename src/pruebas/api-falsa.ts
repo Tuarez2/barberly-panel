@@ -65,6 +65,7 @@ export const usuario = {
 export function perfil(roles: ('PROPIETARIO' | 'BARBERO')[]) {
   return {
     ...usuario,
+    perfilCompleto: true,
     consentimientoIaEn: null,
     membresias: roles.map((rol, indice) => ({
       id: `6f1c2a40-0000-4000-8000-00000000010${indice}`,
@@ -79,6 +80,18 @@ export function perfil(roles: ('PROPIETARIO' | 'BARBERO')[]) {
 export const RENOVACION_GUARDADA = 'r'.repeat(43);
 export const RENOVACION_NUEVA = 'n'.repeat(43);
 
+// D-40: respuesta de POST /autenticacion/firebase.
+export function canjeCorrecto(perfilCompleto = true, tokenAcceso = 'acceso-secreto') {
+  return () =>
+    json({
+      datos: {
+        usuario: { ...usuario, telefono: perfilCompleto ? usuario.telefono : null, perfilCompleto },
+        tokenAcceso,
+        tokenRenovacion: RENOVACION_NUEVA,
+      },
+    });
+}
+
 // Membresia con nombre de barberia propio (AUT-09: se ordenan por nombre).
 export function membresia(rol: 'PROPIETARIO' | 'BARBERO', nombre: string, numero: number) {
   const sufijo = String(numero).padStart(2, '0');
@@ -91,7 +104,7 @@ export function membresia(rol: 'PROPIETARIO' | 'BARBERO', nombre: string, numero
 }
 
 export function perfilCon(membresias: ReturnType<typeof membresia>[]) {
-  return { ...usuario, consentimientoIaEn: null, membresias };
+  return { ...usuario, perfilCompleto: true, consentimientoIaEn: null, membresias };
 }
 
 // Sesion guardada que la API renueva; GET /usuarios/yo responde con los perfiles en orden (el ultimo

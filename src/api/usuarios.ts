@@ -1,8 +1,9 @@
-// Perfil del usuario autenticado (DERCAS §10.2, AUT-05, AUT-06, D-05).
+// Perfil del usuario autenticado (DERCAS §10.2, AUT-05, D-40).
 import { pedir } from './cliente';
-import type { EntradaCambioClave, EntradaEdicionPerfil, UsuarioSesion } from './contrato';
+import type { EntradaEdicionPerfil, UsuarioSesion } from './contrato';
 
-// AUT-05: nombre y telefono, al menos uno; el correo no cambia en el MVP.
+// AUT-05: nombre y telefono, al menos uno; el correo no cambia en el MVP. Tambien completa el perfil
+// de un usuario creado por Firebase (D-40).
 export async function editarPerfil(entrada: EntradaEdicionPerfil): Promise<UsuarioSesion> {
   const { datos } = await pedir<UsuarioSesion>('/usuarios/yo', {
     metodo: 'PATCH',
@@ -10,10 +11,4 @@ export async function editarPerfil(entrada: EntradaEdicionPerfil): Promise<Usuar
     autenticado: true,
   });
   return datos;
-}
-
-// AUT-06, D-05: 204. Con la actual incorrecta responde CREDENCIALES_INVALIDAS (401), que no cierra
-// la sesion: el cliente solo la borra ante AUTENTICACION_REQUERIDA.
-export async function cambiarClave(entrada: EntradaCambioClave): Promise<void> {
-  await pedir<void>('/usuarios/yo/clave', { metodo: 'PATCH', cuerpo: entrada, autenticado: true });
 }

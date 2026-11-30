@@ -1,96 +1,98 @@
-// /registro (HU-AUT-01, AUT-01, D-14; nodo 13:637, con errores 13:671): mismas validaciones del
-// contrato; la API valida de nuevo. Abre la sesion y la proteccion de rutas decide a donde entra.
+// /registro (HU-AUT-01, AUT-01, D-40; nodo 67:286, con errores 67:324): crea la cuenta en Firebase
+// (o entra con Google) y canjea el ID token. Con correo y contraseña el correo nace sin verificar: la
+// API responde CORREO_NO_VERIFICADO y se pasa a "Verifica tu correo". El telefono se pide despues, en
+// "Completa tu perfil".
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router';
-import type { z } from 'zod';
+import { z } from 'zod';
 
-import { registrar } from '@/api/autenticacion';
-import { esquemaRegistro } from '@/api/contrato';
+import { esquemaCorreo, esquemaNombre } from '@/api/contrato';
 import { AvisoError } from '@/componentes/aviso-error';
 import { CampoTexto } from '@/componentes/campo-texto';
 import { MarcoAcceso } from '@/componentes/marco-acceso';
 import { Button } from '@/componentes/ui/button';
 import { Form } from '@/componentes/ui/form';
-import { DISPOSITIVO, useSesion } from '@/sesion/proveedor-sesion';
+import { crearCuenta, entrarConGoogle } from '@/firebase/acceso';
+import { esCorreoNoVerificado, useAccesoFirebase } from '@/sesion/acceso-firebase';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
-import { erroresPorCampo, mensajeDeError } from '@/textos/errores';
+import { mensajeDeAcceso } from '@/textos/errores';
 import { cn } from '@/utilidades/cn';
 
-const esquemaFormulario = esquemaRegistro.omit({ dispositivo: true });
+import { AccesoGoogle } from './acceso-google';
+
+// §11.4: la contraseña la guarda Firebase, pero se piden las mismas reglas que antes.
+const esquemaFormulario = z.object({
+  nombre: esquemaNombre,
+  correo: esquemaCorreo,
+  clave: z
+    .string()
+    .min(8, 'La contraseña debe tener al menos 8 caracteres')
+    .max(72, 'La contraseña debe tener como máximo 72 caracteres')
+    .regex(/\p{L}/u, 'La contraseña debe tener al menos una letra')
+    .regex(/\d/, 'La contraseña debe tener al menos un número'),
+});
 type Entrada = z.input<typeof esquemaFormulario>;
 type Salida = z.output<typeof esquemaFormulario>;
 
-const CAMPOS = ['nombre', 'correo', 'telefono', 'clave'] as const;
-
 export function Registro() {
-  const { entrar } = useSesion();
+  const acceso = useAccesoFirebase();
   const formulario = useForm<Entrada, unknown, Salida>({
     resolver: zodResolver(esquemaFormulario),
-    defaultValues: { nombre: '', correo: '', telefono: '', clave: '' },
+    defaultValues: { nombre: '', correo: '', clave: '' },
   });
-
-  const mutacion = useMutation({
-    mutationFn: (datos: Salida) => registrar({ ...datos, dispositivo: DISPOSITIVO }),
-    onSuccess: entrar,
-    onError: (error) => {
-      for (const [campo, mensaje] of Object.entries(erroresPorCampo(error))) {
-        const conocido = CAMPOS.find((nombre) => nombre === campo);
-        if (conocido) formulario.setError(conocido, { message: mensaje });
-      }
-    },
-  });
+  const t = textos.registro;
+  const conError = acceso.isError && !esCorreoNoVerificado(acceso.error);
 
   return (
-    <MarcoAcceso titulo={textos.registro.titulo} subtitulo={textos.registro.subtitulo}>
+    <MarcoAcceso titulo={t.titulo} subtitulo={t.subtitulo}>
       <Form {...formulario}>
         <form
           noValidate
           className="grid gap-4"
-          onSubmit={formulario.handleSubmit((datos) => mutacion.mutate(datos))}
+          onSubmit={formulario.handleSubmit(({ nombre, correo, clave }) =>
+            acceso.mutate(() => crearCuenta(nombre, correo, clave)),
+          )}
         >
-          {mutacion.isError ? <AvisoError mensaje={mensajeDeError(mutacion.error)} /> : null}
+          {conError ? <AvisoError mensaje={mensajeDeAcceso(acceso.error)} /> : null}
+          <AccesoGoogle
+            texto={t.google}
+            separador={t.separador}
+            ocupado={acceso.isPending}
+            alPulsar={() => acceso.mutate(entrarConGoogle)}
+          />
           <CampoTexto
             control={formulario.control}
             nombre="nombre"
-            etiqueta={textos.registro.nombre}
+            etiqueta={t.nombre}
             autoComplete="name"
           />
           <CampoTexto
             control={formulario.control}
             nombre="correo"
-            etiqueta={textos.registro.correo}
+            etiqueta={t.correo}
             type="email"
             autoComplete="email"
           />
           <CampoTexto
             control={formulario.control}
-            nombre="telefono"
-            etiqueta={textos.registro.telefono}
-            type="tel"
-            autoComplete="tel"
-            placeholder={textos.registro.ejemploTelefono}
-          />
-          <CampoTexto
-            control={formulario.control}
             nombre="clave"
-            etiqueta={textos.registro.clave}
-            ayuda={textos.registro.ayudaClave}
+            etiqueta={t.clave}
+            ayuda={t.ayudaClave}
             type="password"
             autoComplete="new-password"
           />
-          <Button type="submit" disabled={mutacion.isPending} aria-busy={mutacion.isPending}>
-            {mutacion.isPending ? textos.registro.creando : textos.registro.crear}
+          <Button type="submit" disabled={acceso.isPending} aria-busy={acceso.isPending}>
+            {acceso.isPending ? t.creando : t.crear}
           </Button>
           <p className={cn(tipografia.textoChico, 'text-center text-texto-secundario')}>
-            {textos.registro.conCuenta}{' '}
+            {t.conCuenta}{' '}
             <Link
               to="/iniciar-sesion"
               className="font-semibold text-texto-primario hover:underline"
             >
-              {textos.registro.iniciarSesion}
+              {t.iniciarSesion}
             </Link>
           </p>
         </form>

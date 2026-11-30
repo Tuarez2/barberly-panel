@@ -35,7 +35,7 @@ export function EditarPerfil() {
   const mutacion = useMutation({
     mutationFn: editarPerfil,
     onSuccess: async (usuario) => {
-      formulario.reset({ nombre: usuario.nombre, telefono: usuario.telefono });
+      formulario.reset({ nombre: usuario.nombre, telefono: usuario.telefono ?? '' });
       // Si falla, el formulario ya muestra los datos guardados.
       await recargarPerfil().catch(() => undefined);
     },
