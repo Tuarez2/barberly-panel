@@ -7,6 +7,8 @@ import { EditarPerfil } from '@/pantallas/editar-perfil';
 import { ElegirBarberia } from '@/pantallas/elegir-barberia';
 import { Gestion } from '@/pantallas/gestion';
 import { GestionDatos } from '@/pantallas/gestion-datos';
+import { GestionHorarioDia } from '@/pantallas/gestion-horario-dia';
+import { GestionHorarios } from '@/pantallas/gestion-horarios';
 import { GestionServicioEditar } from '@/pantallas/gestion-servicio-editar';
 import { GestionServicioNuevo } from '@/pantallas/gestion-servicio-nuevo';
 import { GestionServicios } from '@/pantallas/gestion-servicios';
@@ -70,6 +72,8 @@ export const rutas: RouteObject[] = [
               { path: '/gestion/servicios', Component: GestionServicios },
               { path: '/gestion/servicios/nuevo', Component: GestionServicioNuevo },
               { path: '/gestion/servicios/:servicioId', Component: GestionServicioEditar },
+              { path: '/gestion/horarios', Component: GestionHorarios },
+              { path: '/gestion/horarios/:dia', Component: GestionHorarioDia },
             ],
           },
         ],

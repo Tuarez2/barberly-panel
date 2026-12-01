@@ -38,8 +38,11 @@ const t = textos.formularioServicio;
 
 type Aviso = { tipo: 'exito' | 'error'; mensaje: string } | null;
 
-const mismasEtiquetas = (a: readonly string[], b: readonly string[]) =>
-  a.length === b.length && a.every((codigo, indice) => codigo === b[indice]);
+// Las etiquetas son un conjunto: el orden no cuenta como cambio.
+function mismasEtiquetas(a: readonly string[], b: readonly string[]): boolean {
+  const conjunto = new Set(a);
+  return conjunto.size === new Set(b).size && b.every((codigo) => conjunto.has(codigo));
+}
 
 // Solo lo que cambio: PATCH exige al menos un dato y asi no se reenvia el nombre propio.
 function cambiosDe(servicio: ServicioGestion, datos: SalidaFormularioServicio): CambiosServicio {

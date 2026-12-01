@@ -102,6 +102,17 @@ describe('Editar servicio (ADM-02, ADM-14, RN-21, D-49)', () => {
     expect(api.solicitudes(PATCH_SERVICIO)).toHaveLength(0);
   });
 
+  it('D-49: las etiquetas en otro orden no cuentan como cambio', async () => {
+    const { api } = await abrir(servicio({ etiquetasEstilo: ['undercut', 'fade'] }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Taper' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Taper' }));
+    guardar();
+
+    expect(await screen.findByText('Los cambios del servicio se guardaron.')).toBeInTheDocument();
+    expect(api.solicitudes(PATCH_SERVICIO)).toHaveLength(0);
+  });
+
   it('RN-21: desactiva con PATCH { activo: false } sin eliminar y Gestion recarga publicada (D-07)', async () => {
     const api = conSesionGuardada(propietario);
     api.responder(

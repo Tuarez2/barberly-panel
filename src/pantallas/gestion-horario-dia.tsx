@@ -1,0 +1,250 @@
+// /gestion/horarios/:dia (ADM-05, RN-10, RN-24, D-31, nodo 23:2025): un dia del horario general.
+// PUT /barberias/:id/horarios reemplaza todo el horario, por eso se envian los demas dias tal cual y
+// este dia solo si queda abierto (D-31). Al guardar vuelve a Horarios con las citas afectadas (RN-24,
+// nodo 18:1424). `publicada` puede cambiar (D-07), por eso se vuelve a pedir la barberia.
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
+import { useNavigate, useParams } from 'react-router';
+
+import { claveBarberia } from '@/api/barberias';
+import type { DiaHorario } from '@/api/contrato';
+import { claveHorarios, guardarHorarioGeneral, useHorarios } from '@/api/horarios';
+import { AvisoError } from '@/componentes/aviso-error';
+import { Button } from '@/componentes/ui/button';
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/componentes/ui/form';
+import {
+  DIAS,
+  type Dia,
+  diaDe,
+  esquemaFormularioDia,
+  type FormularioDiaRhf,
+  HORAS,
+  horarioGeneral,
+  marcarErroresDia,
+  type ValoresDia,
+  valoresDia,
+} from '@/pantallas/gestion-horario-esquema';
+import { CargaHorarios, ErrorHorarios } from '@/pantallas/gestion-horarios';
+import { EncabezadoServicios } from '@/pantallas/gestion-servicios';
+import { useBarberiaActiva } from '@/sesion/barberia-activa';
+import { textos } from '@/textos';
+import { mensajeDeError } from '@/textos/errores';
+
+const t = textos.editarDia;
+const claseSeleccion =
+  'cuerpo cifra h-11 w-full min-w-0 cursor-pointer rounded-chico border border-borde bg-superficie px-3 py-2 text-tinta transition-colors outline-none focus-visible:border-primario focus-visible:ring-[3px] focus-visible:ring-ring/30 aria-invalid:border-error aria-invalid:ring-error/20';
+const claseCasilla = 'mt-0.5 size-5 shrink-0 cursor-pointer accent-primario';
+
+type CampoHora = 'horaApertura' | 'horaCierre' | 'inicioPausa' | 'finPausa';
+
+function CampoHoraDia({
+  formulario,
+  nombre,
+  etiqueta,
+}: {
+  formulario: FormularioDiaRhf;
+  nombre: CampoHora;
+  etiqueta: string;
+}) {
+  return (
+    <FormField
+      control={formulario.control}
+      name={nombre}
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel>{etiqueta}</FormLabel>
+          <FormControl>
+            <select {...field} className={claseSeleccion}>
+              {HORAS.map((hora) => (
+                <option key={hora} value={hora}>
+                  {hora}
+                </option>
+              ))}
+            </select>
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+}
+
+function CampoCasilla({
+  formulario,
+  nombre,
+  etiqueta,
+  ayuda,
+}: {
+  formulario: FormularioDiaRhf;
+  nombre: 'abierto' | 'conPausa';
+  etiqueta: string;
+  ayuda: string;
+}) {
+  return (
+    <FormField
+      control={formulario.control}
+      name={nombre}
+      render={({ field: { value, onChange, ...campo } }) => (
+        <FormItem className="flex items-start gap-3">
+          <FormControl>
+            <input
+              {...campo}
+              type="checkbox"
+              checked={value}
+              onChange={(evento) => onChange(evento.target.checked)}
+              className={claseCasilla}
+            />
+          </FormControl>
+          <div className="grid gap-1">
+            <FormLabel className="cursor-pointer">{etiqueta}</FormLabel>
+            <FormDescription>{ayuda}</FormDescription>
+          </div>
+        </FormItem>
+      )}
+    />
+  );
+}
+
+function Seccion({ children }: { children: ReactNode }) {
+  return <div className="grid gap-4 border-t border-borde pt-4">{children}</div>;
+}
+
+// Los demas dias tal cual y este solo si queda abierto, en orden de diaSemana.
+function horarioConDia(general: DiaHorario[], nuevo: DiaHorario | null, diaSemana: number) {
+  const otros = general.filter((fila) => fila.diaSemana !== diaSemana);
+  return (nuevo ? [...otros, nuevo] : otros).sort((a, b) => a.diaSemana - b.diaSemana);
+}
+
+function FormularioDia({
+  dia,
+  general,
+  barberiaId,
+}: {
+  dia: Dia;
+  general: DiaHorario[];
+  barberiaId: string;
+}) {
+  const clienteConsultas = useQueryClient();
+  const navegar = useNavigate();
+  const formulario = useForm<ValoresDia>({
+    resolver: zodResolver(esquemaFormularioDia),
+    defaultValues: valoresDia(general.find((fila) => fila.diaSemana === dia.numero)),
+  });
+  const [abierto, conPausa] = useWatch({
+    control: formulario.control,
+    name: ['abierto', 'conPausa'],
+  });
+
+  const mutacion = useMutation({
+    mutationFn: (horarios: DiaHorario[]) => guardarHorarioGeneral(barberiaId, horarios),
+    onSuccess: async ({ citasAfectadas }) => {
+      await Promise.all([
+        clienteConsultas.invalidateQueries({ queryKey: claveHorarios(barberiaId) }),
+        clienteConsultas.invalidateQueries({ queryKey: claveBarberia(barberiaId), exact: true }),
+      ]);
+      await navegar('/gestion/horarios', { state: { guardado: dia.nombre, citasAfectadas } });
+    },
+  });
+
+  const enviar = (valores: ValoresDia) => {
+    const nuevo = valores.abierto ? diaDe(valores, dia.numero) : null;
+    const horarios = horarioConDia(general, nuevo, dia.numero);
+    const indice = nuevo ? horarios.indexOf(nuevo) : -1;
+    mutacion.mutate(horarios, {
+      onError: (error) => marcarErroresDia(formulario, error, indice),
+    });
+  };
+
+  return (
+    <div className="rounded-tarjeta border border-borde bg-superficie p-6">
+      <Form {...formulario}>
+        <form
+          noValidate
+          aria-label={t.titulo(dia.nombre)}
+          className="grid gap-4"
+          onSubmit={formulario.handleSubmit(enviar)}
+        >
+          {mutacion.isError ? <AvisoError mensaje={mensajeDeError(mutacion.error)} /> : null}
+          <CampoCasilla
+            formulario={formulario}
+            nombre="abierto"
+            etiqueta={t.abierto}
+            ayuda={t.ayudaAbierto}
+          />
+          {abierto ? (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <CampoHoraDia formulario={formulario} nombre="horaApertura" etiqueta={t.apertura} />
+                <CampoHoraDia formulario={formulario} nombre="horaCierre" etiqueta={t.cierre} />
+              </div>
+              <Seccion>
+                <CampoCasilla
+                  formulario={formulario}
+                  nombre="conPausa"
+                  etiqueta={t.conPausa}
+                  ayuda={t.ayudaPausa}
+                />
+                {conPausa ? (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <CampoHoraDia
+                      formulario={formulario}
+                      nombre="inicioPausa"
+                      etiqueta={t.inicioPausa}
+                    />
+                    <CampoHoraDia formulario={formulario} nombre="finPausa" etiqueta={t.finPausa} />
+                  </div>
+                ) : null}
+              </Seccion>
+            </>
+          ) : null}
+          <div>
+            <Button type="submit" disabled={mutacion.isPending} aria-busy={mutacion.isPending}>
+              {mutacion.isPending ? t.guardando : t.guardar}
+            </Button>
+          </div>
+        </form>
+      </Form>
+    </div>
+  );
+}
+
+export function GestionHorarioDia() {
+  const { dia: slug } = useParams();
+  const dia = DIAS.find((otro) => otro.slug === slug);
+  const consulta = useHorarios();
+  const { barberiaId } = useBarberiaActiva();
+
+  return (
+    <div className="grid gap-6">
+      <EncabezadoServicios
+        volverA="/gestion/horarios"
+        textoVolver={textos.horarios.volver}
+        titulo={dia ? t.titulo(dia.nombre) : textos.horarios.titulo}
+        subtitulo={t.subtitulo}
+      />
+      {!dia ? <AvisoError mensaje={t.noEncontrado} /> : null}
+      {dia && consulta.isPending ? <CargaHorarios /> : null}
+      {dia && consulta.isError ? (
+        <ErrorHorarios error={consulta.error} alReintentar={() => void consulta.refetch()} />
+      ) : null}
+      {dia && consulta.data && barberiaId ? (
+        <FormularioDia
+          key={`${barberiaId}-${dia.slug}`}
+          dia={dia}
+          general={horarioGeneral(consulta.data)}
+          barberiaId={barberiaId}
+        />
+      ) : null}
+    </div>
+  );
+}

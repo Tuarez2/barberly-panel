@@ -6,7 +6,6 @@ import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 
 import { claveBarberia } from '@/api/barberias';
-import type { ServicioGestion } from '@/api/contrato';
 import { claveServiciosGestion, crearServicio } from '@/api/servicios';
 import { AvisoError } from '@/componentes/aviso-error';
 import {
@@ -24,9 +23,13 @@ import { mensajeDeError } from '@/textos/errores';
 
 const t = textos.formularioServicio;
 
+interface Envio {
+  id: string;
+  datos: SalidaFormularioServicio;
+}
+
 export function GestionServicioNuevo() {
   const { barberiaId } = useBarberiaActiva();
-  const id = barberiaId ?? '';
   const clienteConsultas = useQueryClient();
   const navegar = useNavigate();
   const formulario = useForm<EntradaFormularioServicio, unknown, SalidaFormularioServicio>({
@@ -36,12 +39,9 @@ export function GestionServicioNuevo() {
 
   const mutacion = useMutation({
     // La descripcion vacia sale null del esquema; en POST se omite.
-    mutationFn: ({ descripcion, ...datos }: SalidaFormularioServicio) =>
+    mutationFn: ({ id, datos: { descripcion, ...datos } }: Envio) =>
       crearServicio(id, descripcion === null ? datos : { ...datos, descripcion }),
-    onSuccess: async (creado) => {
-      clienteConsultas.setQueryData<ServicioGestion[]>(claveServiciosGestion(id), (actuales) =>
-        actuales ? [...actuales, creado] : actuales,
-      );
+    onSuccess: async (creado, { id }) => {
       await Promise.all([
         clienteConsultas.invalidateQueries({ queryKey: claveServiciosGestion(id) }),
         clienteConsultas.invalidateQueries({ queryKey: claveBarberia(id), exact: true }),
@@ -63,7 +63,10 @@ export function GestionServicioNuevo() {
         <FormularioServicio
           formulario={formulario}
           etiqueta={t.tituloNuevo}
-          alEnviar={(datos) => mutacion.mutate(datos)}
+          alEnviar={(datos) => {
+            // Sin barberia activa no hay a donde enviar (ConBarberiaActiva lo evita).
+            if (barberiaId) mutacion.mutate({ id: barberiaId, datos });
+          }}
           ocupado={mutacion.isPending}
           textoEnviar={t.crear}
           textoEnviando={t.creando}
