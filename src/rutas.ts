@@ -1,9 +1,12 @@
 import { createElement } from 'react';
 import { Navigate, type RouteObject } from 'react-router';
 
+import { MarcoPanel } from '@/componentes/marco-panel';
 import { CompletarPerfil } from '@/pantallas/completar-perfil';
 import { EditarPerfil } from '@/pantallas/editar-perfil';
 import { ElegirBarberia } from '@/pantallas/elegir-barberia';
+import { Gestion } from '@/pantallas/gestion';
+import { GestionDatos } from '@/pantallas/gestion-datos';
 import { IniciarSesion } from '@/pantallas/iniciar-sesion';
 import { Inicio } from '@/pantallas/inicio';
 import { RecuperarClave } from '@/pantallas/recuperar-clave';
@@ -53,7 +56,17 @@ export const rutas: RouteObject[] = [
       { path: '/perfil/editar', Component: EditarPerfil },
       {
         Component: ConBarberiaActiva,
-        children: [{ path: '/', Component: Inicio }],
+        children: [
+          { path: '/', Component: Inicio },
+          // Pantallas de administracion con el menu lateral (Hueco 6 de pantallas.md).
+          {
+            Component: MarcoPanel,
+            children: [
+              { path: '/gestion', Component: Gestion },
+              { path: '/gestion/datos', Component: GestionDatos },
+            ],
+          },
+        ],
       },
     ],
   },

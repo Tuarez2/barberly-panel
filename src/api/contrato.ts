@@ -234,6 +234,31 @@ export interface BarberiaRegistrada {
   membresia: { id: string; rol: RolMembresia; estado: EstadoMembresia };
 }
 
+// Editar la barberia, PATCH /barberias/:id (ADM-01): los campos de POST /barberias, todos opcionales
+// pero al menos uno, con las mismas reglas. Estricto: un campo extra es DATOS_INVALIDOS.
+export const esquemaEdicionBarberia = esquemaRegistroBarberia
+  .partial()
+  .refine(
+    (barberia) => Object.values(barberia).some((valor) => valor !== undefined),
+    'Envía al menos un dato de la barbería',
+  );
+
+export type EntradaEdicionBarberia = z.infer<typeof esquemaEdicionBarberia>;
+
+// Lo devuelve PATCH /barberias/:id: la forma de POST /barberias mas la URL publica de la portada.
+export interface BarberiaEditada extends BarberiaRegistrada {
+  urlPortada: string | null;
+}
+
+// PUT /barberias/:id/portada y PUT /barberias/:id/barberos/:barberoId/foto (ADM-01): URL publica.
+export interface PortadaBarberia {
+  urlPortada: string;
+}
+
+export interface FotoBarbero {
+  urlFoto: string;
+}
+
 export interface MetaPaginacion {
   pagina: number;
   limite: number;
@@ -388,6 +413,350 @@ export const esquemaRespuestaBarberosBarberia = z.object({
 });
 
 export type RespuestaBarberosBarberia = z.infer<typeof esquemaRespuestaBarberosBarberia>;
+
+// Estilos de corte (D-49): lista fija para `etiquetasEstilo` de los servicios. `codigo` en
+// minusculas con guiones y sin tildes; `nombre` y `descripcion` en español, como se muestran.
+export interface EstiloCorte {
+  codigo: string;
+  nombre: string;
+  descripcion: string;
+}
+
+export const ESTILOS_CORTE = [
+  {
+    codigo: 'fade',
+    nombre: 'Fade clásico',
+    descripcion: 'Degradado de la piel al largo superior',
+  },
+  {
+    codigo: 'fade-bajo',
+    nombre: 'Fade bajo',
+    descripcion: 'Degradado que empieza sobre la oreja',
+  },
+  { codigo: 'fade-alto', nombre: 'Fade alto', descripcion: 'Degradado desde las sienes' },
+  {
+    codigo: 'taper',
+    nombre: 'Taper',
+    descripcion: 'Laterales y nuca que se acortan poco a poco',
+  },
+  {
+    codigo: 'undercut',
+    nombre: 'Undercut',
+    descripcion: 'Laterales cortos y arriba largo, con contraste',
+  },
+  {
+    codigo: 'buzz-cut',
+    nombre: 'Buzz cut',
+    descripcion: 'Todo el cabello muy corto con máquina',
+  },
+  { codigo: 'pompadour', nombre: 'Pompadour', descripcion: 'Volumen alto hacia arriba y atrás' },
+  { codigo: 'quiff', nombre: 'Quiff', descripcion: 'Flequillo levantado hacia el frente' },
+  {
+    codigo: 'crew-cut',
+    nombre: 'Crew cut',
+    descripcion: 'Corto a los lados y algo más largo arriba',
+  },
+  { codigo: 'french-crop', nombre: 'French crop', descripcion: 'Corte corto con flequillo recto' },
+  { codigo: 'side-part', nombre: 'Side part', descripcion: 'Raya al lado, estilo clásico' },
+  { codigo: 'slick-back', nombre: 'Slick back', descripcion: 'Peinado liso hacia atrás' },
+  { codigo: 'mohicano', nombre: 'Mohicano', descripcion: 'Franja central alta y lados rapados' },
+  { codigo: 'cesar', nombre: 'César', descripcion: 'Corte corto con flequillo horizontal' },
+  { codigo: 'flat-top', nombre: 'Flat top', descripcion: 'Parte superior plana y lados rapados' },
+  { codigo: 'mullet', nombre: 'Mullet', descripcion: 'Corto adelante y largo atrás' },
+  {
+    codigo: 'texturizado',
+    nombre: 'Texturizado',
+    descripcion: 'Capas desfiladas con acabado mate',
+  },
+  {
+    codigo: 'afro-natural',
+    nombre: 'Afro natural',
+    descripcion: 'Rizo natural con forma y volumen',
+  },
+] as const satisfies readonly EstiloCorte[];
+
+export type CodigoEstiloCorte = (typeof ESTILOS_CORTE)[number]['codigo'];
+
+const CODIGOS_ESTILOS_CORTE = ESTILOS_CORTE.map((estilo) => estilo.codigo) as [
+  CodigoEstiloCorte,
+  ...CodigoEstiloCorte[],
+];
+
+export function esCodigoEstiloCorte(codigo: string): codigo is CodigoEstiloCorte {
+  return (CODIGOS_ESTILOS_CORTE as readonly string[]).includes(codigo);
+}
+
+// Servicios de la barberia en Gestion (ADM-02, ADM-14, RN-21, RN-22, D-49): rol P.
+// - POST /barberias/:id/servicios: nombre 1 a 80 (unico en la barberia; lo revisa la API),
+//   descripcion hasta 300 (vacia: null), etiquetasEstilo codigos de ESTILOS_CORTE sin repetir
+//   (por defecto []), precio > 0 con 2 decimales y duracionMinutos multiplo de 15 de 15 a 240.
+// - PATCH /barberias/:id/servicios/:servicioId: los mismos y `activo`, al menos uno; etiquetasEstilo
+//   reemplaza el conjunto. Nunca se elimina (RN-21).
+const esquemaEtiquetasEstilo = z
+  .array(z.enum(CODIGOS_ESTILOS_CORTE, { error: 'Usa un código de la lista de estilos' }), {
+    error: 'Las etiquetas deben ser una lista de códigos de estilo',
+  })
+  .refine(
+    (codigos) => new Set(codigos).size === codigos.length,
+    'Las etiquetas no se pueden repetir',
+  );
+
+const camposServicio = {
+  nombre: z
+    .string({ error: 'El nombre es obligatorio' })
+    .trim()
+    .min(1, 'El nombre es obligatorio')
+    .max(80, 'El nombre debe tener como máximo 80 caracteres')
+    .regex(SIN_CONTROL, 'El nombre no puede tener caracteres de control'),
+  descripcion: z
+    .string({ error: 'La descripción debe ser texto' })
+    .trim()
+    .max(300, 'La descripción debe tener como máximo 300 caracteres')
+    .regex(SIN_CONTROL, 'La descripción no puede tener caracteres de control')
+    .transform((descripcion) => (descripcion === '' ? null : descripcion)),
+  // Decimal(8,2): hasta 999999.99.
+  precio: z
+    .string({ error: 'El precio es obligatorio, como texto (por ejemplo "25.00")' })
+    .regex(/^\d{1,6}\.\d{2}$/, 'El precio debe tener 2 decimales, por ejemplo "25.00"')
+    .refine((precio) => Number(precio) > 0, 'El precio debe ser mayor que 0'),
+  duracionMinutos: z
+    .number({ error: 'La duración es obligatoria, en minutos' })
+    .int('La duración debe ser un número entero de minutos')
+    .min(15, 'La duración mínima es 15 minutos')
+    .max(240, 'La duración máxima es 240 minutos')
+    .multipleOf(15, 'La duración debe ser múltiplo de 15 minutos'),
+};
+
+const errorCuerpoServicio = (problema: { code: string; keys?: string[] }) =>
+  problema.code === 'unrecognized_keys'
+    ? `Campos no permitidos: ${(problema.keys ?? []).join(', ')}`
+    : 'Envía los datos del servicio';
+
+export const esquemaEntradaServicio = z.strictObject(
+  {
+    ...camposServicio,
+    descripcion: camposServicio.descripcion.optional(),
+    etiquetasEstilo: esquemaEtiquetasEstilo.default([]),
+  },
+  { error: errorCuerpoServicio },
+);
+
+export type EntradaServicio = z.infer<typeof esquemaEntradaServicio>;
+
+export const esquemaEdicionServicio = z
+  .strictObject(
+    {
+      ...camposServicio,
+      etiquetasEstilo: esquemaEtiquetasEstilo,
+      activo: z.boolean({ error: 'activo debe ser verdadero o falso' }),
+    },
+    { error: errorCuerpoServicio },
+  )
+  .partial()
+  .refine(
+    (servicio) => Object.values(servicio).some((valor) => valor !== undefined),
+    'Envía al menos un dato del servicio',
+  );
+
+export type EntradaEdicionServicio = z.infer<typeof esquemaEdicionServicio>;
+
+// GET /barberias/:id/servicios?incluirInactivos=true (Hueco 3): solo P. Sin el parametro es el
+// listado publico (esquemaServicioBarberia).
+export const esquemaConsultaServiciosGestion = z.strictObject(
+  {
+    incluirInactivos: z.literal('true', { error: 'incluirInactivos solo acepta true' }),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
+        : 'Revisa los parámetros de la consulta',
+  },
+);
+
+export type ConsultaServiciosGestion = z.infer<typeof esquemaConsultaServiciosGestion>;
+
+// <servicio> de Gestion: con etiquetasEstilo y activo (el publico no los trae).
+export const esquemaServicioGestion = z.object({
+  id: z.uuid(),
+  nombre: z.string(),
+  descripcion: z.string().nullable(),
+  etiquetasEstilo: z.array(z.enum(CODIGOS_ESTILOS_CORTE)),
+  precio: z.string().regex(/^\d+\.\d{2}$/), // dinero como texto con 2 decimales ("25.00")
+  duracionMinutos: z.number().int(),
+  activo: z.boolean(),
+});
+
+export type ServicioGestion = z.infer<typeof esquemaServicioGestion>;
+
+export const esquemaRespuestaServicioGestion = z.object({ datos: esquemaServicioGestion });
+
+export type RespuestaServicioGestion = z.infer<typeof esquemaRespuestaServicioGestion>;
+
+export const esquemaRespuestaServiciosGestion = z.object({
+  datos: z.array(esquemaServicioGestion),
+  meta: esquemaMetaTotal,
+});
+
+export type RespuestaServiciosGestion = z.infer<typeof esquemaRespuestaServiciosGestion>;
+
+// Horarios de la barberia y de cada barbero (ADM-05, ADM-06, RN-05, RN-10, RN-24, D-31, D-44).
+// - PUT /barberias/:id/horarios `{ barberoId?, horarios }`: reemplaza todo el horario general (sin
+//   barberoId) o el del barbero (id del PerfilBarbero); un dia sin fila queda cerrado (D-31). Horas
+//   locales HH:mm en bloques de 15 minutos (RN-10), diaSemana 0 (domingo) a 6 sin repetir, cierre
+//   posterior a la apertura y pausa completa (las dos horas o ninguna) dentro del horario.
+//   El horario de un barbero fuera del general responde FUERA_DE_HORARIO (RN-05; lo revisa la API).
+// - GET /barberias/:id/horarios ?barberoId: barberoId nulo en la respuesta = horario general.
+const esquemaHoraBloque = (campo: string) =>
+  z
+    .string({ error: `${campo} debe ser una hora HH:mm` })
+    .regex(
+      /^([01]\d|2[0-3]):(00|15|30|45)$/,
+      `${campo} debe ser una hora HH:mm en bloques de 15 minutos`,
+    );
+
+export const esquemaDiaHorario = z
+  .strictObject(
+    {
+      diaSemana: z
+        .number({ error: 'diaSemana debe ser un número de 0 (domingo) a 6 (sábado)' })
+        .int('diaSemana debe ser un número entero de 0 a 6')
+        .min(0, 'diaSemana debe estar entre 0 y 6')
+        .max(6, 'diaSemana debe estar entre 0 y 6'),
+      horaApertura: esquemaHoraBloque('horaApertura'),
+      horaCierre: esquemaHoraBloque('horaCierre'),
+      inicioPausa: esquemaHoraBloque('inicioPausa').nullable().optional(),
+      finPausa: esquemaHoraBloque('finPausa').nullable().optional(),
+    },
+    {
+      error: (problema) =>
+        problema.code === 'unrecognized_keys'
+          ? `Campos no permitidos: ${problema.keys.join(', ')}`
+          : 'Envía cada día con diaSemana, horaApertura y horaCierre',
+    },
+  )
+  .superRefine((dia, contexto) => {
+    // Las horas HH:mm ya validadas se comparan como texto.
+    if (dia.horaCierre <= dia.horaApertura) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['horaCierre'],
+        message: 'La hora de cierre debe ser posterior a la de apertura',
+      });
+    }
+    const inicio = dia.inicioPausa ?? null;
+    const fin = dia.finPausa ?? null;
+    if (inicio === null && fin === null) return;
+    if (inicio === null || fin === null) {
+      contexto.addIssue({
+        code: 'custom',
+        path: [inicio === null ? 'inicioPausa' : 'finPausa'],
+        message: 'La pausa necesita inicioPausa y finPausa',
+      });
+      return;
+    }
+    if (fin <= inicio) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['finPausa'],
+        message: 'El fin de la pausa debe ser posterior a su inicio',
+      });
+    }
+    if (inicio < dia.horaApertura || fin > dia.horaCierre) {
+      contexto.addIssue({
+        code: 'custom',
+        path: [inicio < dia.horaApertura ? 'inicioPausa' : 'finPausa'],
+        message: 'La pausa debe estar dentro del horario',
+      });
+    }
+  });
+
+export type DiaHorario = z.infer<typeof esquemaDiaHorario>;
+
+export const esquemaEntradaHorarios = z.strictObject(
+  {
+    barberoId: z.uuid({ error: 'barberoId debe ser un identificador válido' }).optional(),
+    horarios: z
+      .array(esquemaDiaHorario, { error: 'horarios debe ser una lista de días' })
+      .max(7, 'Un horario tiene como máximo 7 días')
+      .superRefine((dias, contexto) => {
+        const vistos = new Set<number>();
+        dias.forEach((dia, indice) => {
+          if (vistos.has(dia.diaSemana)) {
+            contexto.addIssue({
+              code: 'custom',
+              path: [indice, 'diaSemana'],
+              message: 'Cada día de la semana puede ir una sola vez',
+            });
+          }
+          vistos.add(dia.diaSemana);
+        });
+      }),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Campos no permitidos: ${problema.keys.join(', ')}`
+        : 'Envía la lista de horarios',
+  },
+);
+
+export type EntradaHorarios = z.infer<typeof esquemaEntradaHorarios>;
+
+export const esquemaConsultaHorarios = z.strictObject(
+  {
+    barberoId: z.uuid({ error: 'barberoId debe ser un identificador válido' }).optional(),
+  },
+  {
+    error: (problema) =>
+      problema.code === 'unrecognized_keys'
+        ? `Parámetros no permitidos: ${problema.keys.join(', ')}`
+        : 'Revisa los parámetros de la consulta',
+  },
+);
+
+export type ConsultaHorarios = z.infer<typeof esquemaConsultaHorarios>;
+
+// Una fila de HorarioAtencion; barberoId nulo = horario general de la barberia.
+export const esquemaHorarioAtencion = z.object({
+  barberoId: z.uuid().nullable(),
+  diaSemana: z.number().int().min(0).max(6),
+  horaApertura: esquemaHoraLocal,
+  horaCierre: esquemaHoraLocal,
+  inicioPausa: esquemaHoraLocal.nullable(),
+  finPausa: esquemaHoraLocal.nullable(),
+});
+
+export type HorarioAtencion = z.infer<typeof esquemaHorarioAtencion>;
+
+export const esquemaRespuestaHorarios = z.object({ datos: z.array(esquemaHorarioAtencion) });
+
+export type RespuestaHorarios = z.infer<typeof esquemaRespuestaHorarios>;
+
+// RN-24: cita PENDIENTE (vigente) o CONFIRMADA futura que ya no cabe en el horario nuevo. No se
+// cancela: el propietario decide qué hacer con ella.
+export const esquemaCitaAfectada = z.object({
+  id: z.uuid(),
+  iniciaEn: z.iso.datetime(),
+  terminaEn: z.iso.datetime(),
+  barbero: z.object({ id: z.uuid(), nombreVisible: z.string() }),
+  servicio: z.object({ id: z.uuid(), nombre: z.string() }),
+});
+
+export type CitaAfectada = z.infer<typeof esquemaCitaAfectada>;
+
+export const esquemaHorariosActualizados = z.object({
+  horarios: z.array(esquemaHorarioAtencion),
+  citasAfectadas: z.array(esquemaCitaAfectada),
+});
+
+export type HorariosActualizados = z.infer<typeof esquemaHorariosActualizados>;
+
+export const esquemaRespuestaHorariosActualizados = z.object({
+  datos: esquemaHorariosActualizados,
+});
+
+export type RespuestaHorariosActualizados = z.infer<typeof esquemaRespuestaHorariosActualizados>;
 
 // Disponibilidad, GET /barberias/:id/disponibilidad y /disponibilidad/dias (RES-03, RES-04, D1, D5).
 // Fechas locales AAAA-MM-DD de la barberia (su zonaHoraria); instantes en ISO 8601 UTC.

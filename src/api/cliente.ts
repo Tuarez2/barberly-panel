@@ -70,8 +70,10 @@ async function enviar<T>(ruta: string, opciones: OpcionesPedido): Promise<Respue
   const base = urlApi();
   if (!base) throw new Error('Falta VITE_URL_API');
 
+  // ADM-01: un FormData (multipart) va tal cual; el navegador pone su Content-Type con el boundary.
+  const multipart = opciones.cuerpo instanceof FormData;
   const cabeceras: Record<string, string> = { Accept: 'application/json' };
-  if (opciones.cuerpo !== undefined) cabeceras['Content-Type'] = 'application/json';
+  if (opciones.cuerpo !== undefined && !multipart) cabeceras['Content-Type'] = 'application/json';
   const token = opciones.autenticado ? configuracion.obtenerTokenAcceso?.() : null;
   if (token) cabeceras.Authorization = `Bearer ${token}`;
 
@@ -80,7 +82,11 @@ async function enviar<T>(ruta: string, opciones: OpcionesPedido): Promise<Respue
     respuesta = await fetch(`${base}${PREFIJO_API}${ruta}`, {
       method: opciones.metodo ?? 'GET',
       headers: cabeceras,
-      body: opciones.cuerpo === undefined ? undefined : JSON.stringify(opciones.cuerpo),
+      body: multipart
+        ? (opciones.cuerpo as FormData)
+        : opciones.cuerpo === undefined
+          ? undefined
+          : JSON.stringify(opciones.cuerpo),
       signal: opciones.senal,
     });
   } catch (error) {

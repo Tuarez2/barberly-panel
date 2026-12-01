@@ -46,6 +46,9 @@ export function Inicio() {
           {textos.inicio.mensaje}
         </p>
         <nav className={cn(tipografia.textoChico, 'mt-8 flex gap-6')}>
+          <Link to="/gestion" className={ENLACE}>
+            {textos.panel.gestion}
+          </Link>
           <Link to="/perfil/editar" className={ENLACE}>
             {textos.inicio.editarPerfil}
           </Link>
