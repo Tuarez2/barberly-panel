@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 export interface Solicitud {
   cuerpo: unknown;
   autorizacion: string | undefined;
+  contentType: string | undefined;
 }
 
 type Manejador = (solicitud: Solicitud) => Response | Promise<Response>;
@@ -33,8 +34,14 @@ export function crearApiFalsa() {
     const clave = `${init?.method ?? 'GET'} ${ruta}`;
     const cabeceras = (init?.headers ?? {}) as Record<string, string>;
     const solicitud: Solicitud = {
-      cuerpo: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+      cuerpo:
+        typeof init?.body === 'string'
+          ? JSON.parse(init.body)
+          : init?.body instanceof FormData
+            ? init.body
+            : undefined,
       autorizacion: cabeceras.Authorization,
+      contentType: cabeceras['Content-Type'],
     };
     solicitudes.set(clave, [...(solicitudes.get(clave) ?? []), solicitud]);
     const cola = manejadores.get(clave);
