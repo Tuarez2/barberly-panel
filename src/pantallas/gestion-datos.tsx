@@ -259,7 +259,7 @@ export function GestionDatos() {
       ) : null}
       {consulta.data ? (
         <div className="grid gap-8 rounded-tarjeta border border-borde bg-superficie p-6">
-          <Portada barberia={consulta.data} />
+          <Portada key={consulta.data.id} barberia={consulta.data} />
           <div aria-hidden="true" className="h-px bg-borde" />
           <FormularioDatos key={consulta.data.id} barberia={consulta.data} />
         </div>
