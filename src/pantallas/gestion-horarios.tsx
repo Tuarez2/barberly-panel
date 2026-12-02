@@ -127,19 +127,16 @@ function HorariosBarberos({ filas }: { filas: HorarioAtencion[] }) {
   );
 }
 
-// Fecha y hora en la zona de la barberia (las citas llegan en UTC).
-function formatear(
-  iso: string,
-  zonaHoraria: string | undefined,
-  opciones: Intl.DateTimeFormatOptions,
-) {
+// Fecha y hora siempre en la zona de la barberia (las citas llegan en UTC; nunca zona del equipo).
+function formatear(iso: string, zonaHoraria: string, opciones: Intl.DateTimeFormatOptions) {
   return new Intl.DateTimeFormat('es-EC', { ...opciones, timeZone: zonaHoraria }).format(
     new Date(iso),
   );
 }
 
 export function CitasAfectadas({ citas }: { citas: CitaAfectada[] }) {
-  const zonaHoraria = useBarberiaGestion().data?.zonaHoraria;
+  const barberia = useBarberiaGestion();
+  const zonaHoraria = barberia.data?.zonaHoraria;
   const hora: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
   return (
     <section
@@ -148,29 +145,37 @@ export function CitasAfectadas({ citas }: { citas: CitaAfectada[] }) {
     >
       <h2 className={cn(tipografia.cuerpoFuerte, 'text-aviso')}>{t.afectadas}</h2>
       <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{t.afectadasMensaje}</p>
-      <ul className="divide-y divide-borde border-t border-borde">
-        {citas.map((cita) => {
-          const fecha = formatear(cita.iniciaEn, zonaHoraria, {
-            weekday: 'long',
-            day: 'numeric',
-            month: 'long',
-          });
-          const rango = t.rango(
-            formatear(cita.iniciaEn, zonaHoraria, hora),
-            formatear(cita.terminaEn, zonaHoraria, hora),
-          );
-          return (
-            <li key={cita.id} className="grid gap-0.5 pt-3">
-              <span className={cn(tipografia.cuerpo, 'text-tinta first-letter:uppercase')}>
-                {fecha} · <span className="cifra">{rango}</span>
-              </span>
-              <span className={cn(tipografia.textoChico, 'text-texto-secundario')}>
-                {t.citaAfectada(cita.servicio.nombre, cita.barbero.nombreVisible)}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
+      {zonaHoraria ? (
+        <ul className="divide-y divide-borde border-t border-borde">
+          {citas.map((cita) => {
+            const fecha = formatear(cita.iniciaEn, zonaHoraria, {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long',
+            });
+            const rango = t.rango(
+              formatear(cita.iniciaEn, zonaHoraria, hora),
+              formatear(cita.terminaEn, zonaHoraria, hora),
+            );
+            return (
+              <li key={cita.id} className="grid gap-0.5 pt-3">
+                <span className={cn(tipografia.cuerpo, 'text-tinta first-letter:uppercase')}>
+                  {fecha} · <span className="cifra">{rango}</span>
+                </span>
+                <span className={cn(tipografia.textoChico, 'text-texto-secundario')}>
+                  {t.citaAfectada(cita.servicio.nombre, cita.barbero.nombreVisible)}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : barberia.isError ? (
+        <ErrorHorarios error={barberia.error} alReintentar={() => void barberia.refetch()} />
+      ) : (
+        <p className={cn(tipografia.textoChico, 'text-texto-secundario')} role="status">
+          {t.afectadasCargando}
+        </p>
+      )}
     </section>
   );
 }
