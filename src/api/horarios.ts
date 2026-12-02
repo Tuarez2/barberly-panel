@@ -6,7 +6,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
 
 import { pedir } from './cliente';
-import type { DiaHorario, HorarioAtencion, HorariosActualizados } from './contrato';
+import type {
+  DiaHorario,
+  ElementoPersonal,
+  HorarioAtencion,
+  HorariosActualizados,
+} from './contrato';
 
 // Clave de TanStack Query de todos los horarios (general y de barberos) de una barberia.
 export const claveHorarios = (barberiaId: string) => ['barberias', barberiaId, 'horarios'] as const;
@@ -36,6 +41,20 @@ export async function guardarHorarioGeneral(
   return datos;
 }
 
+// PUT /barberias/:id/horarios con barberoId (ADM-06, D-44): reemplaza el horario propio del barbero.
+export async function guardarHorarioBarbero(
+  barberiaId: string,
+  barberoId: string,
+  horarios: DiaHorario[],
+): Promise<HorariosActualizados> {
+  const { datos } = await pedir<HorariosActualizados>(`/barberias/${barberiaId}/horarios`, {
+    metodo: 'PUT',
+    cuerpo: { barberoId, horarios },
+    autenticado: true,
+  });
+  return datos;
+}
+
 export function useHorarios() {
   const { barberiaId } = useBarberiaActiva();
   const id = barberiaId ?? '';
@@ -46,12 +65,7 @@ export function useHorarios() {
   });
 }
 
-// Nombre de cada barbero para listar los que tienen horario propio. GET /barberias/:id/personal
-// (administracion.md) aun no esta en el contrato; aqui solo se usa barbero.id y nombreVisible.
-interface ElementoPersonal {
-  barbero: { id: string; nombreVisible: string } | null;
-}
-
+// Nombre de cada barbero para listar los que tienen horario propio (GET /barberias/:id/personal).
 export const clavePersonalHorarios = (barberiaId: string) =>
   ['barberias', barberiaId, 'personal', 'horarios'] as const;
 

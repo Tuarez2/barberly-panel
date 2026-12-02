@@ -129,6 +129,8 @@ export const textos = {
     serviciosDetalle: 'Precios, duración y estilos de cada servicio',
     horarios: 'Horarios',
     horariosDetalle: 'Días y horas de atención de la barbería',
+    personal: 'Personal',
+    personalDetalle: 'Barberos, invitaciones, servicios y horarios propios',
     volver: 'Volver a Gestión',
   },
   datosBarberia: {
@@ -245,6 +247,128 @@ export const textos = {
     finPausa: 'Fin de la pausa',
     guardar: 'Guardar horario',
     guardando: 'Guardando…',
+  },
+  personal: {
+    titulo: 'Personal',
+    subtitulo: 'Invita barberos, asigna sus servicios y configura sus horarios.',
+    cargando: 'Cargando el personal…',
+    errorCarga: 'No pudimos cargar el personal.',
+    reintentar: 'Reintentar',
+    invitar: 'Invitar barbero',
+    activos: 'Activos',
+    invitados: 'Invitaciones pendientes',
+    inactivos: 'Inactivos',
+    vacio: 'Aún no hay personal registrado.',
+    sinBarberosActivos:
+      'No tienes barberos activos: tus clientes no pueden reservar hasta que un barbero acepte su invitación y tenga servicios y horario.',
+    roles: {
+      PROPIETARIO: 'Propietario',
+      BARBERO: 'Barbero',
+    },
+    estados: {
+      ACTIVO: 'Activo',
+      INVITADO: 'Invitado',
+      INACTIVO: 'Inactivo',
+    },
+    serviciosCuenta: (cantidad: number) =>
+      cantidad === 0
+        ? 'Sin servicios asignados'
+        : cantidad === 1
+          ? '1 servicio'
+          : `${cantidad} servicios`,
+    citasFuturas: (cantidad: number) =>
+      cantidad === 0
+        ? 'Sin citas futuras'
+        : cantidad === 1
+          ? '1 cita futura'
+          : `${cantidad} citas futuras`,
+    invitado: (correo: string) =>
+      `Registramos la invitación para ${correo}. Si tiene cuenta en Barberly, podrá aceptarla desde la app.`,
+    paginaAnterior: 'Anterior',
+    paginaSiguiente: 'Siguiente',
+    paginaResumen: (pagina: number, totalPaginas: number) => `Página ${pagina} de ${totalPaginas}`,
+    volver: 'Volver a Personal',
+  },
+  invitarPersonal: {
+    titulo: 'Invitar barbero',
+    subtitulo: 'Envía una invitación al correo con el que la persona usa Barberly.',
+    correo: 'Correo electrónico',
+    ejemploCorreo: 'barbero@correo.com',
+    ayudaCorreo:
+      'Si aún no tiene cuenta, pídele que se registre primero en la app y vuelve a invitarla.',
+    enviar: 'Enviar invitación',
+    enviando: 'Enviando…',
+  },
+  detallePersonal: {
+    titulo: 'Detalle de personal',
+    subtitulo: 'Configura los datos, servicios, horario y estado de esta persona.',
+    noEncontrado: 'No encontramos a esta persona en el personal de tu barbería.',
+    citasFuturas: (cantidad: number) =>
+      cantidad === 0
+        ? 'Sin citas futuras agendadas.'
+        : cantidad === 1
+          ? 'Tiene 1 cita futura agendada.'
+          : `Tiene ${cantidad} citas futuras agendadas.`,
+    foto: 'Foto del barbero',
+    sinFoto: 'Sin foto de perfil',
+    altFoto: (nombre: string) => `Foto de ${nombre}`,
+    elegirFoto: 'Elegir foto del barbero',
+    subirFoto: 'Subir foto',
+    cambiarFoto: 'Cambiar foto',
+    subiendoFoto: 'Subiendo…',
+    quitarFoto: 'Quitar foto',
+    quitandoFoto: 'Quitando…',
+    ayudaFoto: 'JPEG o PNG de hasta 5 MB.',
+    fotoInvalida: 'Elige una imagen JPEG o PNG de hasta 5 MB.',
+    fotoSubida: 'La foto del barbero se actualizó.',
+    fotoQuitada: 'Quitamos la foto del barbero.',
+    perfilTitulo: 'Perfil y servicios',
+    nombreVisible: 'Nombre visible',
+    ayudaNombreVisible: 'Así lo verán tus clientes al elegir barbero.',
+    puedeEditarHorario: 'Puede editar su horario desde la app',
+    ayudaPuedeEditarHorario:
+      'Si lo activas, podrá ajustar sus días y horas dentro del horario de la barbería.',
+    servicios: 'Servicios que ofrece',
+    ayudaServicios: 'Los clientes solo podrán reservarle los servicios marcados.',
+    sinServiciosCatalogo: 'Aún no has creado servicios en tu barbería.',
+    servicioInactivo: 'Inactivo',
+    guardar: 'Guardar cambios',
+    guardando: 'Guardando…',
+    guardado: 'Los cambios del barbero se guardaron.',
+    horarioTitulo: 'Horario propio',
+    horarioAyuda: 'Debe quedar dentro del horario general de la barbería.',
+    sinHorarioPropio:
+      'Aún no tiene horario propio: por ahora no aparece disponible para reservas. Configura al menos un día.',
+    editarDia: (dia: string) => `Editar ${dia} del barbero`,
+    guardadoHorario: (dia: string) =>
+      `Guardamos el horario del barbero para el ${dia.toLowerCase()}.`,
+    estadoTitulo: 'Estado de la membresía',
+    activoMensaje: 'Tiene acceso activo en esta barbería.',
+    invitadoMensaje: 'Todavía no acepta su invitación desde la app.',
+    inactivoConPerfilMensaje: 'No tiene acceso ni recibe nuevas reservas. Puedes reactivarlo.',
+    inactivoSinPerfilMensaje:
+      'No tiene perfil de barbero en esta barbería. Para volver a sumarlo, envíale una nueva invitación.',
+    irAInvitar: 'Enviar nueva invitación',
+    desactivar: 'Desactivar',
+    desactivando: 'Desactivando…',
+    cancelarInvitacion: 'Cancelar invitación',
+    cancelandoInvitacion: 'Cancelando…',
+    reactivar: 'Reactivar',
+    reactivando: 'Reactivando…',
+    desactivado: 'La membresía quedó inactiva.',
+    invitacionCancelada: 'Cancelamos la invitación.',
+    reactivado: 'La membresía volvió a estar activa.',
+    citasConflictoTitulo: 'Citas futuras que impiden desactivar',
+    volver: 'Volver al barbero',
+  },
+  horarioBarbero: {
+    titulo: (nombre: string, dia: string) => `${nombre} · ${dia}`,
+    subtitulo: 'Ajusta el horario propio de este barbero dentro del horario de la barbería.',
+    referenciaGeneral: (resumen: string) => `Horario de la barbería este día: ${resumen}`,
+    barberiaCerrada:
+      'La barbería está cerrada este día. Abre primero el horario general para asignar horas al barbero.',
+    trabaja: 'Trabaja este día',
+    ayudaTrabaja: 'Si lo desactivas, no recibirá reservas este día.',
   },
   volverInicio: 'Volver al inicio',
   carga: 'Preparando tu panel',

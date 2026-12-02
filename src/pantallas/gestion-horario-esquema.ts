@@ -3,7 +3,13 @@
 import type { UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
 
-import { type DiaHorario, esquemaDiaHorario, type HorarioAtencion } from '@/api/contrato';
+import {
+  type CitaAfectada,
+  type DiaHorario,
+  esquemaDiaHorario,
+  type HorarioAtencion,
+} from '@/api/contrato';
+import { textos } from '@/textos';
 import { erroresPorCampo } from '@/textos/errores';
 
 // diaSemana 0 es domingo; la semana se muestra de lunes a domingo. El slug va en la ruta.
@@ -30,6 +36,22 @@ export const HORAS = Array.from({ length: 96 }, (_, indice) => {
 export function horarioGeneral(horarios: readonly HorarioAtencion[]): DiaHorario[] {
   return horarios
     .filter((fila) => fila.barberoId === null)
+    .map(({ diaSemana, horaApertura, horaCierre, inicioPausa, finPausa }) => ({
+      diaSemana,
+      horaApertura,
+      horaCierre,
+      inicioPausa,
+      finPausa,
+    }));
+}
+
+// Filas del horario propio de un barbero (D-44), sin barberoId: asi las acepta el PUT con barberoId.
+export function horarioDeBarbero(
+  horarios: readonly HorarioAtencion[],
+  barberoId: string,
+): DiaHorario[] {
+  return horarios
+    .filter((fila) => fila.barberoId === barberoId)
     .map(({ diaSemana, horaApertura, horaCierre, inicioPausa, finPausa }) => ({
       diaSemana,
       horaApertura,
@@ -84,6 +106,28 @@ export function valoresDia(fila?: DiaHorario): ValoresDia {
 }
 
 const CAMPOS = ['horaApertura', 'horaCierre', 'inicioPausa', 'finPausa'] as const;
+
+// "09:00 – 18:00 · Pausa 13:00 – 14:00" o "Cerrado".
+export function resumenDia(
+  fila: Pick<DiaHorario, 'horaApertura' | 'horaCierre' | 'inicioPausa' | 'finPausa'> | undefined,
+): string {
+  if (!fila) return textos.horarios.cerrado;
+  const rango = textos.horarios.rango(fila.horaApertura, fila.horaCierre);
+  if (!fila.inicioPausa || !fila.finPausa) return rango;
+  return `${rango} · ${textos.horarios.pausa(fila.inicioPausa, fila.finPausa)}`;
+}
+
+// Editar dia vuelve a Horarios o al detalle del barbero con el dia guardado y las citas afectadas.
+export interface EstadoGuardadoHorario {
+  guardado: string;
+  citasAfectadas: CitaAfectada[];
+}
+
+export function estadoGuardadoHorario(estado: unknown): EstadoGuardadoHorario | null {
+  const posible = estado as Partial<EstadoGuardadoHorario> | null;
+  if (typeof posible?.guardado !== 'string' || !Array.isArray(posible.citasAfectadas)) return null;
+  return { guardado: posible.guardado, citasAfectadas: posible.citasAfectadas };
+}
 
 // DATOS_INVALIDOS de la API ("horarios.<indice>.<campo>") junto al campo, solo si es de este dia.
 export function marcarErroresDia(

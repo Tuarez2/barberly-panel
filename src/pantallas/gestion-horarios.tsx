@@ -11,7 +11,7 @@ import { useHorarios, useNombresBarberos } from '@/api/horarios';
 import { AvisoError } from '@/componentes/aviso-error';
 import { AvisoExito } from '@/componentes/aviso-exito';
 import { Button } from '@/componentes/ui/button';
-import { DIAS } from '@/pantallas/gestion-horario-esquema';
+import { DIAS, estadoGuardadoHorario, resumenDia } from '@/pantallas/gestion-horario-esquema';
 import { EncabezadoServicios } from '@/pantallas/gestion-servicios';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
@@ -43,14 +43,6 @@ export function ErrorHorarios({
       </Button>
     </div>
   );
-}
-
-// "09:00 – 18:00 · Pausa 13:00 – 14:00" o "Cerrado".
-function resumenDia(fila: HorarioAtencion | undefined): string {
-  if (!fila) return t.cerrado;
-  const rango = t.rango(fila.horaApertura, fila.horaCierre);
-  if (fila.inicioPausa === null || fila.finPausa === null) return rango;
-  return `${rango} · ${t.pausa(fila.inicioPausa, fila.finPausa)}`;
 }
 
 function HorarioGeneral({ filas }: { filas: HorarioAtencion[] }) {
@@ -146,7 +138,7 @@ function formatear(
   );
 }
 
-function CitasAfectadas({ citas }: { citas: CitaAfectada[] }) {
+export function CitasAfectadas({ citas }: { citas: CitaAfectada[] }) {
   const zonaHoraria = useBarberiaGestion().data?.zonaHoraria;
   const hora: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
   return (
@@ -183,21 +175,9 @@ function CitasAfectadas({ citas }: { citas: CitaAfectada[] }) {
   );
 }
 
-// Editar dia vuelve aqui con el dia guardado y las citas afectadas en el estado de la navegacion.
-interface EstadoGuardado {
-  guardado: string;
-  citasAfectadas: CitaAfectada[];
-}
-
-function estadoGuardado(estado: unknown): EstadoGuardado | null {
-  const posible = estado as Partial<EstadoGuardado> | null;
-  if (typeof posible?.guardado !== 'string' || !Array.isArray(posible.citasAfectadas)) return null;
-  return { guardado: posible.guardado, citasAfectadas: posible.citasAfectadas };
-}
-
 export function GestionHorarios() {
   const consulta = useHorarios();
-  const guardado = estadoGuardado(useLocation().state);
+  const guardado = estadoGuardadoHorario(useLocation().state);
 
   return (
     <div className="grid gap-6">
