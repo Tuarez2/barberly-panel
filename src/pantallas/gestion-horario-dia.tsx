@@ -9,7 +9,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { useNavigate, useParams } from 'react-router';
 
 import { claveBarberia } from '@/api/barberias';
-import type { DiaHorario } from '@/api/contrato';
+import type { DiaHorario, HorariosActualizados } from '@/api/contrato';
 import { claveHorarios, guardarHorarioGeneral, useHorarios } from '@/api/horarios';
 import { AvisoError } from '@/componentes/aviso-error';
 import { Button } from '@/componentes/ui/button';
@@ -125,20 +125,34 @@ function horarioConDia(general: DiaHorario[], nuevo: DiaHorario | null, diaSeman
   return (nuevo ? [...otros, nuevo] : otros).sort((a, b) => a.diaSemana - b.diaSemana);
 }
 
-function FormularioDia({
+export function FormularioDia({
   dia,
-  general,
+  horariosActuales,
   barberiaId,
+  alGuardar = (horarios) => guardarHorarioGeneral(barberiaId, horarios),
+  rutaVolver = '/gestion/horarios',
+  revalidarBarberia = true,
+  etiquetaAbierto = t.abierto,
+  ayudaAbierto = t.ayudaAbierto,
+  etiquetaFormulario = t.titulo(dia.nombre),
+  referencia,
 }: {
   dia: Dia;
-  general: DiaHorario[];
+  horariosActuales: DiaHorario[];
   barberiaId: string;
+  alGuardar?: (horarios: DiaHorario[]) => Promise<HorariosActualizados>;
+  rutaVolver?: string;
+  revalidarBarberia?: boolean;
+  etiquetaAbierto?: string;
+  ayudaAbierto?: string;
+  etiquetaFormulario?: string;
+  referencia?: ReactNode;
 }) {
   const clienteConsultas = useQueryClient();
   const navegar = useNavigate();
   const formulario = useForm<ValoresDia>({
     resolver: zodResolver(esquemaFormularioDia),
-    defaultValues: valoresDia(general.find((fila) => fila.diaSemana === dia.numero)),
+    defaultValues: valoresDia(horariosActuales.find((fila) => fila.diaSemana === dia.numero)),
   });
   const [abierto, conPausa] = useWatch({
     control: formulario.control,
@@ -146,19 +160,26 @@ function FormularioDia({
   });
 
   const mutacion = useMutation({
-    mutationFn: (horarios: DiaHorario[]) => guardarHorarioGeneral(barberiaId, horarios),
+    mutationFn: (horarios: DiaHorario[]) => alGuardar(horarios),
     onSuccess: async ({ citasAfectadas }) => {
       await Promise.all([
         clienteConsultas.invalidateQueries({ queryKey: claveHorarios(barberiaId) }),
-        clienteConsultas.invalidateQueries({ queryKey: claveBarberia(barberiaId), exact: true }),
+        ...(revalidarBarberia
+          ? [
+              clienteConsultas.invalidateQueries({
+                queryKey: claveBarberia(barberiaId),
+                exact: true,
+              }),
+            ]
+          : []),
       ]);
-      await navegar('/gestion/horarios', { state: { guardado: dia.nombre, citasAfectadas } });
+      await navegar(rutaVolver, { state: { guardado: dia.nombre, citasAfectadas } });
     },
   });
 
   const enviar = (valores: ValoresDia) => {
     const nuevo = valores.abierto ? diaDe(valores, dia.numero) : null;
-    const horarios = horarioConDia(general, nuevo, dia.numero);
+    const horarios = horarioConDia(horariosActuales, nuevo, dia.numero);
     const indice = nuevo ? horarios.indexOf(nuevo) : -1;
     mutacion.mutate(horarios, {
       onError: (error) => marcarErroresDia(formulario, error, indice),
@@ -170,16 +191,17 @@ function FormularioDia({
       <Form {...formulario}>
         <form
           noValidate
-          aria-label={t.titulo(dia.nombre)}
+          aria-label={etiquetaFormulario}
           className="grid gap-4"
           onSubmit={formulario.handleSubmit(enviar)}
         >
+          {referencia}
           {mutacion.isError ? <AvisoError mensaje={mensajeDeError(mutacion.error)} /> : null}
           <CampoCasilla
             formulario={formulario}
             nombre="abierto"
-            etiqueta={t.abierto}
-            ayuda={t.ayudaAbierto}
+            etiqueta={etiquetaAbierto}
+            ayuda={ayudaAbierto}
           />
           {abierto ? (
             <>
@@ -241,7 +263,7 @@ export function GestionHorarioDia() {
         <FormularioDia
           key={`${barberiaId}-${dia.slug}`}
           dia={dia}
-          general={horarioGeneral(consulta.data)}
+          horariosActuales={horarioGeneral(consulta.data)}
           barberiaId={barberiaId}
         />
       ) : null}

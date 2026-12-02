@@ -68,6 +68,7 @@ describe('Gestion (D-07, D-10, ADM-01)', () => {
       '/gestion/datos',
       '/gestion/servicios',
       '/gestion/horarios',
+      '/gestion/personal',
     ]);
     expect(enlaces[0]).toHaveTextContent('Datos de la barbería');
     expect(enlaces[1]).toHaveTextContent('Servicios');

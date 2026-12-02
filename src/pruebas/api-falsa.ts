@@ -78,6 +78,7 @@ export function perfil(roles: ('PROPIETARIO' | 'BARBERO')[]) {
       id: `6f1c2a40-0000-4000-8000-00000000010${indice}`,
       rol,
       barberoId: null,
+      puedeEditarHorario: rol === 'BARBERO' ? false : null,
       barberia: { id: `6f1c2a40-0000-4000-8000-00000000020${indice}`, nombre: 'Corte Fino' },
     })),
   };
@@ -106,6 +107,7 @@ export function membresia(rol: 'PROPIETARIO' | 'BARBERO', nombre: string, numero
     id: `6f1c2a40-0000-4000-8000-0000000003${sufijo}`,
     rol,
     barberoId: rol === 'BARBERO' ? `6f1c2a40-0000-4000-8000-0000000005${sufijo}` : null,
+    puedeEditarHorario: rol === 'BARBERO' ? false : null,
     barberia: { id: `6f1c2a40-0000-4000-8000-0000000004${sufijo}`, nombre },
   };
 }

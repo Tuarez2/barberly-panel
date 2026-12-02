@@ -19,6 +19,7 @@ const SECCIONES = [
   { ruta: '/gestion/datos', titulo: t.datos, detalle: t.datosDetalle },
   { ruta: '/gestion/servicios', titulo: t.servicios, detalle: t.serviciosDetalle },
   { ruta: '/gestion/horarios', titulo: t.horarios, detalle: t.horariosDetalle },
+  { ruta: '/gestion/personal', titulo: t.personal, detalle: t.personalDetalle },
 ];
 
 export function CargaGestion() {
