@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 export interface Solicitud {
   cuerpo: unknown;
   autorizacion: string | undefined;
+  contentType: string | undefined;
 }
 
 type Manejador = (solicitud: Solicitud) => Response | Promise<Response>;
@@ -33,8 +34,14 @@ export function crearApiFalsa() {
     const clave = `${init?.method ?? 'GET'} ${ruta}`;
     const cabeceras = (init?.headers ?? {}) as Record<string, string>;
     const solicitud: Solicitud = {
-      cuerpo: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+      cuerpo:
+        typeof init?.body === 'string'
+          ? JSON.parse(init.body)
+          : init?.body instanceof FormData
+            ? init.body
+            : undefined,
       autorizacion: cabeceras.Authorization,
+      contentType: cabeceras['Content-Type'],
     };
     solicitudes.set(clave, [...(solicitudes.get(clave) ?? []), solicitud]);
     const cola = manejadores.get(clave);
@@ -71,6 +78,7 @@ export function perfil(roles: ('PROPIETARIO' | 'BARBERO')[]) {
       id: `6f1c2a40-0000-4000-8000-00000000010${indice}`,
       rol,
       barberoId: null,
+      puedeEditarHorario: rol === 'BARBERO' ? false : null,
       barberia: { id: `6f1c2a40-0000-4000-8000-00000000020${indice}`, nombre: 'Corte Fino' },
     })),
   };
@@ -99,6 +107,7 @@ export function membresia(rol: 'PROPIETARIO' | 'BARBERO', nombre: string, numero
     id: `6f1c2a40-0000-4000-8000-0000000003${sufijo}`,
     rol,
     barberoId: rol === 'BARBERO' ? `6f1c2a40-0000-4000-8000-0000000005${sufijo}` : null,
+    puedeEditarHorario: rol === 'BARBERO' ? false : null,
     barberia: { id: `6f1c2a40-0000-4000-8000-0000000004${sufijo}`, nombre },
   };
 }

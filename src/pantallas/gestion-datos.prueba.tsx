@@ -1,0 +1,220 @@
+import { fireEvent, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import { conSesionGuardada, errorApi, json, membresia, perfilCon } from '@/pruebas/api-falsa';
+import { renderizarPanel, rutaActual } from '@/pruebas/renderizar';
+
+const corteFino = membresia('PROPIETARIO', 'Corte Fino', 1);
+const propietario = perfilCon([corteFino]);
+const ID = corteFino.barberia.id;
+const GET_BARBERIA = `GET /barberias/${ID}`;
+const PATCH_BARBERIA = `PATCH /barberias/${ID}`;
+const PUT_PORTADA = `PUT /barberias/${ID}/portada`;
+const DELETE_PORTADA = `DELETE /barberias/${ID}/portada`;
+const URL_PORTADA = 'https://archivos.prueba/barberias/portada-1.jpg';
+
+function detalleBarberia(cambios: Record<string, unknown> = {}) {
+  return {
+    id: ID,
+    nombre: 'Corte Fino',
+    descripcion: 'Cortes clásicos y degradados.',
+    direccion: 'Av. V. E. Estrada 412, Guayaquil',
+    telefono: '+593991234567',
+    urlPortada: null,
+    abierta: false,
+    horarios: [],
+    cierres: [],
+    zonaHoraria: 'America/Guayaquil',
+    publicada: false,
+    activo: true,
+    ...cambios,
+  };
+}
+
+function barberiaEditada(cambios: Record<string, unknown> = {}) {
+  const { id, nombre, descripcion, direccion, telefono, urlPortada, publicada, activo } =
+    detalleBarberia(cambios);
+  return {
+    id,
+    nombre,
+    descripcion,
+    direccion,
+    telefono,
+    urlPortada,
+    publicada,
+    activo,
+    membresia: { id: corteFino.id, rol: 'PROPIETARIO', estado: 'ACTIVO' },
+  };
+}
+
+function escribir(etiqueta: string, valor: string) {
+  fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: valor } });
+}
+
+const guardar = () => fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+function elegirArchivo(archivo: File) {
+  fireEvent.change(screen.getByLabelText('Elegir imagen de portada'), {
+    target: { files: [archivo] },
+  });
+}
+
+const jpeg = (bytes = 1024) =>
+  new File([new Uint8Array(bytes)], 'portada.jpg', { type: 'image/jpeg' });
+
+async function abrir(detalle = detalleBarberia()) {
+  const api = conSesionGuardada(propietario);
+  api.responder(GET_BARBERIA, () => json({ datos: detalle }));
+  const resultado = renderizarPanel('/gestion/datos');
+  await screen.findByLabelText('Dirección');
+  return { api, ...resultado };
+}
+
+describe('Datos de la barberia (ADM-01)', () => {
+  it('ADM-01: desde Gestion abre Datos con los valores actuales', async () => {
+    const api = conSesionGuardada(propietario);
+    api.responder(GET_BARBERIA, () => json({ datos: detalleBarberia() }));
+    const { enrutador } = renderizarPanel('/gestion');
+
+    fireEvent.click(await screen.findByRole('link', { name: /Datos de la barbería/ }));
+    await screen.findByRole('heading', { name: 'Datos de la barbería' });
+    expect(rutaActual(enrutador)).toBe('/gestion/datos');
+    expect(await screen.findByLabelText('Nombre')).toHaveValue('Corte Fino');
+    expect(screen.getByLabelText('Descripción (opcional)')).toHaveValue(
+      'Cortes clásicos y degradados.',
+    );
+    expect(screen.getByLabelText('Dirección')).toHaveValue('Av. V. E. Estrada 412, Guayaquil');
+    expect(screen.getByLabelText('Teléfono')).toHaveValue('+593991234567');
+    expect(screen.getByText('Aún no tienes portada')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Volver a Gestión' }));
+    await screen.findByRole('heading', { name: 'Gestión' });
+  });
+
+  it('ADM-01: guarda con PATCH, normaliza el telefono, borra la descripcion vacia y recarga el perfil', async () => {
+    const { api } = await abrir();
+    api.responder(PATCH_BARBERIA, () =>
+      json({
+        datos: barberiaEditada({
+          nombre: 'Corte Fino Urdesa',
+          descripcion: null,
+          telefono: '+593991234568',
+        }),
+      }),
+    );
+
+    escribir('Nombre', '  Corte Fino Urdesa ');
+    escribir('Descripción (opcional)', '   ');
+    escribir('Teléfono', '099 123 4568');
+    guardar();
+
+    expect(
+      await screen.findByText('Los datos de tu barbería se actualizaron.'),
+    ).toBeInTheDocument();
+    const [solicitud] = api.solicitudes(PATCH_BARBERIA);
+    expect(solicitud?.cuerpo).toEqual({
+      nombre: 'Corte Fino Urdesa',
+      descripcion: '',
+      direccion: 'Av. V. E. Estrada 412, Guayaquil',
+      telefono: '+593991234568',
+    });
+    expect(solicitud?.autorizacion).toBe('Bearer acceso-nuevo');
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Corte Fino Urdesa');
+    expect(screen.getByLabelText('Teléfono')).toHaveValue('+593991234568');
+    expect(api.solicitudes('GET /usuarios/yo')).toHaveLength(2);
+  });
+
+  it('ADM-01: valida con las reglas de POST /barberias antes de enviar', async () => {
+    const { api } = await abrir();
+
+    escribir('Nombre', 'AB');
+    escribir('Dirección', '');
+    escribir('Teléfono', '12');
+    guardar();
+
+    expect(
+      await screen.findByText('El nombre debe tener al menos 3 caracteres'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('La dirección debe tener al menos 3 caracteres')).toBeInTheDocument();
+    expect(screen.getByText('El teléfono debe tener de 7 a 15 dígitos')).toBeInTheDocument();
+    expect(api.solicitudes(PATCH_BARBERIA)).toHaveLength(0);
+  });
+
+  it('DATOS_INVALIDOS de la API se muestra junto al campo', async () => {
+    const { api } = await abrir();
+    api.responder(PATCH_BARBERIA, () =>
+      errorApi('DATOS_INVALIDOS', 422, [
+        { campo: 'direccion', mensaje: 'La dirección no puede tener caracteres de control' },
+      ]),
+    );
+
+    guardar();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Revisa los datos marcados.');
+    expect(
+      screen.getByText('La dirección no puede tener caracteres de control'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Dirección')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('ADM-01: sube la portada en multipart con el campo imagen y la muestra', async () => {
+    const { api } = await abrir();
+    api.responder(PUT_PORTADA, () => json({ datos: { urlPortada: URL_PORTADA } }));
+    const archivo = jpeg();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Subir portada' }));
+    elegirArchivo(archivo);
+
+    expect(await screen.findByText('Tu portada se actualizó.')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Portada de Corte Fino' })).toHaveAttribute(
+      'src',
+      URL_PORTADA,
+    );
+    const [solicitud] = api.solicitudes(PUT_PORTADA);
+    expect(solicitud?.cuerpo).toBeInstanceOf(FormData);
+    expect((solicitud?.cuerpo as FormData).get('imagen')).toBe(archivo);
+    expect(solicitud?.contentType).toBeUndefined();
+    expect(solicitud?.autorizacion).toBe('Bearer acceso-nuevo');
+    expect(screen.getByRole('button', { name: 'Cambiar portada' })).toBeInTheDocument();
+  });
+
+  it('ADM-01: un GIF o una imagen de mas de 5 MB no se envian', async () => {
+    const { api } = await abrir();
+
+    elegirArchivo(new File(['gif'], 'portada.gif', { type: 'image/gif' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Elige una imagen JPEG o PNG de hasta 5 MB.',
+    );
+
+    elegirArchivo(jpeg(5 * 1024 * 1024 + 1));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Elige una imagen JPEG o PNG de hasta 5 MB.',
+    );
+    expect(api.solicitudes(PUT_PORTADA)).toHaveLength(0);
+  });
+
+  it('ADM-01: si la API rechaza el contenido de la imagen, lo explica', async () => {
+    const { api } = await abrir();
+    api.responder(PUT_PORTADA, () => errorApi('DATOS_INVALIDOS', 422));
+
+    elegirArchivo(new File(['no es imagen'], 'falsa.png', { type: 'image/png' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Elige una imagen JPEG o PNG de hasta 5 MB.',
+    );
+    expect(screen.getByText('Aún no tienes portada')).toBeInTheDocument();
+  });
+
+  it('ADM-01: quita la portada con DELETE', async () => {
+    const { api } = await abrir(detalleBarberia({ urlPortada: URL_PORTADA }));
+    api.responder(DELETE_PORTADA, () => new Response(null, { status: 204 }));
+
+    expect(screen.getByRole('img', { name: 'Portada de Corte Fino' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar portada' }));
+
+    expect(await screen.findByText('Quitamos tu portada.')).toBeInTheDocument();
+    expect(screen.getByText('Aún no tienes portada')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Quitar portada' })).not.toBeInTheDocument();
+    expect(api.solicitudes(DELETE_PORTADA)).toHaveLength(1);
+  });
+});

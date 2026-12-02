@@ -4,6 +4,11 @@ import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
+// Las pruebas corren siempre en UTC (como el CI) para detectar horas formateadas sin zona horaria.
+if (process.env.VITEST) {
+  process.env.TZ = 'UTC';
+}
+
 // D-10: panel del propietario. El alias @ apunta a src/, igual que en components.json.
 export default defineConfig({
   plugins: [react(), tailwindcss()],

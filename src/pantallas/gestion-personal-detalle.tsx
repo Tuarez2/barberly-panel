@@ -1,0 +1,682 @@
+// /gestion/personal/:membresiaId (ADM-03, ADM-04, ADM-12, RN-23, RN-25, D-06, D-08, D-31, D-44,
+// nodo 18:1315): detalle de una persona del personal. Para barberos con perfil permite editar foto,
+// nombre visible, permiso de horario, servicios que ofrece y su horario propio por dia (Hueco 9 de
+// pantallas.md). Muestra el conteo `citasFuturas` y los conflictos de BARBERO_CON_CITAS (sin la
+// pantalla de citas futuras, que depende de T4.5).
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Check, ChevronRight, ImageOff, ImageUp, Trash2, UserPlus } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { Link, useLocation, useParams } from 'react-router';
+import { z } from 'zod';
+
+import { claveBarberia, portadaValida } from '@/api/barberias';
+import { ErrorApi } from '@/api/cliente';
+import {
+  type ElementoPersonal,
+  type EntradaEdicionPersonal,
+  esquemaNombreVisible,
+  type HorarioAtencion,
+  type ServicioGestion,
+} from '@/api/contrato';
+import { useBarberiaGestion } from '@/api/gestion';
+import { clavePersonalHorarios, useHorarios } from '@/api/horarios';
+import {
+  clavePersonal,
+  editarPersonal,
+  quitarFotoBarbero,
+  subirFotoBarbero,
+  usePersonal,
+} from '@/api/personal';
+import { useServiciosGestion } from '@/api/servicios';
+import { AvisoError } from '@/componentes/aviso-error';
+import { AvisoExito } from '@/componentes/aviso-exito';
+import { CampoTexto } from '@/componentes/campo-texto';
+import { Button } from '@/componentes/ui/button';
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/componentes/ui/form';
+import { DIAS, estadoGuardadoHorario, resumenDia } from '@/pantallas/gestion-horario-esquema';
+import { CargaHorarios, CitasAfectadas, ErrorHorarios } from '@/pantallas/gestion-horarios';
+import { CargaPersonal, ErrorPersonal } from '@/pantallas/gestion-personal';
+import { CargaServicios, EncabezadoServicios, ErrorServicios } from '@/pantallas/gestion-servicios';
+import { useBarberiaActiva } from '@/sesion/barberia-activa';
+import { tipografia } from '@/tema';
+import { textos } from '@/textos';
+import {
+  type CitaConflictoPersonal,
+  citasEnConflictoPersonal,
+  erroresPorCampo,
+  mensajeDeError,
+} from '@/textos/errores';
+import { cn } from '@/utilidades/cn';
+
+const t = textos.detallePersonal;
+const tPersonal = textos.personal;
+const claseCasilla = 'mt-0.5 size-5 shrink-0 cursor-pointer accent-primario';
+
+type Aviso = { tipo: 'exito' | 'error'; mensaje: string } | null;
+
+const esquemaPerfilBarbero = z.object({
+  nombreVisible: esquemaNombreVisible,
+  puedeEditarHorario: z.boolean(),
+  serviciosIds: z.array(z.uuid()),
+});
+
+type EntradaPerfil = z.input<typeof esquemaPerfilBarbero>;
+type SalidaPerfil = z.output<typeof esquemaPerfilBarbero>;
+
+function paginaInicial(estado: unknown): number {
+  const pagina = (estado as { pagina?: unknown } | null)?.pagina;
+  return typeof pagina === 'number' && pagina >= 1 ? pagina : 1;
+}
+
+function mensajeFoto(error: unknown): string {
+  return error instanceof ErrorApi && error.codigo === 'DATOS_INVALIDOS'
+    ? t.fotoInvalida
+    : mensajeDeError(error);
+}
+
+function formatearCita(iso: string, zonaHoraria: string): string {
+  const fecha = new Intl.DateTimeFormat('es-EC', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: zonaHoraria,
+  }).format(new Date(iso));
+  const hora = new Intl.DateTimeFormat('es-EC', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: zonaHoraria,
+  }).format(new Date(iso));
+  return `${fecha} · ${hora}`;
+}
+
+function FotoBarbero({
+  barberiaId,
+  barbero,
+}: {
+  barberiaId: string;
+  barbero: NonNullable<ElementoPersonal['barbero']>;
+}) {
+  const clienteConsultas = useQueryClient();
+  const entrada = useRef<HTMLInputElement>(null);
+  const [aviso, setAviso] = useState<Aviso>(null);
+
+  const invalidar = () =>
+    clienteConsultas.invalidateQueries({ queryKey: clavePersonal(barberiaId) });
+
+  const subida = useMutation({
+    mutationFn: (imagen: File) => subirFotoBarbero(barberiaId, barbero.id, imagen),
+    onSuccess: async () => {
+      await invalidar();
+      setAviso({ tipo: 'exito', mensaje: t.fotoSubida });
+    },
+    onError: (error) => setAviso({ tipo: 'error', mensaje: mensajeFoto(error) }),
+  });
+
+  const quitada = useMutation({
+    mutationFn: () => quitarFotoBarbero(barberiaId, barbero.id),
+    onSuccess: async () => {
+      await invalidar();
+      setAviso({ tipo: 'exito', mensaje: t.fotoQuitada });
+    },
+    onError: (error) => setAviso({ tipo: 'error', mensaje: mensajeDeError(error) }),
+  });
+
+  const ocupada = subida.isPending || quitada.isPending;
+
+  const elegir = (archivo: File | undefined) => {
+    if (!archivo) return;
+    if (!portadaValida(archivo)) {
+      setAviso({ tipo: 'error', mensaje: t.fotoInvalida });
+      return;
+    }
+    setAviso(null);
+    subida.mutate(archivo);
+  };
+
+  return (
+    <section
+      aria-labelledby="titulo-foto-barbero"
+      className="grid gap-3 rounded-tarjeta border border-borde bg-superficie p-6"
+    >
+      <h2 id="titulo-foto-barbero" className={cn(tipografia.subtitulo, 'text-tinta')}>
+        {t.foto}
+      </h2>
+      <div className="flex flex-wrap items-center gap-4">
+        {barbero.urlFoto ? (
+          <img
+            src={barbero.urlFoto}
+            alt={t.altFoto(barbero.nombreVisible)}
+            className="size-20 rounded-total border border-borde object-cover"
+          />
+        ) : (
+          <div className="flex size-20 items-center justify-center rounded-total border border-dashed border-borde bg-fondo text-texto-secundario">
+            <ImageOff aria-hidden="true" strokeWidth={1.75} className="size-6" />
+          </div>
+        )}
+        <div className="grid gap-2">
+          {barbero.urlFoto ? null : (
+            <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{t.sinFoto}</p>
+          )}
+          <input
+            ref={entrada}
+            type="file"
+            accept="image/jpeg,image/png"
+            aria-label={t.elegirFoto}
+            className="hidden"
+            onChange={(evento) => {
+              elegir(evento.target.files?.[0]);
+              evento.target.value = '';
+            }}
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={ocupada}
+              aria-busy={subida.isPending}
+              onClick={() => entrada.current?.click()}
+            >
+              <ImageUp aria-hidden="true" strokeWidth={1.75} />
+              {subida.isPending ? t.subiendoFoto : barbero.urlFoto ? t.cambiarFoto : t.subirFoto}
+            </Button>
+            {barbero.urlFoto ? (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={ocupada}
+                aria-busy={quitada.isPending}
+                onClick={() => {
+                  setAviso(null);
+                  quitada.mutate();
+                }}
+              >
+                <Trash2 aria-hidden="true" strokeWidth={1.75} />
+                {quitada.isPending ? t.quitandoFoto : t.quitarFoto}
+              </Button>
+            ) : null}
+          </div>
+          <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{t.ayudaFoto}</p>
+        </div>
+      </div>
+      {aviso?.tipo === 'error' ? <AvisoError mensaje={aviso.mensaje} /> : null}
+      {aviso?.tipo === 'exito' ? <AvisoExito mensaje={aviso.mensaje} /> : null}
+    </section>
+  );
+}
+
+function FormularioPerfilBarbero({
+  barberiaId,
+  elemento,
+  barbero,
+  servicios,
+}: {
+  barberiaId: string;
+  elemento: ElementoPersonal;
+  barbero: NonNullable<ElementoPersonal['barbero']>;
+  servicios: ServicioGestion[];
+}) {
+  const clienteConsultas = useQueryClient();
+  const [aviso, setAviso] = useState<Aviso>(null);
+  const formulario = useForm<EntradaPerfil, unknown, SalidaPerfil>({
+    resolver: zodResolver(esquemaPerfilBarbero),
+    defaultValues: {
+      nombreVisible: barbero.nombreVisible,
+      puedeEditarHorario: barbero.puedeEditarHorario,
+      serviciosIds: barbero.servicios,
+    },
+  });
+
+  const mutacion = useMutation({
+    mutationFn: (cambios: EntradaEdicionPersonal) =>
+      editarPersonal(barberiaId, elemento.membresiaId, cambios),
+    onSuccess: async (actualizado) => {
+      if (actualizado.barbero) {
+        formulario.reset({
+          nombreVisible: actualizado.barbero.nombreVisible,
+          puedeEditarHorario: actualizado.barbero.puedeEditarHorario,
+          serviciosIds: actualizado.barbero.servicios,
+        });
+      }
+      await Promise.all([
+        clienteConsultas.invalidateQueries({ queryKey: clavePersonal(barberiaId) }),
+        clienteConsultas.invalidateQueries({ queryKey: clavePersonalHorarios(barberiaId) }),
+        clienteConsultas.invalidateQueries({ queryKey: claveBarberia(barberiaId), exact: true }),
+      ]);
+      setAviso({ tipo: 'exito', mensaje: t.guardado });
+    },
+    onError: (error) => {
+      const porCampo = erroresPorCampo(error);
+      if (porCampo.nombreVisible) {
+        formulario.setError('nombreVisible', { message: porCampo.nombreVisible });
+      }
+      if (porCampo.serviciosIds) {
+        formulario.setError('serviciosIds', { message: porCampo.serviciosIds });
+      }
+      setAviso({ tipo: 'error', mensaje: mensajeDeError(error) });
+    },
+  });
+
+  const enviar = (datos: SalidaPerfil) => {
+    setAviso(null);
+    mutacion.mutate({
+      nombreVisible: datos.nombreVisible,
+      puedeEditarHorario: datos.puedeEditarHorario,
+      serviciosIds: datos.serviciosIds,
+    });
+  };
+
+  return (
+    <section
+      aria-labelledby="titulo-perfil-barbero"
+      className="grid gap-4 rounded-tarjeta border border-borde bg-superficie p-6"
+    >
+      <h2 id="titulo-perfil-barbero" className={cn(tipografia.subtitulo, 'text-tinta')}>
+        {t.perfilTitulo}
+      </h2>
+      <Form {...formulario}>
+        <form
+          noValidate
+          aria-label={t.perfilTitulo}
+          className="grid gap-4"
+          onSubmit={formulario.handleSubmit(enviar)}
+        >
+          {aviso?.tipo === 'error' ? <AvisoError mensaje={aviso.mensaje} /> : null}
+          {aviso?.tipo === 'exito' ? <AvisoExito mensaje={aviso.mensaje} /> : null}
+          <CampoTexto
+            control={formulario.control}
+            nombre="nombreVisible"
+            etiqueta={t.nombreVisible}
+            ayuda={t.ayudaNombreVisible}
+          />
+          <FormField
+            control={formulario.control}
+            name="puedeEditarHorario"
+            render={({ field: { value, onChange, ...campo } }) => (
+              <FormItem className="flex items-start gap-3">
+                <FormControl>
+                  <input
+                    {...campo}
+                    type="checkbox"
+                    checked={value}
+                    onChange={(evento) => onChange(evento.target.checked)}
+                    className={claseCasilla}
+                  />
+                </FormControl>
+                <div className="grid gap-1">
+                  <FormLabel className="cursor-pointer">{t.puedeEditarHorario}</FormLabel>
+                  <FormDescription>{t.ayudaPuedeEditarHorario}</FormDescription>
+                </div>
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={formulario.control}
+            name="serviciosIds"
+            render={({ field }) => {
+              const elegidos: readonly string[] = field.value ?? [];
+              const alternar = (servicioId: string) =>
+                field.onChange(
+                  servicios
+                    .map((servicio) => servicio.id)
+                    .filter((otro) =>
+                      otro === servicioId
+                        ? !elegidos.includes(servicioId)
+                        : elegidos.includes(otro),
+                    ),
+                );
+              return (
+                <FormItem>
+                  <fieldset className="grid gap-2">
+                    <legend className={cn(tipografia.textoChico, 'mb-2 font-semibold text-tinta')}>
+                      {t.servicios}
+                    </legend>
+                    {servicios.length === 0 ? (
+                      <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
+                        {t.sinServiciosCatalogo}
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {servicios.map((servicio) => {
+                          const elegido = elegidos.includes(servicio.id);
+                          return (
+                            <button
+                              key={servicio.id}
+                              type="button"
+                              aria-pressed={elegido}
+                              onClick={() => alternar(servicio.id)}
+                              onBlur={field.onBlur}
+                              className={cn(
+                                tipografia.textoChico,
+                                'inline-flex cursor-pointer items-center gap-1.5 rounded-chico border px-3 py-1.5 transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                                elegido
+                                  ? 'border-tinta bg-tinta text-fondo'
+                                  : 'border-borde bg-fondo text-tinta hover:bg-superficie',
+                              )}
+                            >
+                              {elegido ? (
+                                <Check aria-hidden="true" strokeWidth={1.75} className="size-4" />
+                              ) : null}
+                              <span>{servicio.nombre}</span>
+                              {servicio.activo ? null : (
+                                <span className="opacity-75">({t.servicioInactivo})</span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </fieldset>
+                  <FormDescription>{t.ayudaServicios}</FormDescription>
+                  <FormMessage />
+                </FormItem>
+              );
+            }}
+          />
+          <div>
+            <Button type="submit" disabled={mutacion.isPending} aria-busy={mutacion.isPending}>
+              {mutacion.isPending ? t.guardando : t.guardar}
+            </Button>
+          </div>
+        </form>
+      </Form>
+    </section>
+  );
+}
+
+function HorarioPropio({
+  membresiaId,
+  barberoId,
+  horarios,
+}: {
+  membresiaId: string;
+  barberoId: string;
+  horarios: HorarioAtencion[];
+}) {
+  const propias = horarios.filter((fila) => fila.barberoId === barberoId);
+
+  return (
+    <section aria-labelledby="titulo-horario-barbero" className="grid gap-3">
+      <div>
+        <h2 id="titulo-horario-barbero" className={cn(tipografia.subtitulo, 'text-tinta')}>
+          {t.horarioTitulo}
+        </h2>
+        <p className={cn(tipografia.textoChico, 'mt-1 text-texto-secundario')}>{t.horarioAyuda}</p>
+      </div>
+      {propias.length === 0 ? (
+        <p className={cn(tipografia.cuerpo, 'text-aviso')}>{t.sinHorarioPropio}</p>
+      ) : null}
+      <ul className="divide-y divide-borde border-y border-borde">
+        {DIAS.map((dia) => {
+          const fila = propias.find((otra) => otra.diaSemana === dia.numero);
+          return (
+            <li key={dia.slug}>
+              <Link
+                to={`/gestion/personal/${membresiaId}/horarios/${dia.slug}`}
+                aria-label={t.editarDia(dia.nombre)}
+                className="flex items-center justify-between gap-4 px-1 py-4 transition-colors hover:bg-superficie"
+              >
+                <span className="grid gap-1 sm:flex sm:items-baseline sm:gap-6">
+                  <span className={cn(tipografia.cuerpoFuerte, 'text-tinta sm:w-28')}>
+                    {dia.nombre}
+                  </span>
+                  <span
+                    className={cn(
+                      tipografia.textoChico,
+                      fila ? 'cifra text-tinta' : 'text-texto-secundario',
+                    )}
+                  >
+                    {resumenDia(fila)}
+                  </span>
+                </span>
+                <ChevronRight
+                  aria-hidden="true"
+                  strokeWidth={1.75}
+                  className="size-5 shrink-0 text-texto-secundario"
+                />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function EstadoMembresia({
+  barberiaId,
+  elemento,
+}: {
+  barberiaId: string;
+  elemento: ElementoPersonal;
+}) {
+  const clienteConsultas = useQueryClient();
+  const zonaHoraria = useBarberiaGestion().data?.zonaHoraria;
+  const [aviso, setAviso] = useState<Aviso>(null);
+  const [conflictos, setConflictos] = useState<CitaConflictoPersonal[]>([]);
+
+  const mutacion = useMutation({
+    mutationFn: (estado: 'ACTIVO' | 'INACTIVO') =>
+      editarPersonal(barberiaId, elemento.membresiaId, { estado }),
+    onSuccess: async (_actualizado, estado) => {
+      setConflictos([]);
+      await Promise.all([
+        clienteConsultas.invalidateQueries({ queryKey: clavePersonal(barberiaId) }),
+        clienteConsultas.invalidateQueries({ queryKey: clavePersonalHorarios(barberiaId) }),
+        clienteConsultas.invalidateQueries({ queryKey: claveBarberia(barberiaId), exact: true }),
+      ]);
+      const mensaje =
+        estado === 'ACTIVO'
+          ? t.reactivado
+          : elemento.estado === 'INVITADO'
+            ? t.invitacionCancelada
+            : t.desactivado;
+      setAviso({ tipo: 'exito', mensaje });
+    },
+    onError: (error) => {
+      setConflictos(citasEnConflictoPersonal(error));
+      setAviso({ tipo: 'error', mensaje: mensajeDeError(error) });
+    },
+  });
+
+  const cambiarEstado = (estado: 'ACTIVO' | 'INACTIVO') => {
+    setAviso(null);
+    setConflictos([]);
+    mutacion.mutate(estado);
+  };
+
+  const mensajeActual =
+    elemento.estado === 'ACTIVO'
+      ? t.activoMensaje
+      : elemento.estado === 'INVITADO'
+        ? t.invitadoMensaje
+        : elemento.barbero !== null
+          ? t.inactivoConPerfilMensaje
+          : t.inactivoSinPerfilMensaje;
+
+  return (
+    <section
+      aria-labelledby="titulo-estado-membresia"
+      className="grid gap-3 rounded-tarjeta border border-borde bg-superficie p-6"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="titulo-estado-membresia" className={cn(tipografia.subtitulo, 'text-tinta')}>
+          {t.estadoTitulo}
+        </h2>
+        <span
+          className={cn(
+            tipografia.etiqueta,
+            'rounded-total border border-borde px-2.5 py-0.5 text-texto-secundario',
+          )}
+        >
+          {tPersonal.estados[elemento.estado]}
+        </span>
+      </div>
+      <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{mensajeActual}</p>
+      {aviso?.tipo === 'error' ? <AvisoError mensaje={aviso.mensaje} /> : null}
+      {aviso?.tipo === 'exito' ? <AvisoExito mensaje={aviso.mensaje} /> : null}
+      {conflictos.length > 0 ? (
+        <div className="grid gap-2 rounded-chico border border-aviso bg-fondo p-4">
+          <p className={cn(tipografia.textoChico, 'font-semibold text-aviso')}>
+            {t.citasConflictoTitulo}
+          </p>
+          {zonaHoraria ? (
+            <ul className="grid gap-1">
+              {conflictos.map((cita) => (
+                <li
+                  key={cita.id}
+                  className={cn(tipografia.textoChico, 'cifra text-tinta first-letter:uppercase')}
+                >
+                  {formatearCita(cita.iniciaEn, zonaHoraria)}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className={cn(tipografia.textoChico, 'text-texto-secundario')} role="status">
+              {textos.horarios.afectadasCargando}
+            </p>
+          )}
+        </div>
+      ) : null}
+      <div>
+        {elemento.estado === 'ACTIVO' ? (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={mutacion.isPending}
+            aria-busy={mutacion.isPending}
+            onClick={() => cambiarEstado('INACTIVO')}
+          >
+            {mutacion.isPending ? t.desactivando : t.desactivar}
+          </Button>
+        ) : null}
+        {elemento.estado === 'INVITADO' ? (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={mutacion.isPending}
+            aria-busy={mutacion.isPending}
+            onClick={() => cambiarEstado('INACTIVO')}
+          >
+            {mutacion.isPending ? t.cancelandoInvitacion : t.cancelarInvitacion}
+          </Button>
+        ) : null}
+        {elemento.estado === 'INACTIVO' && elemento.barbero !== null ? (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={mutacion.isPending}
+            aria-busy={mutacion.isPending}
+            onClick={() => cambiarEstado('ACTIVO')}
+          >
+            {mutacion.isPending ? t.reactivando : t.reactivar}
+          </Button>
+        ) : null}
+        {elemento.estado === 'INACTIVO' && elemento.barbero === null ? (
+          <Button asChild variant="outline">
+            <Link to="/gestion/personal/invitar">
+              <UserPlus aria-hidden="true" strokeWidth={1.75} />
+              {t.irAInvitar}
+            </Link>
+          </Button>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+export function GestionPersonalDetalle() {
+  const { membresiaId } = useParams();
+  const { state } = useLocation();
+  const { barberiaId } = useBarberiaActiva();
+  const consultaPersonal = usePersonal(paginaInicial(state));
+  const consultaServicios = useServiciosGestion();
+  const consultaHorarios = useHorarios();
+  const guardadoHorario = estadoGuardadoHorario(state);
+
+  const elemento = consultaPersonal.data?.datos.find((item) => item.membresiaId === membresiaId);
+  const titulo = elemento ? (elemento.barbero?.nombreVisible ?? elemento.usuario.nombre) : t.titulo;
+  const subtitulo = elemento
+    ? `${tPersonal.roles[elemento.rol]} · ${elemento.usuario.correo}`
+    : t.subtitulo;
+
+  return (
+    <div className="grid gap-6">
+      <EncabezadoServicios
+        volverA="/gestion/personal"
+        textoVolver={tPersonal.volver}
+        titulo={titulo}
+        subtitulo={subtitulo}
+      />
+      {guardadoHorario && guardadoHorario.citasAfectadas.length === 0 ? (
+        <AvisoExito mensaje={t.guardadoHorario(guardadoHorario.guardado)} />
+      ) : null}
+      {guardadoHorario && guardadoHorario.citasAfectadas.length > 0 ? (
+        <CitasAfectadas citas={guardadoHorario.citasAfectadas} />
+      ) : null}
+      {consultaPersonal.isPending ? <CargaPersonal /> : null}
+      {consultaPersonal.isError ? (
+        <ErrorPersonal
+          error={consultaPersonal.error}
+          alReintentar={() => void consultaPersonal.refetch()}
+        />
+      ) : null}
+      {consultaPersonal.data && !elemento ? <AvisoError mensaje={t.noEncontrado} /> : null}
+      {elemento && barberiaId ? (
+        <div className="grid gap-6">
+          {elemento.rol === 'BARBERO' && elemento.estado !== 'INVITADO' ? (
+            <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
+              {t.citasFuturas(elemento.citasFuturas)}
+            </p>
+          ) : null}
+          {elemento.barbero ? (
+            <>
+              <FotoBarbero barberiaId={barberiaId} barbero={elemento.barbero} />
+              {consultaServicios.isPending ? <CargaServicios /> : null}
+              {consultaServicios.isError ? (
+                <ErrorServicios
+                  error={consultaServicios.error}
+                  alReintentar={() => void consultaServicios.refetch()}
+                />
+              ) : null}
+              {consultaServicios.data ? (
+                <FormularioPerfilBarbero
+                  key={elemento.membresiaId}
+                  barberiaId={barberiaId}
+                  elemento={elemento}
+                  barbero={elemento.barbero}
+                  servicios={consultaServicios.data}
+                />
+              ) : null}
+              {consultaHorarios.isPending ? <CargaHorarios /> : null}
+              {consultaHorarios.isError ? (
+                <ErrorHorarios
+                  error={consultaHorarios.error}
+                  alReintentar={() => void consultaHorarios.refetch()}
+                />
+              ) : null}
+              {consultaHorarios.data ? (
+                <HorarioPropio
+                  membresiaId={elemento.membresiaId}
+                  barberoId={elemento.barbero.id}
+                  horarios={consultaHorarios.data}
+                />
+              ) : null}
+            </>
+          ) : null}
+          <EstadoMembresia barberiaId={barberiaId} elemento={elemento} />
+        </div>
+      ) : null}
+    </div>
+  );
+}

@@ -14,6 +14,9 @@ const MENSAJES: Record<string, string> = {
   TOKEN_VENCIDO: 'Tu sesión terminó. Inicia sesión de nuevo.',
   ACCESO_DENEGADO: 'No tienes permiso para hacer esto.',
   NO_ENCONTRADO: 'No encontramos lo que buscabas.',
+  FUERA_DE_HORARIO: 'Ese horario queda fuera del horario de atención de la barbería.',
+  BARBERO_CON_CITAS: 'Este barbero tiene citas futuras: cancélalas antes de desactivarlo.',
+  ULTIMO_PROPIETARIO: 'La barbería necesita al menos un propietario activo.',
   CORREO_REGISTRADO: CORREO_EN_USO,
   CORREO_NO_VERIFICADO: 'Verifica tu correo para continuar.',
   DEMASIADAS_SOLICITUDES: DEMASIADOS_INTENTOS,
@@ -82,4 +85,21 @@ export function erroresPorCampo(error: unknown): Record<string, string> {
     }
   }
   return resultado;
+}
+
+export interface CitaConflictoPersonal {
+  id: string;
+  iniciaEn: string;
+}
+
+// RN-25, PO-10: BARBERO_CON_CITAS trae [{ id, iniciaEn }] en `detalles`.
+export function citasEnConflictoPersonal(error: unknown): CitaConflictoPersonal[] {
+  if (!(error instanceof ErrorApi) || error.codigo !== 'BARBERO_CON_CITAS') return [];
+  if (!Array.isArray(error.detalles)) return [];
+  return (error.detalles as { id?: unknown; iniciaEn?: unknown }[])
+    .filter(
+      (item): item is CitaConflictoPersonal =>
+        typeof item.id === 'string' && typeof item.iniciaEn === 'string',
+    )
+    .map(({ id, iniciaEn }) => ({ id, iniciaEn }));
 }
