@@ -230,6 +230,7 @@ export const textos = {
     afectadas: 'Citas fuera del nuevo horario',
     afectadasMensaje:
       'Guardamos tu horario, pero estas citas ya no caben en él. No cancelamos ninguna: siguen agendadas y tú decides qué hacer con cada una.',
+    afectadasCargando: 'Cargando horarios de las citas afectadas…',
     citaAfectada: (servicio: string, barbero: string) => `${servicio} con ${barbero}`,
     volver: 'Volver a Horarios',
   },

@@ -308,7 +308,7 @@ describe('Detalle de personal, servicios, foto y estado (ADM-03, ADM-04, ADM-12,
     fireEvent.click(await screen.findByRole('button', { name: 'Desactivar' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/citas futuras/);
     expect(screen.getByText('Citas futuras que impiden desactivar')).toBeInTheDocument();
-    expect(screen.getByText(/10:00/)).toBeInTheDocument();
+    expect(await screen.findByText(/10:00/)).toBeInTheDocument();
     expect(screen.getByText(/11:30/)).toBeInTheDocument();
   });
 
@@ -417,7 +417,7 @@ describe('Horario propio del barbero en el panel (ADM-06, D-31, D-44, Hueco 9)',
       ],
     });
     expect(screen.getByText('Citas fuera del nuevo horario')).toBeInTheDocument();
-    expect(screen.getByText('Corte clásico con Carlos')).toBeInTheDocument();
+    expect(await screen.findByText('Corte clásico con Carlos')).toBeInTheDocument();
   });
 
   it('RN-05: muestra FUERA_DE_HORARIO cuando el horario del barbero excede el de la barberia', async () => {

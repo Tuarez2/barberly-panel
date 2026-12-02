@@ -84,7 +84,7 @@ function mensajeFoto(error: unknown): string {
     : mensajeDeError(error);
 }
 
-function formatearCita(iso: string, zonaHoraria: string | undefined): string {
+function formatearCita(iso: string, zonaHoraria: string): string {
   const fecha = new Intl.DateTimeFormat('es-EC', {
     weekday: 'long',
     day: 'numeric',
@@ -530,16 +530,22 @@ function EstadoMembresia({
           <p className={cn(tipografia.textoChico, 'font-semibold text-aviso')}>
             {t.citasConflictoTitulo}
           </p>
-          <ul className="grid gap-1">
-            {conflictos.map((cita) => (
-              <li
-                key={cita.id}
-                className={cn(tipografia.textoChico, 'cifra text-tinta first-letter:uppercase')}
-              >
-                {formatearCita(cita.iniciaEn, zonaHoraria)}
-              </li>
-            ))}
-          </ul>
+          {zonaHoraria ? (
+            <ul className="grid gap-1">
+              {conflictos.map((cita) => (
+                <li
+                  key={cita.id}
+                  className={cn(tipografia.textoChico, 'cifra text-tinta first-letter:uppercase')}
+                >
+                  {formatearCita(cita.iniciaEn, zonaHoraria)}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className={cn(tipografia.textoChico, 'text-texto-secundario')} role="status">
+              {textos.horarios.afectadasCargando}
+            </p>
+          )}
         </div>
       ) : null}
       <div>

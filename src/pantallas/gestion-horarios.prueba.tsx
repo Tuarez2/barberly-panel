@@ -290,13 +290,40 @@ describe('Editar dia (ADM-05, RN-10, RN-24, D-31)', () => {
 
     const afectadas = await screen.findByRole('region', { name: 'Citas fuera del nuevo horario' });
     expect(within(afectadas).getByText(/No cancelamos ninguna/)).toBeInTheDocument();
-    // 22:30 UTC es 17:30 en Guayaquil.
+    // 22:30 UTC es 17:30 en Guayaquil; espera la zonaHoraria de la barberia (nunca la del equipo).
+    expect(await within(afectadas).findByText('17:30 – 18:00')).toBeInTheDocument();
     expect(within(afectadas).getByText(/8 de diciembre/)).toBeInTheDocument();
-    expect(within(afectadas).getByText('17:30 – 18:00')).toBeInTheDocument();
     expect(within(afectadas).getByText('Corte clásico con Luis')).toBeInTheDocument();
     expect(screen.queryByText('Guardamos el horario del martes.')).not.toBeInTheDocument();
     const metodos = api.fetch.mock.calls.map(([, init]) => init?.method ?? 'GET');
     expect(metodos.filter((metodo) => metodo !== 'GET' && metodo !== 'POST')).toEqual(['PUT']);
+  });
+
+  it('RN-24: mientras no llega la zonaHoraria muestra carga y nunca formatea en UTC', async () => {
+    const { api } = await abrirDia('martes');
+    api.responder(PUT_HORARIOS, () => json({ datos: { horarios: [], citasAfectadas: [cita] } }));
+    let resolverBarberia!: (respuesta: Response) => void;
+    api.responder(
+      GET_BARBERIA,
+      () =>
+        new Promise<Response>((resolver) => {
+          resolverBarberia = resolver;
+        }),
+    );
+
+    elegir('Cierre', '17:00');
+    guardar();
+
+    const afectadas = await screen.findByRole('region', { name: 'Citas fuera del nuevo horario' });
+    expect(within(afectadas).getByRole('status')).toHaveTextContent(
+      'Cargando horarios de las citas afectadas…',
+    );
+    expect(within(afectadas).queryByText('22:30 – 23:00')).not.toBeInTheDocument();
+
+    resolverBarberia(
+      json({ datos: { id: ID, zonaHoraria: 'America/Guayaquil', publicada: true } }),
+    );
+    expect(await within(afectadas).findByText('17:30 – 18:00')).toBeInTheDocument();
   });
 
   it('un dia que no existe no se muestra', async () => {
