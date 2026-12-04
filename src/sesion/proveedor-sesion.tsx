@@ -72,15 +72,25 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
     setEstado('sin-sesion');
   }, [clienteConsultas, olvidarBarberia]);
 
+  // D-53, RN-CTA-A: marca terminosVigentes=false al instante para que las guardias lleven a
+  // /aceptar-terminos sin mostrar el error, e invalida el perfil para traer la version vigente.
+  const marcarTerminosPendientes = useCallback(() => {
+    clienteConsultas.setQueryData<PerfilUsuario>(CLAVE_PERFIL, (anterior) =>
+      anterior ? { ...anterior, terminosVigentes: false } : anterior,
+    );
+    void clienteConsultas.invalidateQueries({ queryKey: CLAVE_PERFIL });
+  }, [clienteConsultas]);
+
   // Va antes de la renovacion inicial: los efectos corren en orden.
   useEffect(() => {
     configurarCliente({
       obtenerTokenAcceso: almacenSesion.tokenAcceso,
       renovarSesion: renovarTokens,
       alSesionInvalida: olvidar,
+      alTerminosPendientes: marcarTerminosPendientes,
     });
     return () => configurarCliente({});
-  }, [olvidar]);
+  }, [olvidar, marcarTerminosPendientes]);
 
   // HU-AUT-02: con un token de renovacion guardado, al abrir el panel se renueva y sigue dentro.
   // Comparte la promesa del cliente: en StrictMode o con solicitudes en curso hay una sola.

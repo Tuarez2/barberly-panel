@@ -13,6 +13,8 @@ const MENSAJES: Record<string, string> = {
   AUTENTICACION_REQUERIDA: 'Tu sesión terminó. Inicia sesión de nuevo.',
   TOKEN_VENCIDO: 'Tu sesión terminó. Inicia sesión de nuevo.',
   ACCESO_DENEGADO: 'No tienes permiso para hacer esto.',
+  TERMINOS_PENDIENTES:
+    'Debes aceptar los Términos de uso y la Política de privacidad vigentes para continuar.',
   NO_ENCONTRADO: 'No encontramos lo que buscabas.',
   FUERA_DE_HORARIO: 'Ese horario queda fuera del horario de atención de la barbería.',
   BARBERO_CON_CITAS: 'Este barbero tiene citas futuras: cancélalas antes de desactivarlo.',

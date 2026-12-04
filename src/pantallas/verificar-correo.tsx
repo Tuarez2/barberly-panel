@@ -4,7 +4,7 @@
 // iniciar sesion.
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router';
+import { Navigate, useLocation, useNavigate } from 'react-router';
 
 import { AvisoError } from '@/componentes/aviso-error';
 import { AvisoExito } from '@/componentes/aviso-exito';
@@ -19,11 +19,15 @@ import { mensajeDeAcceso } from '@/textos/errores';
 export function VerificarCorreo() {
   const { entrar } = useSesion();
   const navegar = useNavigate();
+  const ubicacion = useLocation();
   const [usuario] = useState(usuarioActual);
+  const aceptarTerminos =
+    (ubicacion.state as { aceptarTerminos?: unknown } | null)?.aceptarTerminos === true;
   const t = textos.verificarCorreo;
 
   const comprobar = useMutation({
-    mutationFn: () => (usuario ? canjear(usuario, true) : Promise.reject(new Error('Sin usuario'))),
+    mutationFn: () =>
+      usuario ? canjear(usuario, true, aceptarTerminos) : Promise.reject(new Error('Sin usuario')),
     onSuccess: entrar,
   });
   const reenviar = useMutation({

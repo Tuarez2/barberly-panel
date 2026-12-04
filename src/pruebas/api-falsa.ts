@@ -28,6 +28,7 @@ export function sinRed(): never {
 export function crearApiFalsa() {
   const manejadores = new Map<string, Manejador[]>();
   const solicitudes = new Map<string, Solicitud[]>();
+  const orden: string[] = [];
 
   const fetchFalso = vi.fn<typeof fetch>(async (entrada, init) => {
     const ruta = new URL(String(entrada)).pathname.replace(/^\/api\/v1/, '');
@@ -43,6 +44,7 @@ export function crearApiFalsa() {
       autorizacion: cabeceras.Authorization,
       contentType: cabeceras['Content-Type'],
     };
+    orden.push(clave);
     solicitudes.set(clave, [...(solicitudes.get(clave) ?? []), solicitud]);
     const cola = manejadores.get(clave);
     const manejador = cola && cola.length > 1 ? cola.shift() : cola?.[0];
@@ -55,6 +57,7 @@ export function crearApiFalsa() {
 
   return {
     fetch: fetchFalso,
+    orden,
     responder(clave: string, ...respuestas: Manejador[]) {
       manejadores.set(clave, respuestas);
     },
@@ -73,6 +76,8 @@ export function perfil(roles: ('PROPIETARIO' | 'BARBERO')[]) {
   return {
     ...usuario,
     perfilCompleto: true,
+    terminosVigentes: true,
+    versionTerminosVigente: '2026-12',
     consentimientoIaEn: null,
     membresias: roles.map((rol, indice) => ({
       id: `6f1c2a40-0000-4000-8000-00000000010${indice}`,
@@ -88,12 +93,22 @@ export function perfil(roles: ('PROPIETARIO' | 'BARBERO')[]) {
 export const RENOVACION_GUARDADA = 'r'.repeat(43);
 export const RENOVACION_NUEVA = 'n'.repeat(43);
 
-// D-40: respuesta de POST /autenticacion/firebase.
-export function canjeCorrecto(perfilCompleto = true, tokenAcceso = 'acceso-secreto') {
+// D-40, D-53: respuesta de POST /autenticacion/firebase.
+export function canjeCorrecto(
+  perfilCompleto = true,
+  tokenAcceso = 'acceso-secreto',
+  terminosVigentes = true,
+) {
   return () =>
     json({
       datos: {
-        usuario: { ...usuario, telefono: perfilCompleto ? usuario.telefono : null, perfilCompleto },
+        usuario: {
+          ...usuario,
+          telefono: perfilCompleto ? usuario.telefono : null,
+          perfilCompleto,
+          terminosVigentes,
+          versionTerminosVigente: '2026-12',
+        },
         tokenAcceso,
         tokenRenovacion: RENOVACION_NUEVA,
       },
@@ -113,7 +128,14 @@ export function membresia(rol: 'PROPIETARIO' | 'BARBERO', nombre: string, numero
 }
 
 export function perfilCon(membresias: ReturnType<typeof membresia>[]) {
-  return { ...usuario, perfilCompleto: true, consentimientoIaEn: null, membresias };
+  return {
+    ...usuario,
+    perfilCompleto: true,
+    terminosVigentes: true,
+    versionTerminosVigente: '2026-12',
+    consentimientoIaEn: null,
+    membresias,
+  };
 }
 
 // Sesion guardada que la API renueva; GET /usuarios/yo responde con los perfiles en orden (el ultimo

@@ -11,9 +11,16 @@ import { useBarberiaActiva } from './barberia-activa';
 import { useSesion } from './proveedor-sesion';
 
 type Acceso =
-  'cargando' | 'error' | 'sin-sesion' | 'perfil-incompleto' | 'propietario' | 'sin-propietario';
+  | 'cargando'
+  | 'error'
+  | 'sin-sesion'
+  | 'perfil-incompleto'
+  | 'terminos-pendientes'
+  | 'propietario'
+  | 'sin-propietario';
 
 export const RUTA_COMPLETAR_PERFIL = '/completar-perfil';
+export const RUTA_ACEPTAR_TERMINOS = '/aceptar-terminos';
 
 function useAcceso(): { acceso: Acceso; error: unknown; reintentar: () => void } {
   const { estado, errorInicio, perfil, errorPerfil, esPropietario, reintentar } = useSesion();
@@ -26,6 +33,7 @@ function useAcceso(): { acceso: Acceso; error: unknown; reintentar: () => void }
       : { acceso: 'cargando', error: null, reintentar };
   }
   if (!perfil.perfilCompleto) return { acceso: 'perfil-incompleto', error: null, reintentar };
+  if (!perfil.terminosVigentes) return { acceso: 'terminos-pendientes', error: null, reintentar };
   return { acceso: esPropietario ? 'propietario' : 'sin-propietario', error: null, reintentar };
 }
 
@@ -36,6 +44,7 @@ export function SoloPropietario() {
   if (acceso === 'error') return <EstadoError error={error} alReintentar={reintentar} />;
   if (acceso === 'sin-sesion') return <Navigate to="/iniciar-sesion" replace />;
   if (acceso === 'perfil-incompleto') return <Navigate to={RUTA_COMPLETAR_PERFIL} replace />;
+  if (acceso === 'terminos-pendientes') return <Navigate to={RUTA_ACEPTAR_TERMINOS} replace />;
   if (acceso === 'sin-propietario') return <Navigate to="/sin-acceso" replace />;
   return <Outlet />;
 }
@@ -62,6 +71,7 @@ export function ConSesion() {
   if (acceso === 'error') return <EstadoError error={error} alReintentar={reintentar} />;
   if (acceso === 'sin-sesion') return <Navigate to="/iniciar-sesion" replace />;
   if (acceso === 'perfil-incompleto') return <Navigate to={RUTA_COMPLETAR_PERFIL} replace />;
+  if (acceso === 'terminos-pendientes') return <Navigate to={RUTA_ACEPTAR_TERMINOS} replace />;
   return <Outlet />;
 }
 
@@ -72,6 +82,7 @@ export function SoloSinPropietario() {
   if (acceso === 'error') return <EstadoError error={error} alReintentar={reintentar} />;
   if (acceso === 'sin-sesion') return <Navigate to="/iniciar-sesion" replace />;
   if (acceso === 'perfil-incompleto') return <Navigate to={RUTA_COMPLETAR_PERFIL} replace />;
+  if (acceso === 'terminos-pendientes') return <Navigate to={RUTA_ACEPTAR_TERMINOS} replace />;
   if (acceso === 'propietario') return <Navigate to="/" replace />;
   return <Outlet />;
 }
@@ -83,6 +94,16 @@ export function SoloPerfilIncompleto() {
   if (acceso === 'error') return <EstadoError error={error} alReintentar={reintentar} />;
   if (acceso === 'sin-sesion') return <Navigate to="/iniciar-sesion" replace />;
   if (acceso !== 'perfil-incompleto') return <Navigate to="/" replace />;
+  return <Outlet />;
+}
+
+// /aceptar-terminos (D-53, RN-CTA-A): con sesion, perfil completo y sin la version vigente aceptada.
+export function SoloTerminosPendientes() {
+  const { acceso, error, reintentar } = useAcceso();
+  if (acceso === 'cargando') return <EstadoCarga />;
+  if (acceso === 'error') return <EstadoError error={error} alReintentar={reintentar} />;
+  if (acceso === 'sin-sesion') return <Navigate to="/iniciar-sesion" replace />;
+  if (acceso !== 'terminos-pendientes') return <Navigate to="/" replace />;
   return <Outlet />;
 }
 
