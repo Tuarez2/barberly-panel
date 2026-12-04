@@ -14,6 +14,7 @@ import { GestionPersonal } from '@/pantallas/gestion-personal';
 import { GestionPersonalDetalle } from '@/pantallas/gestion-personal-detalle';
 import { GestionPersonalHorarioDia } from '@/pantallas/gestion-personal-horario-dia';
 import { GestionPersonalInvitar } from '@/pantallas/gestion-personal-invitar';
+import { GestionResenas } from '@/pantallas/gestion-resenas';
 import { GestionServicioEditar } from '@/pantallas/gestion-servicio-editar';
 import { GestionServicioNuevo } from '@/pantallas/gestion-servicio-nuevo';
 import { GestionServicios } from '@/pantallas/gestion-servicios';
@@ -96,6 +97,7 @@ export const rutas: RouteObject[] = [
                 path: '/gestion/personal/:membresiaId/horarios/:dia',
                 Component: GestionPersonalHorarioDia,
               },
+              { path: '/gestion/resenas', Component: GestionResenas },
             ],
           },
         ],

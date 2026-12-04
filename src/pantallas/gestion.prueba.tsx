@@ -69,10 +69,12 @@ describe('Gestion (D-07, D-10, ADM-01)', () => {
       '/gestion/servicios',
       '/gestion/horarios',
       '/gestion/personal',
+      '/gestion/resenas',
     ]);
     expect(enlaces[0]).toHaveTextContent('Datos de la barbería');
     expect(enlaces[1]).toHaveTextContent('Servicios');
     expect(enlaces[2]).toHaveTextContent('Horarios');
+    expect(enlaces[4]).toHaveTextContent('Reseñas');
   });
 
   it('D-07: sin publicar muestra el valor guardado, sin la causa (ADM-13 fuera)', async () => {

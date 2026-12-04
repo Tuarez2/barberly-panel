@@ -19,6 +19,7 @@ const MENSAJES: Record<string, string> = {
   FUERA_DE_HORARIO: 'Ese horario queda fuera del horario de atención de la barbería.',
   BARBERO_CON_CITAS: 'Este barbero tiene citas futuras: cancélalas antes de desactivarlo.',
   ULTIMO_PROPIETARIO: 'La barbería necesita al menos un propietario activo.',
+  RESENA_YA_REPORTADA: 'Ya reportaste esta reseña.',
   CORREO_REGISTRADO: CORREO_EN_USO,
   CORREO_NO_VERIFICADO: 'Verifica tu correo para continuar.',
   DEMASIADAS_SOLICITUDES: DEMASIADOS_INTENTOS,
