@@ -67,8 +67,10 @@ export const textos = {
     avisoBorrador: 'BORRADOR: requiere revisión legal',
     tituloTerminos: 'Términos de uso',
     tituloPrivacidad: 'Política de privacidad (LOPDP)',
+    tituloEliminarCuenta: 'Eliminar tu cuenta',
     verPrivacidad: 'Leer Política de privacidad',
     verTerminos: 'Leer Términos de uso',
+    verEliminarCuenta: 'Cómo eliminar tu cuenta',
     volverInicio: 'Ir al panel',
   },
   recuperarClave: {

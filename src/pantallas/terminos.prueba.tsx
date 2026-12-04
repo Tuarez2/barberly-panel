@@ -1,7 +1,7 @@
 // Paginas legales publicas, Aceptar terminos, orden en Completa tu perfil y manejo global de
 // TERMINOS_PENDIENTES en el panel (T8.7, D-53, RN-CTA-A).
 import { fireEvent, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { VERSION_TERMINOS_VIGENTE } from '@/api/contrato';
 import {
@@ -34,7 +34,7 @@ describe('Paginas legales publicas (/terminos y /privacidad, D-53)', () => {
     expect(rutaActual(enrutador)).toBe('/terminos');
   });
 
-  it('muestra /privacidad sin sesion con contenido LOPDP y aviso de borrador', async () => {
+  it('muestra /privacidad sin sesion con contenido LOPDP, aviso de borrador y enlace a /eliminar-cuenta', async () => {
     crearApiFalsa();
     const { enrutador } = renderizarPanel('/privacidad');
 
@@ -43,7 +43,45 @@ describe('Paginas legales publicas (/terminos y /privacidad, D-53)', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/BORRADOR: requiere revisión legal/)).toBeInTheDocument();
     expect(screen.getByText(/Ley Orgánica de Protección de Datos Personales/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Cómo eliminar tu cuenta' })).toHaveAttribute(
+      'href',
+      '/eliminar-cuenta',
+    );
     expect(rutaActual(enrutador)).toBe('/privacidad');
+  });
+
+  it('muestra /eliminar-cuenta sin sesion y sin marcadores cuando falta VITE_CORREO_PRIVACIDAD', async () => {
+    vi.stubEnv('VITE_CORREO_PRIVACIDAD', '');
+    crearApiFalsa();
+    const { enrutador } = renderizarPanel('/eliminar-cuenta');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Eliminar tu cuenta' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Escribe la palabra/)).toBeInTheDocument();
+    expect(screen.getByText(/propietario activo/)).toBeInTheDocument();
+    expect(screen.queryByText(/\[privacidad@dominio\.ec\]/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /@/ })).not.toBeInTheDocument();
+    expect(rutaActual(enrutador)).toBe('/eliminar-cuenta');
+  });
+
+  it('muestra el correo de contacto en /eliminar-cuenta cuando VITE_CORREO_PRIVACIDAD esta definido', async () => {
+    vi.stubEnv('VITE_CORREO_PRIVACIDAD', 'privacidad@barberly.ec');
+    crearApiFalsa();
+    renderizarPanel('/eliminar-cuenta');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Eliminar tu cuenta' }),
+    ).toBeInTheDocument();
+    const enlaceCorreo = screen.getByRole('link', { name: 'privacidad@barberly.ec' });
+    expect(enlaceCorreo).toHaveAttribute(
+      'href',
+      expect.stringContaining('mailto:privacidad@barberly.ec'),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it('permite abrir /terminos y /privacidad tambien con sesion abierta', async () => {

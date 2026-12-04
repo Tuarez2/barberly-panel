@@ -19,7 +19,7 @@ import { GestionServicioNuevo } from '@/pantallas/gestion-servicio-nuevo';
 import { GestionServicios } from '@/pantallas/gestion-servicios';
 import { IniciarSesion } from '@/pantallas/iniciar-sesion';
 import { Inicio } from '@/pantallas/inicio';
-import { Privacidad, Terminos } from '@/pantallas/paginas-legales';
+import { EliminarCuenta, Privacidad, Terminos } from '@/pantallas/paginas-legales';
 import { RecuperarClave } from '@/pantallas/recuperar-clave';
 import { Registro } from '@/pantallas/registro';
 import { RegistrarBarberia } from '@/pantallas/registrar-barberia';
@@ -43,6 +43,7 @@ import { RUTA_VERIFICAR_CORREO } from '@/sesion/acceso-firebase';
 export const rutas: RouteObject[] = [
   { path: '/terminos', Component: Terminos },
   { path: '/privacidad', Component: Privacidad },
+  { path: '/eliminar-cuenta', Component: EliminarCuenta },
   {
     Component: SoloSinSesion,
     children: [
