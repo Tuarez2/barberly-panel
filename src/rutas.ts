@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { Navigate, type RouteObject } from 'react-router';
 
 import { MarcoPanel } from '@/componentes/marco-panel';
+import { AceptarTerminos } from '@/pantallas/aceptar-terminos';
 import { CompletarPerfil } from '@/pantallas/completar-perfil';
 import { EditarPerfil } from '@/pantallas/editar-perfil';
 import { ElegirBarberia } from '@/pantallas/elegir-barberia';
@@ -18,6 +19,7 @@ import { GestionServicioNuevo } from '@/pantallas/gestion-servicio-nuevo';
 import { GestionServicios } from '@/pantallas/gestion-servicios';
 import { IniciarSesion } from '@/pantallas/iniciar-sesion';
 import { Inicio } from '@/pantallas/inicio';
+import { Privacidad, Terminos } from '@/pantallas/paginas-legales';
 import { RecuperarClave } from '@/pantallas/recuperar-clave';
 import { Registro } from '@/pantallas/registro';
 import { RegistrarBarberia } from '@/pantallas/registrar-barberia';
@@ -26,17 +28,21 @@ import { VerificarCorreo } from '@/pantallas/verificar-correo';
 import {
   ConBarberiaActiva,
   ConSesion,
+  RUTA_ACEPTAR_TERMINOS,
   RUTA_COMPLETAR_PERFIL,
   SoloPerfilIncompleto,
   SoloPropietario,
   SoloSinPropietario,
   SoloSinSesion,
+  SoloTerminosPendientes,
 } from '@/sesion/guardias';
 import { RUTA_VERIFICAR_CORREO } from '@/sesion/acceso-firebase';
 
-// Rutas del panel (api/docs/pantallas.md, seccion Propietario; acceso con Firebase, D-40). Van
-// dentro de ProveedorSesion.
+// Rutas del panel (api/docs/pantallas.md, seccion Propietario; acceso con Firebase, D-40; paginas
+// legales publicas sin sesion y aceptar-terminos, D-53). Van dentro de ProveedorSesion.
 export const rutas: RouteObject[] = [
+  { path: '/terminos', Component: Terminos },
+  { path: '/privacidad', Component: Privacidad },
   {
     Component: SoloSinSesion,
     children: [
@@ -49,6 +55,10 @@ export const rutas: RouteObject[] = [
   {
     Component: SoloPerfilIncompleto,
     children: [{ path: RUTA_COMPLETAR_PERFIL, Component: CompletarPerfil }],
+  },
+  {
+    Component: SoloTerminosPendientes,
+    children: [{ path: RUTA_ACEPTAR_TERMINOS, Component: AceptarTerminos }],
   },
   {
     Component: SoloSinPropietario,
