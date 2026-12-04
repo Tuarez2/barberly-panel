@@ -268,7 +268,105 @@ export function Privacidad() {
           [privacidad@dominio.ec] (plazo legal de respuesta de 15 días), o ante la Superintendencia
           de Protección de Datos Personales del Ecuador.
         </p>
+        <p>
+          Para consultar los pasos detallados y qué datos se borran o se conservan anonimizados,
+          visita{' '}
+          <Link
+            to="/eliminar-cuenta"
+            className="font-semibold text-texto-primario underline underline-offset-2"
+          >
+            {t.verEliminarCuenta}
+          </Link>
+          .
+        </p>
       </SeccionLegal>
+    </MarcoLegal>
+  );
+}
+
+// Pagina publica requerida por Google Play (RNF-22, D-56, T8.13). Sin marcadores entre corchetes:
+// si VITE_CORREO_PRIVACIDAD no esta definido, explica unicamente el flujo desde la app.
+export function EliminarCuenta() {
+  const t = textos.terminos;
+  const correoPrivacidad = (import.meta.env.VITE_CORREO_PRIVACIDAD ?? '').trim();
+
+  return (
+    <MarcoLegal
+      titulo={t.tituloEliminarCuenta}
+      otraRuta="/privacidad"
+      textoOtraRuta={t.verPrivacidad}
+    >
+      <SeccionLegal titulo="1. Cómo eliminar tu cuenta desde la app Barberly">
+        <ol className="list-decimal space-y-1.5 pl-5">
+          <li>Abre Barberly e inicia sesión con tu cuenta.</li>
+          <li>
+            Ve a la pestaña <strong>Perfil</strong> y desplázate hasta el final.
+          </li>
+          <li>
+            Toca <strong>Eliminar mi cuenta</strong>.
+          </li>
+          <li>
+            Escribe la palabra <strong>ELIMINAR</strong> y confirma tu identidad volviendo a
+            autenticarte con tu contraseña o tu cuenta de Google.
+          </li>
+        </ol>
+        {correoPrivacidad ? (
+          <p className="mt-2">
+            Si ya desinstalaste la app o no puedes acceder, puedes solicitar la eliminación
+            escribiendo desde tu correo registrado a{' '}
+            <a
+              href={`mailto:${correoPrivacidad}?subject=${encodeURIComponent('Solicitud de eliminación de cuenta')}`}
+              className="font-semibold text-texto-primario underline underline-offset-2"
+            >
+              {correoPrivacidad}
+            </a>{' '}
+            con el asunto &ldquo;Solicitud de eliminación de cuenta&rdquo;.
+          </p>
+        ) : null}
+      </SeccionLegal>
+
+      <SeccionLegal titulo="2. Condiciones previas">
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>
+            Si eres <strong>propietario activo</strong> de una barbería activa, primero debes
+            desactivar la barbería o transferir la propiedad a otro propietario desde el panel web.
+          </li>
+          <li>
+            Si eres <strong>barbero</strong> con citas futuras asignadas, primero deben completarse,
+            reasignarse o cancelarse con aviso a los clientes.
+          </li>
+        </ul>
+      </SeccionLegal>
+
+      <SeccionLegal titulo="3. Qué datos se eliminan y cuáles se conservan anonimizados">
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>
+            <strong>Se eliminan de inmediato:</strong> tus inscripciones en lista de espera, tus
+            tokens de notificaciones push, tu bandeja de notificaciones, tus preferencias de aviso,
+            tu foto de perfil, fotos de referencia activas, tus sesiones activas y tu acceso en
+            Firebase Authentication. Además, se cancelan automáticamente tus citas futuras como
+            cliente y se avisa a los barberos afectados.
+          </li>
+          <li>
+            <strong>Se conservan de forma anonimizada (sin tu nombre, correo ni teléfono):</strong>{' '}
+            el registro histórico de citas pasadas, pagos registrados, reseñas (mostradas como{' '}
+            <em>Cliente de Barberly</em>) y registros técnicos de auditoría, para preservar la
+            integridad contable de las barberías y obligaciones legales. Tu registro interno de
+            usuario queda anonimizado e inactivo de forma irreversible.
+          </li>
+        </ul>
+      </SeccionLegal>
+
+      <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
+        También puedes consultar nuestros{' '}
+        <Link
+          to="/terminos"
+          className="font-semibold text-texto-primario underline underline-offset-2"
+        >
+          {t.enlaceTerminos}
+        </Link>
+        .
+      </p>
     </MarcoLegal>
   );
 }
