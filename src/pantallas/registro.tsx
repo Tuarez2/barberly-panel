@@ -3,13 +3,14 @@
 // API responde CORREO_NO_VERIFICADO y se pasa a "Verifica tu correo". El telefono se pide despues, en
 // "Completa tu perfil".
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { Link } from 'react-router';
 import { z } from 'zod';
 
 import { esquemaCorreo, esquemaNombre } from '@/api/contrato';
 import { AvisoError } from '@/componentes/aviso-error';
 import { CampoTexto } from '@/componentes/campo-texto';
+import { CasillaTerminos } from '@/componentes/casilla-terminos';
 import { MarcoAcceso } from '@/componentes/marco-acceso';
 import { Button } from '@/componentes/ui/button';
 import { Form } from '@/componentes/ui/form';
@@ -22,7 +23,7 @@ import { cn } from '@/utilidades/cn';
 
 import { AccesoGoogle } from './acceso-google';
 
-// §11.4: la contraseña la guarda Firebase, pero se piden las mismas reglas que antes.
+// §11.4, D-53: la contraseña la guarda Firebase y los terminos son obligatorios antes de registrar.
 const esquemaFormulario = z.object({
   nombre: esquemaNombre,
   correo: esquemaCorreo,
@@ -32,6 +33,7 @@ const esquemaFormulario = z.object({
     .max(72, 'La contraseña debe tener como máximo 72 caracteres')
     .regex(/\p{L}/u, 'La contraseña debe tener al menos una letra')
     .regex(/\d/, 'La contraseña debe tener al menos un número'),
+  aceptarTerminos: z.boolean().refine((valor) => valor, textos.terminos.obligatorio),
 });
 type Entrada = z.input<typeof esquemaFormulario>;
 type Salida = z.output<typeof esquemaFormulario>;
@@ -40,7 +42,7 @@ export function Registro() {
   const acceso = useAccesoFirebase();
   const formulario = useForm<Entrada, unknown, Salida>({
     resolver: zodResolver(esquemaFormulario),
-    defaultValues: { nombre: '', correo: '', clave: '' },
+    defaultValues: { nombre: '', correo: '', clave: '', aceptarTerminos: false },
   });
   const t = textos.registro;
   const conError = acceso.isError && !esCorreoNoVerificado(acceso.error);
@@ -52,7 +54,10 @@ export function Registro() {
           noValidate
           className="grid gap-4"
           onSubmit={formulario.handleSubmit(({ nombre, correo, clave }) =>
-            acceso.mutate(() => crearCuenta(nombre, correo, clave)),
+            acceso.mutate({
+              iniciar: () => crearCuenta(nombre, correo, clave),
+              aceptarTerminos: true,
+            }),
           )}
         >
           {conError ? <AvisoError mensaje={mensajeDeAcceso(acceso.error)} /> : null}
@@ -82,6 +87,18 @@ export function Registro() {
             ayuda={t.ayudaClave}
             type="password"
             autoComplete="new-password"
+          />
+          <Controller
+            control={formulario.control}
+            name="aceptarTerminos"
+            render={({ field, fieldState }) => (
+              <CasillaTerminos
+                marcado={field.value}
+                alCambiar={field.onChange}
+                error={fieldState.error?.message}
+                deshabilitado={acceso.isPending}
+              />
+            )}
           />
           <Button type="submit" disabled={acceso.isPending} aria-busy={acceso.isPending}>
             {acceso.isPending ? t.creando : t.crear}

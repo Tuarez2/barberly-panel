@@ -1,0 +1,166 @@
+// Paginas legales publicas, Aceptar terminos, orden en Completa tu perfil y manejo global de
+// TERMINOS_PENDIENTES en el panel (T8.7, D-53, RN-CTA-A).
+import { fireEvent, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import { VERSION_TERMINOS_VIGENTE } from '@/api/contrato';
+import {
+  conSesionGuardada,
+  crearApiFalsa,
+  errorApi,
+  json,
+  membresia,
+  perfilCon,
+  usuario,
+} from '@/pruebas/api-falsa';
+import { renderizarPanel, rutaActual } from '@/pruebas/renderizar';
+import { CLAVE_RENOVACION } from '@/sesion/almacen-sesion';
+
+const propietario = perfilCon([membresia('PROPIETARIO', 'Corte Fino', 1)]);
+
+describe('Paginas legales publicas (/terminos y /privacidad, D-53)', () => {
+  it('muestra /terminos sin sesion con el aviso de borrador y enlace a /privacidad', async () => {
+    crearApiFalsa();
+    const { enrutador } = renderizarPanel('/terminos');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Términos de uso' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/BORRADOR: requiere revisión legal/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Leer Política de privacidad' })).toHaveAttribute(
+      'href',
+      '/privacidad',
+    );
+    expect(rutaActual(enrutador)).toBe('/terminos');
+  });
+
+  it('muestra /privacidad sin sesion con contenido LOPDP y aviso de borrador', async () => {
+    crearApiFalsa();
+    const { enrutador } = renderizarPanel('/privacidad');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Política de privacidad (LOPDP)' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/BORRADOR: requiere revisión legal/)).toBeInTheDocument();
+    expect(screen.getByText(/Ley Orgánica de Protección de Datos Personales/)).toBeInTheDocument();
+    expect(rutaActual(enrutador)).toBe('/privacidad');
+  });
+
+  it('permite abrir /terminos y /privacidad tambien con sesion abierta', async () => {
+    conSesionGuardada(propietario);
+    const { enrutador } = renderizarPanel('/privacidad');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Política de privacidad (LOPDP)' }),
+    ).toBeInTheDocument();
+    expect(rutaActual(enrutador)).toBe('/privacidad');
+  });
+});
+
+describe('Aceptar terminos vigentes y guardia de rutas (D-53, RN-CTA-A)', () => {
+  const sinTerminos = { ...propietario, terminosVigentes: false };
+
+  it('redirige a /aceptar-terminos cuando terminosVigentes es falso y desbloquea al aceptar', async () => {
+    const api = conSesionGuardada(sinTerminos, propietario);
+    api.responder('POST /usuarios/yo/aceptar-terminos', () =>
+      json({
+        datos: {
+          terminosAceptadosEn: '2026-12-03T20:00:00.000Z',
+          versionTerminos: VERSION_TERMINOS_VIGENTE,
+          terminosVigentes: true,
+        },
+      }),
+    );
+    const { enrutador } = renderizarPanel('/');
+
+    expect(
+      await screen.findByRole('heading', { name: 'Actualizamos nuestros términos' }),
+    ).toBeInTheDocument();
+    expect(rutaActual(enrutador)).toBe('/aceptar-terminos');
+
+    // Sin marcar la casilla muestra error y no llama a la API.
+    fireEvent.click(screen.getByRole('button', { name: 'Aceptar y continuar' }));
+    expect(
+      await screen.findByText(
+        'Debes aceptar los Términos de uso y la Política de privacidad para continuar.',
+      ),
+    ).toBeInTheDocument();
+    expect(api.solicitudes('POST /usuarios/yo/aceptar-terminos')).toHaveLength(0);
+
+    // Al marcar y enviar acepta y entra al inicio.
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Aceptar y continuar' }));
+
+    expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
+    expect(rutaActual(enrutador)).toBe('/');
+    expect(api.solicitudes('POST /usuarios/yo/aceptar-terminos')[0]?.cuerpo).toEqual({
+      version: VERSION_TERMINOS_VIGENTE,
+    });
+  });
+
+  it('manejo global de TERMINOS_PENDIENTES (403): redirige a /aceptar-terminos sin mostrar error ni cerrar sesion', async () => {
+    const api = conSesionGuardada(propietario, sinTerminos);
+    api.responder('PATCH /usuarios/yo', () => errorApi('TERMINOS_PENDIENTES', 403));
+    const { enrutador } = renderizarPanel('/perfil/editar');
+
+    await screen.findByRole('heading', { name: 'Editar perfil' });
+    fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Ana Actualizada' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Actualizamos nuestros términos' }),
+    ).toBeInTheDocument();
+    expect(rutaActual(enrutador)).toBe('/aceptar-terminos');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(localStorage.getItem(CLAVE_RENOVACION)).not.toBeNull();
+  });
+});
+
+describe('Completa tu perfil con terminos pendientes: orden estricto de llamadas (D-53, RN-CTA-A)', () => {
+  const incompletoSinTerminos = {
+    ...propietario,
+    telefono: null,
+    perfilCompleto: false,
+    terminosVigentes: false,
+  };
+
+  it('llama primero a POST /usuarios/yo/aceptar-terminos y despues a PATCH /usuarios/yo', async () => {
+    const api = conSesionGuardada(incompletoSinTerminos, propietario);
+    api.responder('POST /usuarios/yo/aceptar-terminos', () =>
+      json({
+        datos: {
+          terminosAceptadosEn: '2026-12-03T20:00:00.000Z',
+          versionTerminos: VERSION_TERMINOS_VIGENTE,
+          terminosVigentes: true,
+        },
+      }),
+    );
+    api.responder('PATCH /usuarios/yo', () => json({ datos: usuario }));
+    const { enrutador } = renderizarPanel('/completar-perfil');
+
+    await screen.findByRole('heading', { name: 'Completa tu perfil' });
+    fireEvent.change(screen.getByLabelText('Teléfono'), { target: { value: '0991234567' } });
+
+    // Sin marcar la casilla no envia ninguna solicitud.
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    expect(
+      await screen.findByText(
+        'Debes aceptar los Términos de uso y la Política de privacidad para continuar.',
+      ),
+    ).toBeInTheDocument();
+    expect(api.solicitudes('POST /usuarios/yo/aceptar-terminos')).toHaveLength(0);
+    expect(api.solicitudes('PATCH /usuarios/yo')).toHaveLength(0);
+
+    // Al marcar la casilla y continuar: aceptar-terminos VA PRIMERO, PATCH /usuarios/yo VA DESPUES.
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+
+    expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
+    expect(rutaActual(enrutador)).toBe('/');
+
+    const indiceAceptar = api.orden.indexOf('POST /usuarios/yo/aceptar-terminos');
+    const indiceEditar = api.orden.indexOf('PATCH /usuarios/yo');
+    expect(indiceAceptar).toBeGreaterThan(-1);
+    expect(indiceEditar).toBeGreaterThan(indiceAceptar);
+  });
+});

@@ -167,4 +167,23 @@ describe('Cliente HTTP (T1.18)', () => {
     });
     expect(alSesionInvalida).toHaveBeenCalledOnce();
   });
+
+  it('D-53: TERMINOS_PENDIENTES (403) avisa a alTerminosPendientes sin invalidar la sesion', async () => {
+    const alSesionInvalida = vi.fn();
+    const alTerminosPendientes = vi.fn();
+    configurarCliente({
+      obtenerTokenAcceso: () => 't',
+      alSesionInvalida,
+      alTerminosPendientes,
+    });
+    fetchFalso.mockResolvedValueOnce(
+      respuestaJson({ error: { codigo: 'TERMINOS_PENDIENTES', mensaje: 'Pendiente' } }, 403),
+    );
+
+    await expect(
+      pedir('/usuarios/yo', { metodo: 'PATCH', autenticado: true }),
+    ).rejects.toMatchObject({ codigo: 'TERMINOS_PENDIENTES', http: 403 });
+    expect(alTerminosPendientes).toHaveBeenCalledOnce();
+    expect(alSesionInvalida).not.toHaveBeenCalled();
+  });
 });

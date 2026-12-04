@@ -1,16 +1,18 @@
-// /completar-perfil (D-40, AUT-05, sin nodo): el canje creo el usuario sin telefono (perfilCompleto
-// falso). Pide nombre y telefono con PATCH /usuarios/yo y vuelve a pedir GET /usuarios/yo; con el
-// perfil completo, la proteccion de rutas lo deja entrar.
+// /completar-perfil (D-40, D-53, AUT-05, sin nodo): el canje creo el usuario sin telefono
+// (perfilCompleto falso). Si aun no acepto terminos vigentes, pide la casilla obligatoria y llama
+// PRIMERO a POST /usuarios/yo/aceptar-terminos y DESPUES a PATCH /usuarios/yo (RN-CTA-A).
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
-import { esquemaNombre, esquemaTelefono } from '@/api/contrato';
-import { editarPerfil } from '@/api/usuarios';
+import { esquemaNombre, esquemaTelefono, VERSION_TERMINOS_VIGENTE } from '@/api/contrato';
+import { aceptarTerminos, editarPerfil } from '@/api/usuarios';
 import { AvisoError } from '@/componentes/aviso-error';
 import { BotonCerrarSesion } from '@/componentes/boton-cerrar-sesion';
 import { CampoTexto } from '@/componentes/campo-texto';
+import { CasillaTerminos } from '@/componentes/casilla-terminos';
 import { MarcoAcceso } from '@/componentes/marco-acceso';
 import { Button } from '@/componentes/ui/button';
 import { Form } from '@/componentes/ui/form';
@@ -27,6 +29,10 @@ const CAMPOS = ['nombre', 'telefono'] as const;
 
 export function CompletarPerfil() {
   const { perfil, recargarPerfil } = useSesion();
+  const requiereTerminos = perfil?.terminosVigentes === false;
+  const [terminosMarcados, setTerminosMarcados] = useState(false);
+  const [errorTerminos, setErrorTerminos] = useState<string | undefined>();
+
   const formulario = useForm<Entrada, unknown, Salida>({
     resolver: zodResolver(esquemaFormulario),
     defaultValues: { nombre: perfil?.nombre ?? '', telefono: perfil?.telefono ?? '' },
@@ -34,6 +40,11 @@ export function CompletarPerfil() {
 
   const mutacion = useMutation({
     mutationFn: async (datos: Salida) => {
+      // D-53, RN-CTA-A: PATCH /usuarios/yo no esta en la lista blanca de TERMINOS_PENDIENTES;
+      // se aceptan los terminos vigentes primero y luego se guarda el perfil.
+      if (requiereTerminos) {
+        await aceptarTerminos(perfil?.versionTerminosVigente ?? VERSION_TERMINOS_VIGENTE);
+      }
       await editarPerfil(datos);
       await recargarPerfil();
     },
@@ -53,7 +64,14 @@ export function CompletarPerfil() {
         <form
           noValidate
           className="grid gap-4"
-          onSubmit={formulario.handleSubmit((datos) => mutacion.mutate(datos))}
+          onSubmit={formulario.handleSubmit((datos) => {
+            if (requiereTerminos && !terminosMarcados) {
+              setErrorTerminos(textos.terminos.obligatorio);
+              return;
+            }
+            setErrorTerminos(undefined);
+            mutacion.mutate(datos);
+          })}
         >
           {mutacion.isError ? <AvisoError mensaje={mensajeDeError(mutacion.error)} /> : null}
           <CampoTexto
@@ -70,6 +88,17 @@ export function CompletarPerfil() {
             autoComplete="tel"
             placeholder={t.ejemploTelefono}
           />
+          {requiereTerminos ? (
+            <CasillaTerminos
+              marcado={terminosMarcados}
+              alCambiar={(valor) => {
+                setTerminosMarcados(valor);
+                if (valor) setErrorTerminos(undefined);
+              }}
+              error={errorTerminos}
+              deshabilitado={mutacion.isPending}
+            />
+          ) : null}
           <Button type="submit" disabled={mutacion.isPending} aria-busy={mutacion.isPending}>
             {mutacion.isPending ? t.guardando : t.guardar}
           </Button>

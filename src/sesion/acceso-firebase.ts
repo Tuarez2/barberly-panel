@@ -20,11 +20,19 @@ export function esCorreoNoVerificado(error: unknown): boolean {
 
 // verificado: la persona dice que ya abrio el enlace; se recarga el usuario y se pide un token nuevo,
 // porque el anterior todavia dice email_verified falso.
-export async function canjear(usuario: User, verificado = false): Promise<DatosSesionFirebase> {
+export async function canjear(
+  usuario: User,
+  verificado = false,
+  aceptarTerminos?: boolean,
+): Promise<DatosSesionFirebase> {
   try {
     if (verificado) await usuario.reload();
     const idToken = await usuario.getIdToken(verificado);
-    const datos = await canjearFirebase({ idToken, dispositivo: DISPOSITIVO });
+    const datos = await canjearFirebase({
+      idToken,
+      dispositivo: DISPOSITIVO,
+      ...(aceptarTerminos ? { aceptarTerminos: true } : {}),
+    });
     await cerrarFirebase();
     return datos;
   } catch (error) {
@@ -36,24 +44,33 @@ export async function canjear(usuario: User, verificado = false): Promise<DatosS
   }
 }
 
+export type SolicitudAccesoFirebase =
+  (() => Promise<User>) | { iniciar: () => Promise<User>; aceptarTerminos?: boolean };
+
 // Inicia sesion en Firebase con `iniciar` y canjea. Con el correo sin verificar envia el enlace y lleva
 // a "Verifica tu correo"; si el envio falla, alli se puede reenviar.
 export function useAccesoFirebase() {
   const { entrar } = useSesion();
   const navegar = useNavigate();
   return useMutation({
-    mutationFn: async (iniciar: () => Promise<User>) => {
+    mutationFn: async (solicitud: SolicitudAccesoFirebase) => {
+      const iniciar = typeof solicitud === 'function' ? solicitud : solicitud.iniciar;
+      const aceptar = typeof solicitud === 'function' ? undefined : solicitud.aceptarTerminos;
       const usuario = await iniciar();
       try {
-        return await canjear(usuario);
+        return await canjear(usuario, false, aceptar);
       } catch (error) {
         if (esCorreoNoVerificado(error)) await enviarVerificacion(usuario).catch(() => undefined);
         throw error;
       }
     },
     onSuccess: entrar,
-    onError: (error) => {
-      if (esCorreoNoVerificado(error)) void navegar(RUTA_VERIFICAR_CORREO);
+    onError: (error, solicitud) => {
+      if (esCorreoNoVerificado(error)) {
+        const aceptarTerminos =
+          typeof solicitud === 'function' ? false : solicitud.aceptarTerminos === true;
+        void navegar(RUTA_VERIFICAR_CORREO, { state: { aceptarTerminos } });
+      }
     },
   });
 }

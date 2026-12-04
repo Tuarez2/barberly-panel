@@ -40,6 +40,9 @@ export interface ConfiguracionCliente {
   // D-12: la sesion ya no sirve (AUTENTICACION_REQUERIDA o renovacion rechazada); quien la guarda
   // la borra.
   alSesionInvalida?: () => void;
+  // D-53, RN-CTA-A: la API respondio TERMINOS_PENDIENTES (403); quien provee la sesion recarga el
+  // perfil para redirigir a "Aceptar terminos" sin borrar la sesion ni mostrar el error en pantalla.
+  alTerminosPendientes?: () => void;
 }
 
 let configuracion: ConfiguracionCliente = {};
@@ -135,6 +138,9 @@ export async function pedir<T>(
     // (p. ej., usuario desactivado, D-05); un error de red o un 500 no la borran.
     const rechazada = error instanceof ErrorApi && error.codigo === 'AUTENTICACION_REQUERIDA';
     if (opciones.autenticado && rechazada) configuracion.alSesionInvalida?.();
+    // D-53: TERMINOS_PENDIENTES no cierra sesion; avisa para redirigir a "Aceptar terminos".
+    const terminosPendientes = error instanceof ErrorApi && error.codigo === 'TERMINOS_PENDIENTES';
+    if (opciones.autenticado && terminosPendientes) configuracion.alTerminosPendientes?.();
     throw error;
   }
 }

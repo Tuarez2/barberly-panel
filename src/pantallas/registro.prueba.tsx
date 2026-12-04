@@ -19,10 +19,13 @@ const validos = {
   Contraseña: 'clave1234',
 };
 
-async function registrar(cambios: Partial<typeof validos> = {}) {
+async function registrar(cambios: Partial<typeof validos> = {}, aceptarTerminos = true) {
   await screen.findByRole('heading', { name: 'Crea tu cuenta' });
   for (const [etiqueta, valor] of Object.entries({ ...validos, ...cambios })) {
     fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: valor } });
+  }
+  if (aceptarTerminos) {
+    fireEvent.click(screen.getByRole('checkbox'));
   }
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }));
 }
@@ -71,6 +74,7 @@ describe('Registro con Firebase (HU-AUT-01, AUT-01, D-40)', () => {
     expect(api.solicitudes('POST /autenticacion/firebase')[0]?.cuerpo).toEqual({
       idToken: 'id-token-firebase',
       dispositivo: 'panel web',
+      aceptarTerminos: true,
     });
     expect(sendEmailVerification).toHaveBeenCalledTimes(1);
     expect(signOut).not.toHaveBeenCalled();
@@ -141,6 +145,29 @@ describe('Registro con Firebase (HU-AUT-01, AUT-01, D-40)', () => {
       'Demasiados intentos. Espera unos minutos e intenta de nuevo.',
     );
     expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
+  });
+
+  it('D-53: exige marcar la casilla de Términos y privacidad antes de llamar a Firebase', async () => {
+    const api = crearApiFalsa();
+    renderizarPanel('/registro');
+
+    await registrar({}, false);
+
+    expect(
+      await screen.findByText(
+        'Debes aceptar los Términos de uso y la Política de privacidad para continuar.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Términos de uso' })).toHaveAttribute(
+      'href',
+      '/terminos',
+    );
+    expect(screen.getByRole('link', { name: 'Política de privacidad' })).toHaveAttribute(
+      'href',
+      '/privacidad',
+    );
+    expect(createUserWithEmailAndPassword).not.toHaveBeenCalled();
+    expect(api.fetch).not.toHaveBeenCalled();
   });
 
   it('lleva a /iniciar-sesion', async () => {
