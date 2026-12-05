@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import type { z } from 'zod';
 
+import { invalidarPanel } from '@/api/panel';
 import { esquemaInvitacionPersonal } from '@/api/contrato';
 import { clavePersonal, invitarPersonal } from '@/api/personal';
 import { AvisoError } from '@/componentes/aviso-error';
@@ -38,7 +39,10 @@ export function GestionPersonalInvitar() {
     mutationFn: (datos: Salida) => invitarPersonal(barberiaId ?? '', datos),
     onSuccess: async ({ correo }) => {
       if (barberiaId) {
-        await clienteConsultas.invalidateQueries({ queryKey: clavePersonal(barberiaId) });
+        await Promise.all([
+          clienteConsultas.invalidateQueries({ queryKey: clavePersonal(barberiaId) }),
+          invalidarPanel(clienteConsultas, barberiaId),
+        ]);
       }
       avisarExito(textos.personal.invitado(correo));
       await navegar('/equipo');

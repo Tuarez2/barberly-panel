@@ -8,6 +8,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useNavigate, useParams } from 'react-router';
 
+import { invalidarPanel } from '@/api/panel';
 import { claveBarberia } from '@/api/barberias';
 import type { CitaAfectada, DiaHorario, HorariosActualizados } from '@/api/contrato';
 import { claveHorarios, guardarHorarioGeneral, useHorarios } from '@/api/horarios';
@@ -160,6 +161,7 @@ export function FormularioDia({
     onSuccess: async ({ citasAfectadas }) => {
       await Promise.all([
         clienteConsultas.invalidateQueries({ queryKey: claveHorarios(barberiaId) }),
+        invalidarPanel(clienteConsultas, barberiaId),
         ...(revalidarBarberia
           ? [
               clienteConsultas.invalidateQueries({

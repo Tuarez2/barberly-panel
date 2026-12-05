@@ -18,6 +18,7 @@ import {
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
 
+import { useConfiguracion } from '@/api/panel';
 import { BotonCerrarSesion } from '@/componentes/boton-cerrar-sesion';
 import { Button } from '@/componentes/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/componentes/ui/popover';
@@ -187,6 +188,9 @@ function ItemMenu({
 }
 
 function Menu({ compacto, alNavegar }: { compacto: boolean; alNavegar?: () => void }) {
+  // Misma consulta que Resumen y /configurar: pasos requeridos pendientes junto a Configuración.
+  const { data } = useConfiguracion();
+  const pendientes = data ? Math.max(0, data.progreso.total - data.progreso.completos) : 0;
   return (
     <>
       <Conmutador compacto={compacto} />
@@ -194,8 +198,21 @@ function Menu({ compacto, alNavegar }: { compacto: boolean; alNavegar?: () => vo
         {GRUPOS.map((grupo) => (
           <div key={grupo.titulo}>
             {compacto ? null : (
-              <p className={cn(tipografia.etiqueta, 'mb-1 px-3 text-texto-secundario')}>
+              <p
+                className={cn(
+                  tipografia.etiqueta,
+                  'mb-1 flex items-center gap-2 px-3 text-texto-secundario',
+                )}
+              >
                 {grupo.titulo}
+                {grupo.titulo === t.configuracion && pendientes > 0 ? (
+                  <span
+                    aria-label={textos.configuracion.pendientes(pendientes)}
+                    className="inline-flex min-w-5 items-center justify-center rounded-total bg-acento px-1.5 text-tinta"
+                  >
+                    <span aria-hidden="true">{pendientes}</span>
+                  </span>
+                ) : null}
               </p>
             )}
             <ul className="grid gap-1">

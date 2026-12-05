@@ -11,6 +11,7 @@ import { useForm } from 'react-hook-form';
 import { Link, useLocation, useParams } from 'react-router';
 import { z } from 'zod';
 
+import { invalidarPanel } from '@/api/panel';
 import { claveBarberia, portadaValida } from '@/api/barberias';
 import { ErrorApi } from '@/api/cliente';
 import {
@@ -269,6 +270,7 @@ function FormularioPerfilBarbero({
         clienteConsultas.invalidateQueries({ queryKey: clavePersonal(barberiaId) }),
         clienteConsultas.invalidateQueries({ queryKey: clavePersonalHorarios(barberiaId) }),
         clienteConsultas.invalidateQueries({ queryKey: claveBarberia(barberiaId), exact: true }),
+        invalidarPanel(clienteConsultas, barberiaId),
       ]);
       avisarExito(t.guardado);
     },
@@ -493,6 +495,7 @@ function EstadoMembresia({
         clienteConsultas.invalidateQueries({ queryKey: clavePersonal(barberiaId) }),
         clienteConsultas.invalidateQueries({ queryKey: clavePersonalHorarios(barberiaId) }),
         clienteConsultas.invalidateQueries({ queryKey: claveBarberia(barberiaId), exact: true }),
+        invalidarPanel(clienteConsultas, barberiaId),
       ]);
       const mensaje =
         estado === 'ACTIVO'
