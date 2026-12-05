@@ -16,9 +16,10 @@ import {
   Users,
 } from 'lucide-react';
 import { useState } from 'react';
-import { NavLink, Outlet } from 'react-router';
+import { type Blocker, NavLink, Outlet, useLocation } from 'react-router';
 
 import { useConfiguracion } from '@/api/panel';
+import { ConfirmarSalida, useHayCambiosPendientes } from '@/componentes/barra-cambios';
 import { BotonCerrarSesion } from '@/componentes/boton-cerrar-sesion';
 import { Button } from '@/componentes/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/componentes/ui/popover';
@@ -79,58 +80,85 @@ function Marca({ compacta }: { compacta: boolean }) {
 function Conmutador({ compacto }: { compacto: boolean }) {
   const { propias, membresia, elegir } = useBarberiaActiva();
   const [abierto, setAbierto] = useState(false);
+  const [pendiente, setPendiente] = useState<string | null>(null);
+  const hayCambios = useHayCambiosPendientes();
+  const ubicacion = useLocation();
   const nombre = membresia?.barberia.nombre ?? '';
 
+  const bloqueador: Blocker = {
+    state: 'blocked',
+    location: ubicacion,
+    proceed: () => {
+      if (pendiente) elegir(pendiente);
+      setPendiente(null);
+    },
+    reset: () => setPendiente(null),
+  };
+
   return (
-    <Popover open={abierto} onOpenChange={setAbierto}>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          className={cn('w-full justify-between', compacto && 'justify-center px-0')}
-          aria-label={compacto ? `${t.conmutador}: ${nombre}` : undefined}
-        >
-          <Store aria-hidden="true" strokeWidth={1.75} />
-          {compacto ? null : (
-            <>
-              <span className="truncate" data-testid="barberia-activa">
-                {nombre}
-              </span>
-              <ChevronsUpDown aria-hidden="true" strokeWidth={1.75} />
-            </>
-          )}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-60 p-1">
-        <ul aria-label={t.conmutador} className="grid gap-1">
-          {propias.map((propia) => {
-            const actual = propia.id === membresia?.id;
-            return (
-              <li key={propia.id}>
-                <button
-                  type="button"
-                  aria-current={actual ? 'true' : undefined}
-                  className={cn(
-                    tipografia.cuerpo,
-                    'flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-boton px-3 text-left text-tinta outline-none hover:bg-fondo focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                    actual && 'font-semibold',
-                  )}
-                  onClick={() => {
-                    elegir(propia.id);
-                    setAbierto(false);
-                  }}
-                >
-                  <span className="truncate">{propia.barberia.nombre}</span>
-                  {actual ? (
-                    <Check aria-hidden="true" strokeWidth={1.75} className="size-4" />
-                  ) : null}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </PopoverContent>
-    </Popover>
+    <>
+      <Popover open={abierto} onOpenChange={setAbierto}>
+        <PopoverTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            className={cn('w-full justify-between', compacto && 'justify-center px-0')}
+            aria-label={compacto ? `${t.conmutador}: ${nombre}` : undefined}
+          >
+            <Store aria-hidden="true" strokeWidth={1.75} />
+            {compacto ? null : (
+              <>
+                <span className="truncate" data-testid="barberia-activa">
+                  {nombre}
+                </span>
+                <ChevronsUpDown aria-hidden="true" strokeWidth={1.75} />
+              </>
+            )}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-60 p-1">
+          <ul aria-label={t.conmutador} className="grid gap-1">
+            {propias.map((propia) => {
+              const actual = propia.id === membresia?.id;
+              return (
+                <li key={propia.id}>
+                  <button
+                    type="button"
+                    aria-current={actual ? 'true' : undefined}
+                    className={cn(
+                      tipografia.cuerpo,
+                      'flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-boton px-3 text-left text-tinta outline-none hover:bg-fondo focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                      actual && 'font-semibold',
+                    )}
+                    onClick={() => {
+                      setAbierto(false);
+                      if (actual) return;
+                      // Cambiar de barbería no navega: useBlocker no avisa, se confirma aquí.
+                      if (hayCambios) setPendiente(propia.id);
+                      else elegir(propia.id);
+                    }}
+                  >
+                    <span className="truncate">{propia.barberia.nombre}</span>
+                    {actual ? (
+                      <Check aria-hidden="true" strokeWidth={1.75} className="size-4" />
+                    ) : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </PopoverContent>
+      </Popover>
+      {pendiente ? (
+        <ConfirmarSalida
+          bloqueador={bloqueador}
+          titulo={textos.guardado.salirTitulo}
+          descripcion={textos.guardado.salirDescripcion}
+          textoQuedarse={textos.guardado.quedarse}
+          textoSalir={textos.guardado.salir}
+        />
+      ) : null}
+    </>
   );
 }
 

@@ -158,5 +158,4 @@ export const rutas: RouteObject[] = [
       },
     ],
   },
-  { path: '*', element: createElement(Navigate, { to: '/', replace: true }) },
 ];

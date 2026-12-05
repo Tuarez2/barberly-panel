@@ -1,7 +1,7 @@
 // Guardado claro (PNL-01, Principio de UI 3): barra fija inferior mientras haya cambios, y salida
 // protegida: useBlocker para la navegación interna (con confirmación) y beforeunload para recargar
 // o cerrar la pestaña. Todos los textos llegan por props.
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { useBlocker, type Blocker } from 'react-router';
 
 import {
@@ -16,9 +16,33 @@ import {
 } from '@/componentes/ui/alert-dialog';
 import { Button } from '@/componentes/ui/button';
 
+// Cuantos formularios tienen cambios sin guardar: lo consulta el conmutador de barbería, que
+// cambia el contexto sin navegar y useBlocker no lo ve.
+let pendientes = 0;
+const oyentes = new Set<() => void>();
+function ajustarPendientes(delta: number) {
+  pendientes += delta;
+  oyentes.forEach((oyente) => oyente());
+}
+export function useHayCambiosPendientes(): boolean {
+  return useSyncExternalStore(
+    (oyente) => {
+      oyentes.add(oyente);
+      return () => oyentes.delete(oyente);
+    },
+    () => pendientes > 0,
+  );
+}
+
 /** Requiere un enrutador de datos (createBrowserRouter / createMemoryRouter). */
 export function useCambiosSinGuardar(hayCambios: boolean): Blocker {
   const bloqueador = useBlocker(hayCambios);
+
+  useEffect(() => {
+    if (!hayCambios) return;
+    ajustarPendientes(1);
+    return () => ajustarPendientes(-1);
+  }, [hayCambios]);
 
   useEffect(() => {
     if (!hayCambios) return;
