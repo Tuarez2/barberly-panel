@@ -176,6 +176,19 @@ function FormularioDatos({ barberia }: { barberia: DetalleBarberia }) {
   const clienteConsultas = useQueryClient();
   const { recargarPerfil } = useSesion();
   const [ubicacion, setUbicacion] = useState<Ubicacion | null>(ubicacionDe(barberia));
+  // Si la barberia se recarga con otra ubicacion, el pin la sigue, salvo que haya un cambio sin guardar.
+  const [ubicacionBase, setUbicacionBase] = useState<Ubicacion | null>(ubicacionDe(barberia));
+  const nuevaBase = ubicacionDe(barberia);
+  if (
+    nuevaBase?.latitud !== ubicacionBase?.latitud ||
+    nuevaBase?.longitud !== ubicacionBase?.longitud
+  ) {
+    const sinCambios =
+      ubicacion?.latitud === ubicacionBase?.latitud &&
+      ubicacion?.longitud === ubicacionBase?.longitud;
+    setUbicacionBase(nuevaBase);
+    if (sinCambios) setUbicacion(nuevaBase);
+  }
   const formulario = useForm<Entrada, unknown, Salida>({
     resolver: zodResolver(esquemaRegistroBarberia),
     defaultValues: valoresIniciales(barberia),

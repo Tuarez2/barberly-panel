@@ -1,69 +1,98 @@
-// Sustituto de leaflet y react-leaflet en las pruebas (jsdom no dibuja mapas): el mapa es un div que
-// reenvia clics y el marcador expone el arrastre. Las pruebas usan `mapaFalso`.
-import type { ReactNode } from 'react';
+// Sustituto de leaflet en las pruebas (jsdom no dibuja mapas): escribe en el contenedor los mosaicos
+// con su atribucion y un boton por pin. Las pruebas usan `mapaFalso`.
+type Punto = { lat: number; lng: number };
+type PuntoEnvuelto = Punto & { wrap: () => Punto };
 
-type Evento = { latlng: { lat: number; lng: number } };
+const envolver = (lat: number, lng: number): PuntoEnvuelto => {
+  const punto = { lat, lng, wrap: () => ({ lat, lng: ((((lng + 180) % 360) + 360) % 360) - 180 }) };
+  return punto;
+};
 
-const manejadores: { clic?: (evento: Evento) => void } = {};
+const estado: { clic?: (evento: { latlng: PuntoEnvuelto }) => void } = {};
 
 export const mapaFalso = {
   clic(lat: number, lng: number) {
-    manejadores.clic?.({ latlng: { lat, lng } });
+    estado.clic?.({ latlng: envolver(lat, lng) });
   },
 };
 
-export const icon = () => ({});
-export default { icon };
-
-export function MapContainer({
-  children,
-  'aria-label': etiqueta,
-}: {
-  children: ReactNode;
-  'aria-label'?: string;
-}) {
-  return (
-    <div role="application" aria-label={etiqueta}>
-      {children}
-    </div>
-  );
+function mapaFalsoLeaflet(contenedor: HTMLElement) {
+  const mapa = {
+    contenedor,
+    setView: () => mapa,
+    on: (evento: string, manejador: (evento: { latlng: PuntoEnvuelto }) => void) => {
+      if (evento === 'click') estado.clic = manejador;
+      return mapa;
+    },
+    remove: () => {
+      contenedor.replaceChildren();
+      estado.clic = undefined;
+    },
+  };
+  return mapa;
 }
 
-// La atribucion real es HTML constante; aqui se parsea con DOMParser para no usar innerHTML.
-export function TileLayer({ attribution, url }: { attribution: string; url: string }) {
-  const enlace = new DOMParser().parseFromString(attribution, 'text/html').querySelector('a');
-  return (
-    <div data-testid="mosaicos" data-url={url}>
-      {enlace ? <a href={enlace.getAttribute('href') ?? undefined}>{enlace.textContent}</a> : null}
-    </div>
-  );
-}
+type MapaFalso = ReturnType<typeof mapaFalsoLeaflet>;
 
-export function useMapEvents(eventos: { click: (evento: Evento) => void }) {
-  manejadores.clic = eventos.click;
-  return null;
-}
-
-type Arrastre = { target: { getLatLng: () => { lat: number; lng: number } } };
-
-export function Marker({
-  position,
-  eventHandlers,
-}: {
-  position: [number, number];
-  eventHandlers: { dragend: (evento: Arrastre) => void };
-}) {
-  return (
-    <button
-      type="button"
-      data-testid="pin"
-      onClick={() =>
-        eventHandlers.dragend({
-          target: { getLatLng: () => ({ lat: position[0] - 0.01, lng: position[1] + 0.01 }) },
-        })
+function capaFalsa(url: string, opciones: { attribution: string }) {
+  return {
+    addTo(mapa: MapaFalso) {
+      const capa = document.createElement('div');
+      capa.dataset.testid = 'mosaicos';
+      capa.setAttribute('data-testid', 'mosaicos');
+      capa.dataset.url = url;
+      // La atribucion real es HTML constante; aqui solo se copia su enlace.
+      const enlace = new DOMParser()
+        .parseFromString(opciones.attribution, 'text/html')
+        .querySelector('a');
+      if (enlace) {
+        const copia = document.createElement('a');
+        copia.href = enlace.getAttribute('href') ?? '';
+        copia.textContent = enlace.textContent;
+        capa.append(copia);
       }
-    >
-      pin
-    </button>
-  );
+      mapa.contenedor.append(capa);
+      return this;
+    },
+  };
 }
+
+function marcadorFalso(posicion: [number, number]) {
+  let actual = posicion;
+  let alArrastrar: () => void = () => undefined;
+  const boton = document.createElement('button');
+  boton.type = 'button';
+  boton.setAttribute('data-testid', 'pin');
+  boton.textContent = 'pin';
+  // Simula arrastrar el pin 0.01 grados al sureste.
+  boton.addEventListener('click', () => {
+    actual = [actual[0] - 0.01, actual[1] + 0.01];
+    alArrastrar();
+  });
+  const marcador = {
+    on: (_evento: string, manejador: () => void) => {
+      alArrastrar = manejador;
+      return marcador;
+    },
+    addTo: (mapa: MapaFalso) => {
+      mapa.contenedor.append(boton);
+      return marcador;
+    },
+    setLatLng: (nueva: [number, number]) => {
+      actual = nueva;
+      return marcador;
+    },
+    getLatLng: () => envolver(actual[0], actual[1]),
+    remove: () => boton.remove(),
+  };
+  return marcador;
+}
+
+const L = {
+  icon: () => ({}),
+  map: mapaFalsoLeaflet,
+  tileLayer: capaFalsa,
+  marker: marcadorFalso,
+};
+
+export default L;
