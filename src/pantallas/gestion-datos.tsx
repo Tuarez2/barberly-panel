@@ -24,6 +24,7 @@ import { AvisoExito } from '@/componentes/aviso-exito';
 import { CampoAreaTexto } from '@/componentes/campo-area-texto';
 import { CampoTexto } from '@/componentes/campo-texto';
 import { Button } from '@/componentes/ui/button';
+import { SelectorUbicacion, type Ubicacion } from '@/componentes/selector-ubicacion';
 import { Form } from '@/componentes/ui/form';
 import { CargaGestion, ErrorGestion } from '@/pantallas/gestion';
 import { useSesion } from '@/sesion/proveedor-sesion';
@@ -47,6 +48,13 @@ function valoresIniciales(barberia: DetalleBarberia): Entrada {
     direccion: barberia.direccion,
     telefono: barberia.telefono,
   };
+}
+
+function ubicacionDe({
+  latitud,
+  longitud,
+}: Pick<DetalleBarberia, 'latitud' | 'longitud'>): Ubicacion | null {
+  return latitud === null || longitud === null ? null : { latitud, longitud };
 }
 
 type Aviso = { tipo: 'exito' | 'error'; mensaje: string } | null;
@@ -167,6 +175,20 @@ function Portada({ barberia }: { barberia: DetalleBarberia }) {
 function FormularioDatos({ barberia }: { barberia: DetalleBarberia }) {
   const clienteConsultas = useQueryClient();
   const { recargarPerfil } = useSesion();
+  const [ubicacion, setUbicacion] = useState<Ubicacion | null>(ubicacionDe(barberia));
+  // Si la barberia se recarga con otra ubicacion, el pin la sigue, salvo que haya un cambio sin guardar.
+  const [ubicacionBase, setUbicacionBase] = useState<Ubicacion | null>(ubicacionDe(barberia));
+  const nuevaBase = ubicacionDe(barberia);
+  if (
+    nuevaBase?.latitud !== ubicacionBase?.latitud ||
+    nuevaBase?.longitud !== ubicacionBase?.longitud
+  ) {
+    const sinCambios =
+      ubicacion?.latitud === ubicacionBase?.latitud &&
+      ubicacion?.longitud === ubicacionBase?.longitud;
+    setUbicacionBase(nuevaBase);
+    if (sinCambios) setUbicacion(nuevaBase);
+  }
   const formulario = useForm<Entrada, unknown, Salida>({
     resolver: zodResolver(esquemaRegistroBarberia),
     defaultValues: valoresIniciales(barberia),
@@ -174,13 +196,27 @@ function FormularioDatos({ barberia }: { barberia: DetalleBarberia }) {
 
   const mutacion = useMutation({
     // La descripcion vacia sale null del esquema; la API la borra con ''.
-    mutationFn: ({ descripcion, ...datos }: Salida) =>
-      editarBarberia(barberia.id, { ...datos, descripcion: descripcion ?? '' }),
+    // D-58: latitud y longitud viajan juntas, y solo si el pin cambio.
+    mutationFn: ({ descripcion, ...datos }: Salida) => {
+      const original = ubicacionDe(barberia);
+      const cambio =
+        ubicacion?.latitud !== original?.latitud || ubicacion?.longitud !== original?.longitud;
+      return editarBarberia(barberia.id, {
+        ...datos,
+        descripcion: descripcion ?? '',
+        ...(cambio
+          ? { latitud: ubicacion?.latitud ?? null, longitud: ubicacion?.longitud ?? null }
+          : {}),
+      });
+    },
     onSuccess: async (editada) => {
-      const { nombre, descripcion, direccion, telefono, urlPortada } = editada;
+      const { nombre, descripcion, direccion, telefono, urlPortada, latitud, longitud } = editada;
       clienteConsultas.setQueryData<DetalleBarberia>(claveBarberia(barberia.id), (actual) =>
-        actual ? { ...actual, nombre, descripcion, direccion, telefono, urlPortada } : actual,
+        actual
+          ? { ...actual, nombre, descripcion, direccion, telefono, urlPortada, latitud, longitud }
+          : actual,
       );
+      setUbicacion(ubicacionDe({ latitud, longitud }));
       formulario.reset({ nombre, descripcion: descripcion ?? '', direccion, telefono });
       // El nombre tambien sale en GET /usuarios/yo (menu y Elegir barberia); si falla, el
       // formulario ya muestra los datos guardados.
@@ -224,6 +260,7 @@ function FormularioDatos({ barberia }: { barberia: DetalleBarberia }) {
           type="tel"
           autoComplete="tel"
         />
+        <SelectorUbicacion valor={ubicacion} alCambiar={setUbicacion} />
         <div>
           <Button type="submit" disabled={mutacion.isPending} aria-busy={mutacion.isPending}>
             {mutacion.isPending ? t.guardando : t.guardar}

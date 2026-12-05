@@ -1,6 +1,7 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { mapaFalso } from '@/pruebas/mapa-falso';
 import { conSesionGuardada, errorApi, json, membresia, perfilCon } from '@/pruebas/api-falsa';
 import { renderizarPanel, rutaActual } from '@/pruebas/renderizar';
 
@@ -21,6 +22,8 @@ function detalleBarberia(cambios: Record<string, unknown> = {}) {
     direccion: 'Av. V. E. Estrada 412, Guayaquil',
     telefono: '+593991234567',
     urlPortada: null,
+    latitud: null,
+    longitud: null,
     abierta: false,
     horarios: [],
     cierres: [],
@@ -32,8 +35,18 @@ function detalleBarberia(cambios: Record<string, unknown> = {}) {
 }
 
 function barberiaEditada(cambios: Record<string, unknown> = {}) {
-  const { id, nombre, descripcion, direccion, telefono, urlPortada, publicada, activo } =
-    detalleBarberia(cambios);
+  const {
+    id,
+    nombre,
+    descripcion,
+    direccion,
+    telefono,
+    urlPortada,
+    latitud,
+    longitud,
+    publicada,
+    activo,
+  } = detalleBarberia(cambios);
   return {
     id,
     nombre,
@@ -41,6 +54,8 @@ function barberiaEditada(cambios: Record<string, unknown> = {}) {
     direccion,
     telefono,
     urlPortada,
+    latitud,
+    longitud,
     publicada,
     activo,
     membresia: { id: corteFino.id, rol: 'PROPIETARIO', estado: 'ACTIVO' },
@@ -122,6 +137,63 @@ describe('Datos de la barberia (ADM-01)', () => {
     expect(screen.getByLabelText('Nombre')).toHaveValue('Corte Fino Urdesa');
     expect(screen.getByLabelText('Teléfono')).toHaveValue('+593991234568');
     expect(api.solicitudes('GET /usuarios/yo')).toHaveLength(2);
+  });
+
+  it('ADM-01, D-58: sin pin muestra Sin ubicacion, la atribucion de OpenStreetMap y no envia coordenadas', async () => {
+    const { api } = await abrir();
+    api.responder(PATCH_BARBERIA, () => json({ datos: barberiaEditada() }));
+
+    expect(screen.getByText('Sin ubicación')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'OpenStreetMap' })).toHaveAttribute(
+      'href',
+      'https://www.openstreetmap.org/copyright',
+    );
+    expect(screen.getByTestId('mosaicos')).toHaveAttribute(
+      'data-url',
+      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    );
+    expect(screen.queryByRole('button', { name: 'Quitar ubicación' })).not.toBeInTheDocument();
+
+    guardar();
+    await screen.findByText('Los datos de tu barbería se actualizaron.');
+    expect(api.solicitudes(PATCH_BARBERIA)[0]?.cuerpo).not.toHaveProperty('latitud');
+  });
+
+  it('ADM-01, D-58: el clic pone el pin, el arrastre lo mueve y se guarda con las coordenadas', async () => {
+    const { api } = await abrir();
+    api.responder(PATCH_BARBERIA, () =>
+      json({ datos: barberiaEditada({ latitud: -2.18, longitud: -79.91 }) }),
+    );
+
+    act(() => mapaFalso.clic(-2.17, -79.92));
+    expect(screen.getByText('Latitud -2.170000, longitud -79.920000')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('pin'));
+    expect(screen.getByText('Latitud -2.180000, longitud -79.910000')).toBeInTheDocument();
+
+    guardar();
+    await screen.findByText('Los datos de tu barbería se actualizaron.');
+    const cuerpo = api.solicitudes(PATCH_BARBERIA)[0]?.cuerpo as Record<string, unknown>;
+    expect(cuerpo.latitud).toBeCloseTo(-2.18);
+    expect(cuerpo.longitud).toBeCloseTo(-79.91);
+    expect(screen.getByText('Latitud -2.180000, longitud -79.910000')).toBeInTheDocument();
+  });
+
+  it('ADM-01, D-58: Quitar ubicacion envia latitud y longitud null', async () => {
+    const { api } = await abrir(detalleBarberia({ latitud: -2.17, longitud: -79.92 }));
+    api.responder(PATCH_BARBERIA, () => json({ datos: barberiaEditada() }));
+
+    expect(screen.getByText('Latitud -2.170000, longitud -79.920000')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar ubicación' }));
+    expect(screen.getByText('Sin ubicación')).toBeInTheDocument();
+
+    guardar();
+    await screen.findByText('Los datos de tu barbería se actualizaron.');
+    expect(api.solicitudes(PATCH_BARBERIA)[0]?.cuerpo).toMatchObject({
+      latitud: null,
+      longitud: null,
+    });
+    expect(screen.getByText('Sin ubicación')).toBeInTheDocument();
   });
 
   it('ADM-01: valida con las reglas de POST /barberias antes de enviar', async () => {
