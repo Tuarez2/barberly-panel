@@ -1,183 +1,182 @@
-// /gestion/servicios (ADM-02, ADM-14, nodo 17:1367): servicios activos e inactivos de la barberia
+// /servicios (ADM-02, ADM-14, nodo 17:1367): servicios activos e inactivos de la barberia
 // activa con GET /barberias/:id/servicios?incluirInactivos=true (Hueco 3), con sus estilos de corte
-// por nombre (D-49). Cada fila abre Editar servicio; nunca se eliminan (RN-21).
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import { Link, useLocation } from 'react-router';
+// por nombre (D-49). Tabla en escritorio y tarjetas en movil; cada fila abre Editar servicio; nunca se
+// eliminan (RN-21).
+import { Pencil, Plus, Scissors } from 'lucide-react';
+import { Link, useNavigate } from 'react-router';
 
 import { ESTILOS_CORTE, type ServicioGestion } from '@/api/contrato';
 import { useServiciosGestion } from '@/api/servicios';
-import { AvisoError } from '@/componentes/aviso-error';
-import { AvisoExito } from '@/componentes/aviso-exito';
+import { EstadoError } from '@/componentes/estado-error';
+import { EstadoVacio } from '@/componentes/estado-vacio';
+import { Pagina } from '@/componentes/pagina';
+import { Badge } from '@/componentes/ui/badge';
 import { Button } from '@/componentes/ui/button';
+import { Card, CardContent } from '@/componentes/ui/card';
+import { Skeleton } from '@/componentes/ui/skeleton';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/componentes/ui/table';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { mensajeDeError } from '@/textos/errores';
 import { cn } from '@/utilidades/cn';
+import { useModoMenu } from '@/utilidades/usar-modo-menu';
 
 const t = textos.servicios;
-
-export function EncabezadoServicios({
-  volverA,
-  textoVolver,
-  titulo,
-  subtitulo,
-}: {
-  volverA: string;
-  textoVolver: string;
-  titulo: string;
-  subtitulo: string;
-}) {
-  return (
-    <div>
-      <Link
-        to={volverA}
-        className={cn(
-          tipografia.textoChico,
-          'inline-flex items-center gap-1 font-semibold text-texto-primario hover:underline',
-        )}
-      >
-        <ChevronLeft aria-hidden="true" strokeWidth={1.75} className="size-4" />
-        {textoVolver}
-      </Link>
-      <h1 className={cn(tipografia.tituloGrande, 'mt-3 text-tinta')}>{titulo}</h1>
-      <p className={cn(tipografia.cuerpo, 'mt-1 text-texto-secundario')}>{subtitulo}</p>
-    </div>
-  );
-}
-
-export function CargaServicios() {
-  return (
-    <p className={cn(tipografia.cuerpo, 'text-texto-secundario')} role="status">
-      {t.cargando}
-    </p>
-  );
-}
-
-export function ErrorServicios({
-  error,
-  alReintentar,
-}: {
-  error: unknown;
-  alReintentar: () => void;
-}) {
-  return (
-    <div className="grid justify-items-start gap-4">
-      <AvisoError mensaje={`${t.errorCarga} ${mensajeDeError(error)}`} />
-      <Button type="button" variant="outline" onClick={alReintentar}>
-        {t.reintentar}
-      </Button>
-    </div>
-  );
-}
 
 const NOMBRES_ESTILO = new Map<string, string>(
   ESTILOS_CORTE.map((estilo) => [estilo.codigo, estilo.nombre]),
 );
 
-function FilaServicio({ servicio }: { servicio: ServicioGestion }) {
-  const detalle = t.precioDuracion(t.precio(servicio.precio), t.duracion(servicio.duracionMinutos));
+const estilosDe = (servicio: ServicioGestion) =>
+  servicio.etiquetasEstilo.map((codigo) => NOMBRES_ESTILO.get(codigo) ?? codigo).join(' · ') ||
+  t.sinEstilos;
+
+function InsigniaEstado({ activo }: { activo: boolean }) {
+  return <Badge variant={activo ? 'exito' : 'neutra'}>{activo ? t.activo : t.inactivo}</Badge>;
+}
+
+function AccionEditar({ servicio }: { servicio: ServicioGestion }) {
   return (
-    <li>
-      <Link
-        to={`/gestion/servicios/${servicio.id}`}
-        className="flex items-center justify-between gap-4 px-1 py-4 transition-colors hover:bg-superficie"
-      >
-        <span className="grid gap-1">
-          <span className="flex flex-wrap items-center gap-2">
-            <span className={cn(tipografia.cuerpoFuerte, 'text-tinta')}>{servicio.nombre}</span>
-            {servicio.activo ? null : (
-              <span
-                className={cn(
-                  tipografia.etiqueta,
-                  'rounded-total border border-borde px-2 py-0.5 text-texto-secundario',
-                )}
-              >
-                {t.inactivo}
-              </span>
-            )}
-          </span>
-          <span className={cn(tipografia.textoChico, 'cifra text-tinta')}>{detalle}</span>
-          {servicio.etiquetasEstilo.length > 0 ? (
-            <span className={cn(tipografia.textoChico, 'text-texto-secundario')}>
-              {servicio.etiquetasEstilo
-                .map((codigo) => NOMBRES_ESTILO.get(codigo) ?? codigo)
-                .join(' · ')}
-            </span>
-          ) : null}
-        </span>
-        <ChevronRight
-          aria-hidden="true"
-          strokeWidth={1.75}
-          className="size-5 shrink-0 text-texto-secundario"
-        />
+    <Button asChild variant="outline">
+      <Link to={`/servicios/${servicio.id}`} aria-label={t.editarServicio(servicio.nombre)}>
+        <Pencil aria-hidden="true" strokeWidth={1.75} />
+        {t.editar}
       </Link>
-    </li>
+    </Button>
   );
 }
 
-function Grupo({ titulo, servicios }: { titulo: string; servicios: ServicioGestion[] }) {
-  if (servicios.length === 0) return null;
+function TablaServicios({ servicios }: { servicios: ServicioGestion[] }) {
   return (
-    <section aria-label={titulo} className="grid gap-2">
-      <h2 className={cn(tipografia.etiqueta, 'text-texto-secundario')}>{titulo}</h2>
-      <ul className="divide-y divide-borde border-y border-borde">
-        {servicios.map((servicio) => (
-          <FilaServicio key={servicio.id} servicio={servicio} />
-        ))}
-      </ul>
-    </section>
+    <Card>
+      <CardContent className="px-2">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t.colNombre}</TableHead>
+              <TableHead>{t.colPrecio}</TableHead>
+              <TableHead>{t.colDuracion}</TableHead>
+              <TableHead>{t.colEstilos}</TableHead>
+              <TableHead>{t.colEstado}</TableHead>
+              <TableHead className="text-right">{t.colAccion}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {servicios.map((servicio) => (
+              <TableRow key={servicio.id}>
+                <TableCell className="font-semibold text-tinta">{servicio.nombre}</TableCell>
+                <TableCell className="cifra">{t.precio(servicio.precio)}</TableCell>
+                <TableCell>{t.duracion(servicio.duracionMinutos)}</TableCell>
+                <TableCell className="text-texto-secundario">{estilosDe(servicio)}</TableCell>
+                <TableCell>
+                  <InsigniaEstado activo={servicio.activo} />
+                </TableCell>
+                <TableCell className="text-right">
+                  <AccionEditar servicio={servicio} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
   );
 }
 
-function ListaServicios({ servicios }: { servicios: ServicioGestion[] }) {
-  if (servicios.length === 0) {
-    return <p className={cn(tipografia.cuerpo, 'text-texto-secundario')}>{t.vacio}</p>;
-  }
-  const activos = servicios.filter((servicio) => servicio.activo);
-  const inactivos = servicios.filter((servicio) => !servicio.activo);
+function TarjetasServicios({ servicios }: { servicios: ServicioGestion[] }) {
   return (
-    <div className="grid gap-6">
-      {activos.length === 0 ? (
-        <p className={cn(tipografia.cuerpo, 'text-aviso')}>{t.sinActivos}</p>
-      ) : null}
-      <Grupo titulo={t.activos} servicios={activos} />
-      <Grupo titulo={t.inactivos} servicios={inactivos} />
+    <ul className="grid gap-3">
+      {servicios.map((servicio) => (
+        <li key={servicio.id}>
+          <Card>
+            <CardContent className="grid gap-3">
+              <div className="flex items-start justify-between gap-3">
+                <p className={cn(tipografia.cuerpoFuerte, 'text-tinta')}>{servicio.nombre}</p>
+                <InsigniaEstado activo={servicio.activo} />
+              </div>
+              <p className={cn(tipografia.textoChico, 'cifra text-tinta')}>
+                {t.precioDuracion(t.precio(servicio.precio), t.duracion(servicio.duracionMinutos))}
+              </p>
+              {servicio.etiquetasEstilo.length > 0 ? (
+                <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
+                  {estilosDe(servicio)}
+                </p>
+              ) : null}
+              <div>
+                <AccionEditar servicio={servicio} />
+              </div>
+            </CardContent>
+          </Card>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function CargaTabla() {
+  return (
+    <div role="status" aria-label={t.cargando} className="grid gap-3">
+      {Array.from({ length: 4 }, (_, indice) => (
+        <Skeleton key={indice} className="h-14 w-full" />
+      ))}
     </div>
   );
-}
-
-// Agregar servicio vuelve aqui con el nombre del creado en el estado de la navegacion.
-function nombreCreado(estado: unknown): string | null {
-  const creado = (estado as { creado?: unknown } | null)?.creado;
-  return typeof creado === 'string' ? creado : null;
 }
 
 export function GestionServicios() {
   const consulta = useServiciosGestion();
-  const creado = nombreCreado(useLocation().state);
+  const navegar = useNavigate();
+  const modo = useModoMenu();
+  const servicios = consulta.data;
+  const vacio = servicios?.length === 0;
+  const sinActivos = servicios !== undefined && !vacio && !servicios.some((s) => s.activo);
 
   return (
-    <div className="grid gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <EncabezadoServicios
-          volverA="/gestion"
-          textoVolver={textos.gestion.volver}
-          titulo={t.titulo}
-          subtitulo={t.subtitulo}
-        />
-        <Button asChild>
-          <Link to="/gestion/servicios/nuevo">
-            <Plus aria-hidden="true" strokeWidth={1.75} />
-            {t.agregar}
-          </Link>
-        </Button>
-      </div>
-      {creado ? <AvisoExito mensaje={t.creado(creado)} /> : null}
-      {consulta.isPending ? <CargaServicios /> : null}
+    <Pagina
+      titulo={t.titulo}
+      ancho="ancho"
+      acciones={
+        servicios && !vacio ? (
+          <Button asChild>
+            <Link to="/servicios/nuevo">
+              <Plus aria-hidden="true" strokeWidth={1.75} />
+              {t.agregar}
+            </Link>
+          </Button>
+        ) : null
+      }
+    >
+      {consulta.isPending ? <CargaTabla /> : null}
       {consulta.isError ? (
-        <ErrorServicios error={consulta.error} alReintentar={() => void consulta.refetch()} />
+        <EstadoError
+          mensaje={`${t.errorCarga} ${mensajeDeError(consulta.error)}`}
+          textoReintentar={t.reintentar}
+          alReintentar={() => void consulta.refetch()}
+        />
       ) : null}
-      {consulta.data ? <ListaServicios servicios={consulta.data} /> : null}
-    </div>
+      {vacio ? (
+        <EstadoVacio
+          icono={Scissors}
+          texto={t.vacio}
+          textoAccion={t.agregar}
+          alAccion={() => void navegar('/servicios/nuevo')}
+        />
+      ) : null}
+      {sinActivos ? <p className={cn(tipografia.cuerpo, 'text-aviso')}>{t.sinActivos}</p> : null}
+      {servicios && !vacio ? (
+        modo === 'movil' ? (
+          <TarjetasServicios servicios={servicios} />
+        ) : (
+          <TablaServicios servicios={servicios} />
+        )
+      ) : null}
+    </Pagina>
   );
 }

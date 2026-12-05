@@ -45,7 +45,7 @@ describe('Verifica tu correo (D-40, AUT-01)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ya verifiqué' }));
 
     await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
-    expect(rutaActual(enrutador)).toBe('/');
+    expect(rutaActual(enrutador)).toBe('/resumen');
     expect(usuario.reload).toHaveBeenCalled();
     expect(usuario.getIdToken).toHaveBeenLastCalledWith(true);
     expect(api.solicitudes('POST /autenticacion/firebase')[1]?.cuerpo).toEqual({

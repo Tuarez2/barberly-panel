@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { mapaFalso } from '@/pruebas/mapa-falso';
@@ -66,7 +66,8 @@ function escribir(etiqueta: string, valor: string) {
   fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: valor } });
 }
 
-const guardar = () => fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+// El botón de la cabecera; con cambios aparece otro igual en la barra inferior.
+const guardar = () => fireEvent.click(screen.getAllByRole('button', { name: 'Guardar' })[0]!);
 
 function elegirArchivo(archivo: File) {
   fireEvent.change(screen.getByLabelText('Elegir imagen de portada'), {
@@ -80,20 +81,20 @@ const jpeg = (bytes = 1024) =>
 async function abrir(detalle = detalleBarberia()) {
   const api = conSesionGuardada(propietario);
   api.responder(GET_BARBERIA, () => json({ datos: detalle }));
-  const resultado = renderizarPanel('/gestion/datos');
+  const resultado = renderizarPanel('/barberia');
   await screen.findByLabelText('Dirección');
   return { api, ...resultado };
 }
 
 describe('Datos de la barberia (ADM-01)', () => {
-  it('ADM-01: desde Gestion abre Datos con los valores actuales', async () => {
+  it('ADM-01: desde el menu abre Datos con los valores actuales', async () => {
     const api = conSesionGuardada(propietario);
     api.responder(GET_BARBERIA, () => json({ datos: detalleBarberia() }));
-    const { enrutador } = renderizarPanel('/gestion');
+    const { enrutador } = renderizarPanel('/resumen');
 
-    fireEvent.click(await screen.findByRole('link', { name: /Datos de la barbería/ }));
-    await screen.findByRole('heading', { name: 'Datos de la barbería' });
-    expect(rutaActual(enrutador)).toBe('/gestion/datos');
+    fireEvent.click(await screen.findByRole('link', { name: 'Barbería' }));
+    await screen.findByRole('heading', { name: 'Barbería' });
+    expect(rutaActual(enrutador)).toBe('/barberia');
     expect(await screen.findByLabelText('Nombre')).toHaveValue('Corte Fino');
     expect(screen.getByLabelText('Descripción (opcional)')).toHaveValue(
       'Cortes clásicos y degradados.',
@@ -102,8 +103,7 @@ describe('Datos de la barberia (ADM-01)', () => {
     expect(screen.getByLabelText('Teléfono')).toHaveValue('+593991234567');
     expect(screen.getByText('Aún no tienes portada')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('link', { name: 'Volver a Gestión' }));
-    await screen.findByRole('heading', { name: 'Gestión' });
+    expect(screen.getByText('Así te ven los clientes')).toBeInTheDocument();
   });
 
   it('ADM-01: guarda con PATCH, normaliza el telefono, borra la descripcion vacia y recarga el perfil', async () => {
@@ -154,6 +154,7 @@ describe('Datos de la barberia (ADM-01)', () => {
     );
     expect(screen.queryByRole('button', { name: 'Quitar ubicación' })).not.toBeInTheDocument();
 
+    escribir('Nombre', 'Corte Fino 2');
     guardar();
     await screen.findByText('Los datos de tu barbería se actualizaron.');
     expect(api.solicitudes(PATCH_BARBERIA)[0]?.cuerpo).not.toHaveProperty('latitud');
@@ -196,6 +197,22 @@ describe('Datos de la barberia (ADM-01)', () => {
     expect(screen.getByText('Sin ubicación')).toBeInTheDocument();
   });
 
+  it('PNL-01: Guardar esta deshabilitado sin cambios y la barra aparece al editar', async () => {
+    await abrir();
+
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+    expect(screen.queryByRole('region', { name: 'Cambios sin guardar' })).not.toBeInTheDocument();
+
+    escribir('Nombre', 'Corte Fino Urdesa');
+    expect(screen.getAllByRole('button', { name: 'Guardar' })[0]).toBeEnabled();
+    const barra = screen.getByRole('region', { name: 'Cambios sin guardar' });
+    expect(screen.getByTestId('vista-nombre')).toHaveTextContent('Corte Fino Urdesa');
+
+    fireEvent.click(within(barra).getByRole('button', { name: 'Descartar' }));
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Corte Fino');
+    expect(screen.queryByRole('region', { name: 'Cambios sin guardar' })).not.toBeInTheDocument();
+  });
+
   it('ADM-01: valida con las reglas de POST /barberias antes de enviar', async () => {
     const { api } = await abrir();
 
@@ -220,6 +237,7 @@ describe('Datos de la barberia (ADM-01)', () => {
       ]),
     );
 
+    escribir('Teléfono', '099 123 4567');
     guardar();
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Revisa los datos marcados.');
@@ -283,6 +301,11 @@ describe('Datos de la barberia (ADM-01)', () => {
 
     expect(screen.getByRole('img', { name: 'Portada de Corte Fino' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Quitar portada' }));
+    // Destructiva: pide confirmar y dice el impacto (Principio de UI 4).
+    const dialogo = await screen.findByRole('alertdialog');
+    expect(dialogo).toHaveTextContent('Tus clientes verán tu barbería sin imagen.');
+    expect(api.solicitudes(DELETE_PORTADA)).toHaveLength(0);
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Quitar portada' }));
 
     expect(await screen.findByText('Quitamos tu portada.')).toBeInTheDocument();
     expect(screen.getByText('Aún no tienes portada')).toBeInTheDocument();

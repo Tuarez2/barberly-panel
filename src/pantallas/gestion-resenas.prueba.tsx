@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { conSesionGuardada, errorApi, json, membresia, perfilCon } from '@/pruebas/api-falsa';
@@ -27,7 +27,7 @@ function crearResena(indice: number, cambios: Record<string, unknown> = {}) {
   };
 }
 
-describe('T8.17 (/gestion/resenas, E4B.F, D-57)', () => {
+describe('T8.17 (/resenas, E4B.F, D-57)', () => {
   it('muestra resumen, tabla paginada en solo lectura y navega a la pagina 2', async () => {
     const api = conSesionGuardada(propietario);
     api.responder(
@@ -47,7 +47,7 @@ describe('T8.17 (/gestion/resenas, E4B.F, D-57)', () => {
         }),
     );
 
-    renderizarPanel('/gestion/resenas');
+    renderizarPanel('/resenas');
 
     expect(await screen.findByText('4.5')).toBeInTheDocument();
     expect(screen.getByText(/12 reseñas/)).toBeInTheDocument();
@@ -55,7 +55,7 @@ describe('T8.17 (/gestion/resenas, E4B.F, D-57)', () => {
     expect(screen.getByText('Sin comentario')).toBeInTheDocument();
     expect(screen.getByText('Página 1 de 2')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
     expect(await screen.findByText('Cliente de Barberly')).toBeInTheDocument();
     expect(screen.getByText('Página 2 de 2')).toBeInTheDocument();
   });
@@ -84,8 +84,8 @@ describe('T8.17 (/gestion/resenas, E4B.F, D-57)', () => {
       ),
     );
 
-    renderizarPanel('/gestion/resenas');
-    fireEvent.click(await screen.findByRole('button', { name: 'Reportar' }));
+    renderizarPanel('/resenas');
+    fireEvent.click(await screen.findByRole('button', { name: /Reportar/ }));
 
     const dialogo = screen.getByRole('dialog');
     fireEvent.change(within(dialogo).getByLabelText('Motivo del reporte'), {
@@ -120,8 +120,8 @@ describe('T8.17 (/gestion/resenas, E4B.F, D-57)', () => {
       errorApi('RESENA_YA_REPORTADA', 409),
     );
 
-    renderizarPanel('/gestion/resenas');
-    fireEvent.click(await screen.findByRole('button', { name: 'Reportar' }));
+    renderizarPanel('/resenas');
+    fireEvent.click(await screen.findByRole('button', { name: /Reportar/ }));
 
     const dialogo = screen.getByRole('dialog');
     fireEvent.change(within(dialogo).getByLabelText('Motivo del reporte'), {
@@ -129,14 +129,51 @@ describe('T8.17 (/gestion/resenas, E4B.F, D-57)', () => {
     });
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Enviar reporte' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Ya reportaste esta reseña');
+    expect((await screen.findAllByText('Ya reportaste esta reseña')).length).toBeGreaterThan(0);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('solo el propietario accede a /gestion/resenas', async () => {
+  it('el dialogo de reportar atrapa el foco, cierra con Escape y devuelve el foco', async () => {
+    const api = conSesionGuardada(propietario);
+    api.responder(RUTA_LISTADO, () =>
+      json({
+        datos: [crearResena(1)],
+        meta: { pagina: 1, limite: 10, total: 1, promedio: '5.00', totalResenas: 1 },
+      }),
+    );
+
+    renderizarPanel('/resenas');
+    const boton = await screen.findByRole('button', { name: 'Reportar reseña de Mateo V.' });
+    boton.focus();
+    fireEvent.click(boton);
+
+    const dialogo = await screen.findByRole('dialog', { name: 'Reportar reseña' });
+    expect(dialogo.contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(dialogo, { key: 'Escape' });
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(boton).toHaveFocus());
+  });
+
+  it('sin reseñas muestra el vacio con Star y sin tabla', async () => {
+    const api = conSesionGuardada(propietario);
+    api.responder(RUTA_LISTADO, () =>
+      json({
+        datos: [],
+        meta: { pagina: 1, limite: 10, total: 0, promedio: null, totalResenas: 0 },
+      }),
+    );
+
+    renderizarPanel('/resenas');
+    expect(await screen.findByText('Aún no hay reseñas')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Volver/ })).not.toBeInTheDocument();
+  });
+
+  it('solo el propietario accede a /resenas', async () => {
     conSesionGuardada(perfilCon([membresia('BARBERO', 'Corte Fino', 1)]));
-    renderizarPanel('/gestion/resenas');
+    renderizarPanel('/resenas');
 
     expect(
       await screen.findByRole('heading', { name: 'Este panel es para propietarios' }),

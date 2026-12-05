@@ -63,7 +63,7 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
     await iniciar();
 
     expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
-    expect(rutaActual(enrutador)).toBe('/');
+    expect(rutaActual(enrutador)).toBe('/resumen');
     expect(signInWithEmailAndPassword).toHaveBeenCalledWith(
       firebaseFalso.auth,
       'ana@correo.com',
@@ -85,7 +85,7 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
     await conGoogle();
 
     await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
-    expect(rutaActual(enrutador)).toBe('/');
+    expect(rutaActual(enrutador)).toBe('/resumen');
     const proveedor = signInWithPopup.mock.calls[0]?.[1] as GoogleAuthProvider;
     expect(proveedor).toBeInstanceOf(GoogleAuthProvider);
     expect(proveedor.parametros).toEqual({ prompt: 'select_account' });

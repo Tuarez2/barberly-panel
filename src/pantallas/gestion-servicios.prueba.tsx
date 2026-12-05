@@ -1,5 +1,5 @@
 import { fireEvent, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   conSesionGuardada,
@@ -45,13 +45,16 @@ function escribir(etiqueta: string, valor: string) {
   fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: valor } });
 }
 
-const agregar = () => fireEvent.click(screen.getByRole('button', { name: 'Agregar servicio' }));
+// El botón Guardar de la cabecera (con cambios hay otro igual en la barra inferior).
+const agregar = () => fireEvent.click(screen.getAllByRole('button', { name: 'Guardar' })[0]!);
+
+afterEach(() => vi.unstubAllGlobals());
 
 function abrirNuevo(servicios: unknown[] = []) {
   const api = conSesionGuardada(propietario);
   api.responder(GET_SERVICIOS, () => json({ datos: servicios, meta: { total: servicios.length } }));
   api.responder(GET_BARBERIA, () => json({ datos: {} }));
-  const resultado = renderizarPanel('/gestion/servicios/nuevo');
+  const resultado = renderizarPanel('/servicios/nuevo');
   return { api, ...resultado };
 }
 
@@ -60,45 +63,65 @@ describe('Servicios (ADM-02, ADM-14, Hueco 3)', () => {
     const api = conSesionGuardada(propietario);
     api.responder(GET_BARBERIA, () => json({ datos: { id: ID, publicada: true } }));
     api.responder(GET_SERVICIOS, () => json({ datos: [servicio(), barba], meta: { total: 2 } }));
-    const { enrutador } = renderizarPanel('/gestion');
+    const { enrutador } = renderizarPanel('/resumen');
 
-    fireEvent.click(await screen.findByRole('link', { name: /Servicios/ }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Servicios' }));
     await screen.findByRole('heading', { name: 'Servicios' });
-    expect(rutaActual(enrutador)).toBe('/gestion/servicios');
+    expect(rutaActual(enrutador)).toBe('/servicios');
 
-    const activos = await screen.findByRole('region', { name: 'Activos' });
-    expect(within(activos).getByText('Corte clásico')).toBeInTheDocument();
-    expect(within(activos).getByText('$25.00 · 30 min')).toBeInTheDocument();
-    expect(within(activos).getByText('Fade clásico · Undercut')).toBeInTheDocument();
-    const inactivos = screen.getByRole('region', { name: 'Inactivos' });
-    expect(within(inactivos).getByText('Barba')).toBeInTheDocument();
-    expect(within(inactivos).getByText('Inactivo')).toBeInTheDocument();
+    const tabla = await screen.findByRole('table');
+    const filaActiva = within(tabla).getByRole('row', { name: /Corte clásico/ });
+    expect(within(filaActiva).getByText('$25.00')).toBeInTheDocument();
+    expect(within(filaActiva).getByText('30 min')).toBeInTheDocument();
+    expect(within(filaActiva).getByText('Fade clásico · Undercut')).toBeInTheDocument();
+    expect(within(filaActiva).getByText('Activo')).toBeInTheDocument();
+    const filaInactiva = within(tabla).getByRole('row', { name: /Barba/ });
+    expect(within(filaInactiva).getByText('Inactivo')).toBeInTheDocument();
 
     const [llamada] = api.fetch.mock.calls.filter(([url]) => String(url).includes('/servicios'));
     expect(String(llamada?.[0])).toMatch(/\/servicios\?incluirInactivos=true$/);
     expect(api.solicitudes(GET_SERVICIOS)[0]?.autorizacion).toBe('Bearer acceso-nuevo');
-    expect(within(activos).getByRole('link')).toHaveAttribute(
+    expect(within(filaActiva).getByRole('link', { name: 'Editar Corte clásico' })).toHaveAttribute(
       'href',
-      '/gestion/servicios/6f1c2a40-0000-4000-8000-000000000601',
+      '/servicios/6f1c2a40-0000-4000-8000-000000000601',
     );
+    expect(screen.getByRole('link', { name: 'Agregar servicio' })).toHaveAttribute(
+      'href',
+      '/servicios/nuevo',
+    );
+  });
+
+  it('PNL-01: en movil la lista son tarjetas, no tabla', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    const api = conSesionGuardada(propietario);
+    api.responder(GET_SERVICIOS, () => json({ datos: [servicio()], meta: { total: 1 } }));
+    renderizarPanel('/servicios');
+
+    expect(await screen.findByText('$25.00 · 30 min')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Editar Corte clásico' })).toBeInTheDocument();
   });
 
   it('sin servicios invita a agregar el primero', async () => {
     const api = conSesionGuardada(propietario);
     api.responder(GET_SERVICIOS, () => json({ datos: [], meta: { total: 0 } }));
-    renderizarPanel('/gestion/servicios');
+    const { enrutador } = renderizarPanel('/servicios');
 
-    expect(await screen.findByText(/Aún no tienes servicios/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Agregar servicio' })).toHaveAttribute(
-      'href',
-      '/gestion/servicios/nuevo',
-    );
+    expect(await screen.findByText('Aún no hay servicios')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar servicio' }));
+    await screen.findByRole('heading', { name: 'Agregar servicio' });
+    expect(rutaActual(enrutador)).toBe('/servicios/nuevo');
   });
 
   it('D-07: con todos inactivos avisa que no se puede reservar', async () => {
     const api = conSesionGuardada(propietario);
     api.responder(GET_SERVICIOS, () => json({ datos: [barba], meta: { total: 1 } }));
-    renderizarPanel('/gestion/servicios');
+    renderizarPanel('/servicios');
 
     expect(await screen.findByText(/No tienes servicios activos/)).toBeInTheDocument();
   });
@@ -106,7 +129,7 @@ describe('Servicios (ADM-02, ADM-14, Hueco 3)', () => {
   it('sin red muestra el error y reintenta', async () => {
     const api = conSesionGuardada(propietario);
     api.responder(GET_SERVICIOS, sinRed, () => json({ datos: [servicio()], meta: { total: 1 } }));
-    renderizarPanel('/gestion/servicios');
+    renderizarPanel('/servicios');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar tus servicios.');
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
@@ -115,7 +138,7 @@ describe('Servicios (ADM-02, ADM-14, Hueco 3)', () => {
 
   it('HU-AUT-02: un usuario sin membresia PROPIETARIO no llega a Servicios', async () => {
     const api = conSesionGuardada(perfilCon([membresia('BARBERO', 'Corte Fino', 1)]));
-    const { enrutador } = renderizarPanel('/gestion/servicios/nuevo');
+    const { enrutador } = renderizarPanel('/servicios/nuevo');
 
     await screen.findByRole('heading', { name: 'Este panel es para propietarios' });
     expect(rutaActual(enrutador)).toBe('/sin-acceso');
@@ -143,8 +166,8 @@ describe('Agregar servicio (ADM-02, RN-22, D-49)', () => {
     api.responder(GET_SERVICIOS, () => json({ datos: [creado], meta: { total: 1 } }));
     agregar();
 
-    expect(await screen.findByText('Agregamos Corte clásico a tus servicios.')).toBeInTheDocument();
-    expect(rutaActual(enrutador)).toBe('/gestion/servicios');
+    expect(await screen.findByText('Agregamos Corte clásico.')).toBeInTheDocument();
+    expect(rutaActual(enrutador)).toBe('/servicios');
     const [solicitud] = api.solicitudes(POST_SERVICIO);
     expect(solicitud?.cuerpo).toEqual({
       nombre: 'Corte clásico',
@@ -154,7 +177,7 @@ describe('Agregar servicio (ADM-02, RN-22, D-49)', () => {
       duracionMinutos: 45,
     });
     expect(solicitud?.autorizacion).toBe('Bearer acceso-nuevo');
-    expect(await screen.findByText('$25.00 · 45 min')).toBeInTheDocument();
+    expect(await screen.findByText('45 min')).toBeInTheDocument();
   });
 
   it('D-49: sin estilos envia [] y omite la descripcion vacia', async () => {
@@ -175,22 +198,38 @@ describe('Agregar servicio (ADM-02, RN-22, D-49)', () => {
     });
   });
 
-  it('RN-22: la duracion solo ofrece multiplos de 15 entre 15 y 240', async () => {
+  it('RN-22: la duracion va de 15 a 240 minutos de 15 en 15', async () => {
     abrirNuevo();
     const duracion = await screen.findByLabelText('Duración');
-    const opciones = within(duracion)
-      .getAllByRole('option')
-      .map((opcion) => Number(opcion.getAttribute('value')));
-    expect(opciones[0]).toBe(15);
-    expect(opciones.at(-1)).toBe(240);
-    expect(opciones).toHaveLength(16);
-    expect(opciones.every((minutos) => minutos % 15 === 0)).toBe(true);
+    expect(duracion).toHaveAttribute('aria-valuemin', '15');
+    expect(duracion).toHaveAttribute('aria-valuemax', '240');
+    expect(duracion).toHaveValue('30');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sumar 15 minutos' }));
+    expect(duracion).toHaveValue('45');
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar 15 minutos' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar 15 minutos' }));
+    expect(duracion).toHaveValue('15');
+    expect(screen.getByRole('button', { name: 'Quitar 15 minutos' })).toBeDisabled();
+  });
+
+  it('PNL-01: Guardar esta deshabilitado sin cambios; el precio lleva prefijo $ y 2 decimales', async () => {
+    abrirNuevo();
+    await screen.findByRole('heading', { name: 'Agregar servicio' });
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+
+    escribir('Precio (USD)', '12,5');
+    fireEvent.blur(screen.getByLabelText('Precio (USD)'));
+    expect(screen.getByLabelText('Precio (USD)')).toHaveValue('12.50');
+    expect(screen.getByText('$')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Cambios sin guardar' })).toBeInTheDocument();
   });
 
   it('RN-22: valida nombre y precio antes de enviar', async () => {
     const { api } = abrirNuevo();
     await screen.findByRole('heading', { name: 'Agregar servicio' });
 
+    escribir('Nombre', ' ');
     agregar();
     expect(await screen.findByText('El nombre es obligatorio')).toBeInTheDocument();
     expect(screen.getByText('El precio es obligatorio')).toBeInTheDocument();
@@ -221,6 +260,6 @@ describe('Agregar servicio (ADM-02, RN-22, D-49)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Revisa los datos marcados.');
     expect(screen.getByText('Ya existe un servicio con ese nombre')).toBeInTheDocument();
     expect(screen.getByLabelText('Nombre')).toHaveAttribute('aria-invalid', 'true');
-    expect(rutaActual(enrutador)).toBe('/gestion/servicios/nuevo');
+    expect(rutaActual(enrutador)).toBe('/servicios/nuevo');
   });
 });
