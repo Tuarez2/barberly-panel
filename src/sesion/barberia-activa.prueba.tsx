@@ -5,6 +5,7 @@ import {
   canjeCorrecto,
   conSesionGuardada,
   errorApi,
+  json,
   membresia,
   perfilCon,
 } from '@/pruebas/api-falsa';
@@ -101,6 +102,7 @@ describe('Barberia activa del propietario (AUT-09)', () => {
 
   it('AUT-03, AUT-09: cerrar sesion borra la barberia activa guardada', async () => {
     localStorage.setItem(CLAVE_BARBERIA_ACTIVA, corteFino.id);
+    localStorage.setItem(`barberly.visibleOculta.${corteFino.barberia.id}`, '1');
     const api = conSesionGuardada(perfilCon([corteFino, barbaNegra]));
     api.responder('POST /autenticacion/cerrar-sesion', () => new Response(null, { status: 204 }));
     const { enrutador } = renderizarPanel('/');
@@ -110,6 +112,74 @@ describe('Barberia activa del propietario (AUT-09)', () => {
     await screen.findByRole('heading', { name: 'Qué bueno verte' });
     expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
     expect(localStorage.getItem(CLAVE_BARBERIA_ACTIVA)).toBeNull();
+    expect(localStorage.getItem(`barberly.visibleOculta.${corteFino.barberia.id}`)).toBeNull();
+  });
+
+  describe('conmutador con cambios sin guardar', () => {
+    async function abrirDatosYEditar() {
+      localStorage.setItem(CLAVE_BARBERIA_ACTIVA, corteFino.id);
+      const api = conSesionGuardada(perfilCon([corteFino, barbaNegra]));
+      api.responder(`GET /barberias/${corteFino.barberia.id}`, () =>
+        json({
+          datos: {
+            id: corteFino.barberia.id,
+            nombre: 'Corte Fino',
+            descripcion: 'Cortes clásicos y degradados.',
+            direccion: 'Av. V. E. Estrada 412, Guayaquil',
+            telefono: '+593991234567',
+            urlPortada: null,
+            latitud: null,
+            longitud: null,
+            abierta: false,
+            horarios: [],
+            cierres: [],
+            zonaHoraria: 'America/Guayaquil',
+            publicada: false,
+            activo: true,
+          },
+        }),
+      );
+      renderizarPanel('/barberia');
+      fireEvent.change(await screen.findByLabelText('Nombre'), {
+        target: { value: 'Otro nombre' },
+      });
+    }
+
+    async function elegirBarbaNegra() {
+      fireEvent.click(await screen.findByRole('button', { name: /Corte Fino/ }));
+      const lista = within(await screen.findByRole('list', { name: 'Barbería activa' }));
+      fireEvent.click(lista.getByRole('button', { name: 'Barba Negra' }));
+    }
+
+    it('pide confirmacion y al cancelar sigue en la misma barberia', async () => {
+      await abrirDatosYEditar();
+      await elegirBarbaNegra();
+
+      const dialogo = await screen.findByRole('alertdialog');
+      fireEvent.click(within(dialogo).getByRole('button', { name: 'Seguir editando' }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+      expect(await barberiaActiva()).toHaveTextContent('Corte Fino');
+      expect(localStorage.getItem(CLAVE_BARBERIA_ACTIVA)).toBe(corteFino.id);
+    });
+
+    it('al confirmar cambia de barberia', async () => {
+      await abrirDatosYEditar();
+      await elegirBarbaNegra();
+
+      const dialogo = await screen.findByRole('alertdialog');
+      fireEvent.click(within(dialogo).getByRole('button', { name: 'Salir sin guardar' }));
+      await waitFor(() => expect(barberiaActiva()).resolves.toHaveTextContent('Barba Negra'));
+    });
+
+    it('sin cambios cambia directo', async () => {
+      localStorage.setItem(CLAVE_BARBERIA_ACTIVA, corteFino.id);
+      conSesionGuardada(perfilCon([corteFino, barbaNegra]));
+      renderizarPanel('/resumen');
+      await elegirBarbaNegra();
+
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+      await waitFor(() => expect(barberiaActiva()).resolves.toHaveTextContent('Barba Negra'));
+    });
   });
 
   it('AUT-09: si la renovacion al abrir es rechazada, otro usuario no hereda la barberia guardada', async () => {

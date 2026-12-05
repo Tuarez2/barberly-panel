@@ -2,6 +2,9 @@
 // compara con las membresias que devuelve GET /usuarios/yo; la API verifica cada :id.
 export const CLAVE_BARBERIA_ACTIVA = 'barberly.membresiaActiva';
 
+// Preferencia por barberia del Resumen (visible/oculta): se borra junto con la sesion.
+export const PREFIJO_VISIBLE_OCULTA = 'barberly.visibleOculta.';
+
 export const almacenBarberiaActiva = {
   leer(): string | null {
     try {
@@ -20,6 +23,9 @@ export const almacenBarberiaActiva = {
   limpiar(): void {
     try {
       localStorage.removeItem(CLAVE_BARBERIA_ACTIVA);
+      for (const clave of Object.keys(localStorage)) {
+        if (clave.startsWith(PREFIJO_VISIBLE_OCULTA)) localStorage.removeItem(clave);
+      }
     } catch {
       // Nada que borrar.
     }

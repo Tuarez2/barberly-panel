@@ -23,6 +23,7 @@ import { Pagina } from '@/componentes/pagina';
 import { Button } from '@/componentes/ui/button';
 import { Card, CardContent } from '@/componentes/ui/card';
 import { Skeleton } from '@/componentes/ui/skeleton';
+import { PREFIJO_VISIBLE_OCULTA } from '@/sesion/almacen-barberia-activa';
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
 import { useSesion } from '@/sesion/proveedor-sesion';
 import { tipografia } from '@/tema';
@@ -34,7 +35,7 @@ import { DESTINO_PASO } from './configuracion-pasos';
 const t = textos.configuracion;
 const r = textos.resumen;
 
-const claveOculta = (barberiaId: string) => `barberly.visibleOculta.${barberiaId}`;
+const claveOculta = (barberiaId: string) => `${PREFIJO_VISIBLE_OCULTA}${barberiaId}`;
 
 function leerOculta(barberiaId: string): boolean {
   try {
