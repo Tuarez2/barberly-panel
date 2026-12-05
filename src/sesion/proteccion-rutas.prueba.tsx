@@ -41,7 +41,7 @@ describe('Proteccion de rutas y sesion al abrir el panel (HU-AUT-02, AUT-08, D-1
     const { enrutador } = renderizarPanel('/');
 
     expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
-    expect(rutaActual(enrutador)).toBe('/');
+    expect(rutaActual(enrutador)).toBe('/resumen');
     expect(api.solicitudes('POST /autenticacion/renovar')).toHaveLength(1);
     expect(api.solicitudes('GET /usuarios/yo')[0]?.autorizacion).toBe('Bearer acceso-nuevo');
     expect(localStorage.getItem(CLAVE_RENOVACION)).toBe(RENOVACION_NUEVA);
@@ -127,7 +127,7 @@ describe('Proteccion de rutas y sesion al abrir el panel (HU-AUT-02, AUT-08, D-1
     const { enrutador } = renderizarPanel('/sin-acceso');
 
     expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
-    expect(rutaActual(enrutador)).toBe('/');
+    expect(rutaActual(enrutador)).toBe('/resumen');
   });
 
   it('sin sesion, /sin-acceso lleva a /iniciar-sesion', async () => {
@@ -143,7 +143,7 @@ describe('Proteccion de rutas y sesion al abrir el panel (HU-AUT-02, AUT-08, D-1
     const { enrutador } = renderizarPanel('/iniciar-sesion');
 
     await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
-    expect(rutaActual(enrutador)).toBe('/');
+    expect(rutaActual(enrutador)).toBe('/resumen');
   });
 
   it('D-05: si /usuarios/yo responde AUTENTICACION_REQUERIDA, borra la sesion y pide iniciarla', async () => {

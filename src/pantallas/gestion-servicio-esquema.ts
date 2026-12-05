@@ -1,5 +1,5 @@
 // Esquema y valores del formulario de servicio (ADM-02, ADM-14, RN-22, D-49): las reglas de POST
-// /barberias/:id/servicios del contrato, con el precio y la duracion como texto del formulario.
+// /barberias/:id/servicios del contrato, con el precio como texto del formulario.
 import type { UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -10,8 +10,10 @@ import { erroresPorCampo } from '@/textos/errores';
 const t = textos.formularioServicio;
 const campos = esquemaEntradaServicio.shape;
 
-// RN-22: multiplo de 15 de 15 a 240.
-export const DURACIONES = Array.from({ length: 16 }, (_, indice) => (indice + 1) * 15);
+// RN-22: multiplo de 15 de 15 a 240 (CampoNumero con paso 15).
+export const DURACION_MIN = 15;
+export const DURACION_MAX = 240;
+export const DURACION_PASO = 15;
 
 // "25", "25.5" o "25,50" se envian como "25.00", "25.50" y "25.50"; lo demas lo rechaza el contrato.
 export function normalizarPrecio(texto: string): string {
@@ -30,7 +32,7 @@ export const esquemaFormularioServicio = z.object({
     .min(1, t.precioObligatorio)
     .transform(normalizarPrecio)
     .pipe(campos.precio),
-  duracionMinutos: z.string().transform(Number).pipe(campos.duracionMinutos),
+  duracionMinutos: campos.duracionMinutos,
   etiquetasEstilo: campos.etiquetasEstilo.unwrap(),
 });
 
@@ -49,7 +51,7 @@ export function valoresFormulario(servicio?: ServicioGestion): EntradaFormulario
     nombre: servicio?.nombre ?? '',
     descripcion: servicio?.descripcion ?? '',
     precio: servicio?.precio ?? '',
-    duracionMinutos: String(servicio?.duracionMinutos ?? 30),
+    duracionMinutos: servicio?.duracionMinutos ?? 30,
     etiquetasEstilo: servicio?.etiquetasEstilo ?? [],
   };
 }

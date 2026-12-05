@@ -130,7 +130,7 @@ describe('Aceptar terminos vigentes y guardia de rutas (D-53, RN-CTA-A)', () => 
     fireEvent.click(screen.getByRole('button', { name: 'Aceptar y continuar' }));
 
     expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
-    expect(rutaActual(enrutador)).toBe('/');
+    expect(rutaActual(enrutador)).toBe('/resumen');
     expect(api.solicitudes('POST /usuarios/yo/aceptar-terminos')[0]?.cuerpo).toEqual({
       version: VERSION_TERMINOS_VIGENTE,
     });
@@ -139,11 +139,11 @@ describe('Aceptar terminos vigentes y guardia de rutas (D-53, RN-CTA-A)', () => 
   it('manejo global de TERMINOS_PENDIENTES (403): redirige a /aceptar-terminos sin mostrar error ni cerrar sesion', async () => {
     const api = conSesionGuardada(propietario, sinTerminos);
     api.responder('PATCH /usuarios/yo', () => errorApi('TERMINOS_PENDIENTES', 403));
-    const { enrutador } = renderizarPanel('/perfil/editar');
+    const { enrutador } = renderizarPanel('/perfil');
 
     await screen.findByRole('heading', { name: 'Editar perfil' });
     fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Ana Actualizada' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Guardar' })[0]!);
 
     expect(
       await screen.findByRole('heading', { name: 'Actualizamos nuestros términos' }),
@@ -194,7 +194,7 @@ describe('Completa tu perfil con terminos pendientes: orden estricto de llamadas
     fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
 
     expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
-    expect(rutaActual(enrutador)).toBe('/');
+    expect(rutaActual(enrutador)).toBe('/resumen');
 
     const indiceAceptar = api.orden.indexOf('POST /usuarios/yo/aceptar-terminos');
     const indiceEditar = api.orden.indexOf('PATCH /usuarios/yo');

@@ -1,0 +1,136 @@
+// Marco 2.0 y rutas (PNL-01, D-10, AUT-09): redirecciones, 404, aria-current y los tres modos.
+import { fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { CLAVE_BARBERIA_ACTIVA } from '@/sesion/almacen-barberia-activa';
+import { conSesionGuardada, membresia, perfilCon } from '@/pruebas/api-falsa';
+import { renderizarPanel, rutaActual } from '@/pruebas/renderizar';
+
+const propietario = perfilCon([membresia('PROPIETARIO', 'Corte Fino', 1)]);
+
+// Simula el ancho de la ventana para matchMedia (min-width).
+function simularAncho(ancho: number) {
+  vi.stubGlobal('matchMedia', (consulta: string) => ({
+    matches: ancho >= Number(/(\d+)px/.exec(consulta)?.[1] ?? 0),
+    media: consulta,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('Redirecciones y 404 (PNL-01)', () => {
+  it('/ lleva a /resumen y /gestion tambien', async () => {
+    conSesionGuardada(propietario);
+    const { enrutador } = renderizarPanel('/gestion');
+    await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
+    expect(rutaActual(enrutador)).toBe('/resumen');
+  });
+
+  it('/gestion/servicios lleva a /servicios', async () => {
+    conSesionGuardada(propietario);
+    const { enrutador } = renderizarPanel('/gestion/servicios');
+    await screen.findByRole('heading', { name: 'Servicios' });
+    expect(rutaActual(enrutador)).toBe('/servicios');
+  });
+
+  it('/gestion/personal/X lleva a /equipo/X con sus parametros', async () => {
+    conSesionGuardada(propietario);
+    const id = '6f1c2a40-0000-4000-8000-000000000777';
+    const { enrutador } = renderizarPanel(`/gestion/personal/${id}`);
+    await screen.findByRole('navigation', { name: 'Menú del panel' });
+    expect(rutaActual(enrutador)).toBe(`/equipo/${id}`);
+  });
+
+  it('/gestion/personal/X/horarios/lunes y /perfil/editar conservan parametros', async () => {
+    conSesionGuardada(propietario);
+    const { enrutador } = renderizarPanel('/gestion/personal/abc/horarios/lunes');
+    await screen.findByRole('navigation', { name: 'Menú del panel' });
+    expect(rutaActual(enrutador)).toBe('/equipo/abc/horarios/lunes');
+    await enrutador.navigate('/perfil/editar');
+    await screen.findByRole('heading', { name: 'Editar perfil' });
+    expect(rutaActual(enrutador)).toBe('/perfil');
+  });
+
+  it('una ruta desconocida muestra la 404 con Ir al Resumen', async () => {
+    conSesionGuardada(propietario);
+    const { enrutador } = renderizarPanel('/no-existe');
+    expect(await screen.findByText('No encontramos esta página.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ir al Resumen' }));
+    await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
+    expect(rutaActual(enrutador)).toBe('/resumen');
+  });
+});
+
+describe('Marco del panel', () => {
+  it('el item activo lleva aria-current y un unico main; hay enlace para saltar', async () => {
+    conSesionGuardada(propietario);
+    renderizarPanel('/servicios');
+    const menu = await screen.findByRole('navigation', { name: 'Menú del panel' });
+    expect(within(menu).getByRole('link', { name: 'Servicios' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(menu).getByRole('link', { name: 'Resumen' })).not.toHaveAttribute('aria-current');
+    expect(screen.getAllByRole('main')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Saltar al contenido' })).toHaveAttribute(
+      'href',
+      '#contenido',
+    );
+    expect(within(menu).getByText('Negocio')).toBeInTheDocument();
+    expect(within(menu).getByText('Configuración')).toBeInTheDocument();
+  });
+
+  it('el conmutador lista las barberias propias y cambia la activa', async () => {
+    const barba = membresia('PROPIETARIO', 'Barba Negra', 2);
+    conSesionGuardada(perfilCon([membresia('PROPIETARIO', 'Corte Fino', 1), barba]));
+    localStorage.setItem(CLAVE_BARBERIA_ACTIVA, barba.id);
+    renderizarPanel('/resumen');
+    fireEvent.click(await screen.findByRole('button', { name: /Barba Negra/ }));
+    const lista = within(await screen.findByRole('list', { name: 'Barbería activa' }));
+    fireEvent.click(lista.getByRole('button', { name: 'Corte Fino' }));
+    expect(await screen.findByTestId('barberia-activa')).toHaveTextContent('Corte Fino');
+  });
+
+  it('>= lg: menu completo con texto', async () => {
+    simularAncho(1280);
+    conSesionGuardada(propietario);
+    renderizarPanel('/resumen');
+    const menu = await screen.findByRole('navigation', { name: 'Menú del panel' });
+    expect(within(menu).getByText('Horarios y cierres')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Abrir menú' })).not.toBeInTheDocument();
+  });
+
+  it('md a lg: solo iconos con aria-label', async () => {
+    simularAncho(800);
+    conSesionGuardada(propietario);
+    renderizarPanel('/resumen');
+    const menu = await screen.findByRole('navigation', { name: 'Menú del panel' });
+    expect(within(menu).getByRole('link', { name: 'Horarios y cierres' })).toBeInTheDocument();
+    expect(within(menu).queryByText('Horarios y cierres')).not.toBeInTheDocument();
+    expect(within(menu).queryByText('Negocio')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Abrir menú' })).not.toBeInTheDocument();
+  });
+
+  it('< md: barra superior con boton que abre y cierra la hoja', async () => {
+    simularAncho(400);
+    conSesionGuardada(propietario);
+    renderizarPanel('/resumen');
+    const boton = await screen.findByRole('button', { name: 'Abrir menú' });
+    expect(boton).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('navigation', { name: 'Menú del panel' })).not.toBeInTheDocument();
+
+    fireEvent.click(boton);
+    const menu = await screen.findByRole('navigation', { name: 'Menú del panel' });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(boton).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.click(within(menu).getByRole('link', { name: 'Equipo' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Abrir menú' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+});

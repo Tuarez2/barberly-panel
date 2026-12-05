@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { conSesionGuardada, errorApi, json, membresia, perfilCon } from '@/pruebas/api-falsa';
@@ -29,13 +29,14 @@ function escribir(etiqueta: string, valor: string) {
   fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: valor } });
 }
 
-const guardar = () => fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+// El botón Guardar de la cabecera (con cambios hay otro igual en la barra inferior).
+const guardar = () => fireEvent.click(screen.getAllByRole('button', { name: 'Guardar' })[0]!);
 
 async function abrir(actual = servicio()) {
   const api = conSesionGuardada(propietario);
   api.responder(GET_SERVICIOS, () => json({ datos: [actual], meta: { total: 1 } }));
   api.responder(GET_BARBERIA, () => json({ datos: { id: ID, publicada: true } }));
-  const resultado = renderizarPanel(`/gestion/servicios/${SERVICIO_ID}`);
+  const resultado = renderizarPanel(`/servicios/${SERVICIO_ID}`);
   await screen.findByLabelText('Precio (USD)');
   return { api, ...resultado };
 }
@@ -44,11 +45,11 @@ describe('Editar servicio (ADM-02, ADM-14, RN-21, D-49)', () => {
   it('desde Servicios abre el servicio con sus valores y sus estilos marcados', async () => {
     const api = conSesionGuardada(propietario);
     api.responder(GET_SERVICIOS, () => json({ datos: [servicio()], meta: { total: 1 } }));
-    const { enrutador } = renderizarPanel('/gestion/servicios');
+    const { enrutador } = renderizarPanel('/servicios');
 
-    fireEvent.click(await screen.findByRole('link', { name: /Corte clásico/ }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Editar Corte clásico' }));
     await screen.findByRole('heading', { name: 'Editar servicio' });
-    expect(rutaActual(enrutador)).toBe(`/gestion/servicios/${SERVICIO_ID}`);
+    expect(rutaActual(enrutador)).toBe(`/servicios/${SERVICIO_ID}`);
     expect(screen.getByLabelText('Nombre')).toHaveValue('Corte clásico');
     expect(screen.getByLabelText('Descripción (opcional)')).toHaveValue('Tijera y máquina.');
     expect(screen.getByLabelText('Precio (USD)')).toHaveValue('25.00');
@@ -58,9 +59,12 @@ describe('Editar servicio (ADM-02, ADM-14, RN-21, D-49)', () => {
       'true',
     );
     expect(screen.getByRole('button', { name: 'Taper' })).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByText('Servicio activo')).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Servicio activo' })).toBeChecked();
+    // Guardar sigue deshabilitado hasta que algo cambie (Principio de UI 3).
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
 
-    fireEvent.click(screen.getByRole('link', { name: 'Volver a Servicios' }));
+    const migas = screen.getByRole('navigation', { name: 'Migas de pan' });
+    fireEvent.click(within(migas).getByRole('link', { name: 'Servicios' }));
     await screen.findByRole('heading', { name: 'Servicios' });
   });
 
@@ -93,9 +97,10 @@ describe('Editar servicio (ADM-02, ADM-14, RN-21, D-49)', () => {
     expect(screen.getByLabelText('Precio (USD)')).toHaveValue('30.00');
   });
 
-  it('sin cambios no envia nada', async () => {
+  it('sin cambios reales no envia nada (25 y 25.00 son lo mismo)', async () => {
     const { api } = await abrir();
 
+    escribir('Precio (USD)', '25');
     guardar();
 
     expect(await screen.findByText('Los cambios del servicio se guardaron.')).toBeInTheDocument();
@@ -113,44 +118,45 @@ describe('Editar servicio (ADM-02, ADM-14, RN-21, D-49)', () => {
     expect(api.solicitudes(PATCH_SERVICIO)).toHaveLength(0);
   });
 
-  it('RN-21: desactiva con PATCH { activo: false } sin eliminar y Gestion recarga publicada (D-07)', async () => {
-    const api = conSesionGuardada(propietario);
-    api.responder(
-      GET_BARBERIA,
-      () => json({ datos: { id: ID, publicada: true } }),
-      () => json({ datos: { id: ID, publicada: false } }),
-    );
-    api.responder(GET_SERVICIOS, () => json({ datos: [servicio()], meta: { total: 1 } }));
+  it('RN-21: desactivar pide confirmar, dice el impacto y envia PATCH { activo: false } sin eliminar', async () => {
+    const { api } = await abrir();
     api.responder(PATCH_SERVICIO, () => json({ datos: servicio({ activo: false }) }));
-    renderizarPanel('/gestion');
-    expect(await screen.findByText('Barbería publicada')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('link', { name: /Servicios/ }));
-    fireEvent.click(await screen.findByRole('link', { name: /Corte clásico/ }));
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Desactivar servicio' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Servicio activo' }));
+    const dialogo = await screen.findByRole('alertdialog');
+    expect(dialogo).toHaveTextContent('Los clientes ya no podrán reservarlo.');
+    expect(api.solicitudes(PATCH_SERVICIO)).toHaveLength(0);
+
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Desactivar servicio' }));
 
     expect(await screen.findByText('El servicio quedó inactivo.')).toBeInTheDocument();
     expect(api.solicitudes(PATCH_SERVICIO)[0]?.cuerpo).toEqual({ activo: false });
-    expect(screen.getByText('Servicio inactivo')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Reactivar servicio' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Servicio activo' })).not.toBeChecked();
+    expect(screen.getByText('Inactivo')).toBeInTheDocument();
     expect(api.fetch.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false);
-
-    fireEvent.click(screen.getByRole('link', { name: 'Volver a Servicios' }));
-    expect(await screen.findByText('Inactivo')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('link', { name: 'Volver a Gestión' }));
-    expect(await screen.findByText('Barbería no publicada')).toBeInTheDocument();
-    expect(api.solicitudes(GET_BARBERIA)).toHaveLength(2);
   });
 
-  it('ADM-14: reactiva un servicio inactivo con PATCH { activo: true }', async () => {
+  it('RN-21: cancelar el AlertDialog no cambia nada', async () => {
+    const { api } = await abrir();
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Servicio activo' }));
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancelar' }),
+    );
+
+    expect(api.solicitudes(PATCH_SERVICIO)).toHaveLength(0);
+    expect(screen.getByRole('switch', { name: 'Servicio activo' })).toBeChecked();
+  });
+
+  it('ADM-14: reactiva un servicio inactivo con PATCH { activo: true } sin confirmar', async () => {
     const { api } = await abrir(servicio({ activo: false }));
     api.responder(PATCH_SERVICIO, () => json({ datos: servicio({ activo: true }) }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reactivar servicio' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Servicio activo' }));
 
     expect(await screen.findByText('El servicio volvió a estar activo.')).toBeInTheDocument();
     expect(api.solicitudes(PATCH_SERVICIO)[0]?.cuerpo).toEqual({ activo: true });
-    expect(screen.getByText('Servicio activo')).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Servicio activo' })).toBeChecked();
   });
 
   it('DATOS_INVALIDOS de la API se muestra junto al campo', async () => {
@@ -172,7 +178,7 @@ describe('Editar servicio (ADM-02, ADM-14, RN-21, D-49)', () => {
   it('PO-06: un servicio que no esta en la barberia activa no se muestra', async () => {
     const api = conSesionGuardada(propietario);
     api.responder(GET_SERVICIOS, () => json({ datos: [], meta: { total: 0 } }));
-    renderizarPanel(`/gestion/servicios/${SERVICIO_ID}`);
+    renderizarPanel(`/servicios/${SERVICIO_ID}`);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'No encontramos este servicio en tu barbería.',

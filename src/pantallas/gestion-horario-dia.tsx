@@ -1,22 +1,27 @@
-// /gestion/horarios/:dia (ADM-05, RN-10, RN-24, D-31, nodo 23:2025): un dia del horario general.
+// /horarios/:dia (ADM-05, RN-10, RN-24, D-31, nodo 23:2025): un dia del horario general.
 // PUT /barberias/:id/horarios reemplaza todo el horario, por eso se envian los demas dias tal cual y
 // este dia solo si queda abierto (D-31). Al guardar vuelve a Horarios con las citas afectadas (RN-24,
 // nodo 18:1424). `publicada` puede cambiar (D-07), por eso se vuelve a pedir la barberia.
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useNavigate, useParams } from 'react-router';
 
 import { claveBarberia } from '@/api/barberias';
-import type { DiaHorario, HorariosActualizados } from '@/api/contrato';
+import type { CitaAfectada, DiaHorario, HorariosActualizados } from '@/api/contrato';
 import { claveHorarios, guardarHorarioGeneral, useHorarios } from '@/api/horarios';
 import { AvisoError } from '@/componentes/aviso-error';
-import { Button } from '@/componentes/ui/button';
+import { AyudaInfo } from '@/componentes/ayuda-info';
+import { avisarExito } from '@/componentes/avisos';
+import { GuardadoFormulario } from '@/componentes/guardado-formulario';
+import { Pagina } from '@/componentes/pagina';
+import { SelectorHora } from '@/componentes/selector-hora';
+import { Card, CardContent } from '@/componentes/ui/card';
+import { Switch } from '@/componentes/ui/switch';
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -28,22 +33,17 @@ import {
   diaDe,
   esquemaFormularioDia,
   type FormularioDiaRhf,
-  HORAS,
   horarioGeneral,
   marcarErroresDia,
   type ValoresDia,
   valoresDia,
 } from '@/pantallas/gestion-horario-esquema';
 import { CargaHorarios, ErrorHorarios } from '@/pantallas/gestion-horarios';
-import { EncabezadoServicios } from '@/pantallas/gestion-servicios';
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
 import { textos } from '@/textos';
 import { mensajeDeError } from '@/textos/errores';
 
 const t = textos.editarDia;
-const claseSeleccion =
-  'cuerpo cifra h-11 w-full min-w-0 cursor-pointer rounded-chico border border-borde bg-superficie px-3 py-2 text-tinta transition-colors outline-none focus-visible:border-primario focus-visible:ring-[3px] focus-visible:ring-ring/30 aria-invalid:border-error aria-invalid:ring-error/20';
-const claseCasilla = 'mt-0.5 size-5 shrink-0 cursor-pointer accent-primario';
 
 type CampoHora = 'horaApertura' | 'horaCierre' | 'inicioPausa' | 'finPausa';
 
@@ -64,13 +64,12 @@ function CampoHoraDia({
         <FormItem>
           <FormLabel>{etiqueta}</FormLabel>
           <FormControl>
-            <select {...field} className={claseSeleccion}>
-              {HORAS.map((hora) => (
-                <option key={hora} value={hora}>
-                  {hora}
-                </option>
-              ))}
-            </select>
+            <SelectorHora
+              value={field.value}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+              name={field.name}
+            />
           </FormControl>
           <FormMessage />
         </FormItem>
@@ -79,7 +78,7 @@ function CampoHoraDia({
   );
 }
 
-function CampoCasilla({
+function CampoInterruptor({
   formulario,
   nombre,
   etiqueta,
@@ -95,20 +94,12 @@ function CampoCasilla({
       control={formulario.control}
       name={nombre}
       render={({ field: { value, onChange, ...campo } }) => (
-        <FormItem className="flex items-start gap-3">
+        <FormItem className="flex flex-row items-center gap-3">
           <FormControl>
-            <input
-              {...campo}
-              type="checkbox"
-              checked={value}
-              onChange={(evento) => onChange(evento.target.checked)}
-              className={claseCasilla}
-            />
+            <Switch {...campo} checked={value} onCheckedChange={onChange} />
           </FormControl>
-          <div className="grid gap-1">
-            <FormLabel className="cursor-pointer">{etiqueta}</FormLabel>
-            <FormDescription>{ayuda}</FormDescription>
-          </div>
+          <FormLabel className="cursor-pointer">{etiqueta}</FormLabel>
+          <AyudaInfo aria-label={textos.ayuda(etiqueta)}>{ayuda}</AyudaInfo>
         </FormItem>
       )}
     />
@@ -130,7 +121,7 @@ export function FormularioDia({
   horariosActuales,
   barberiaId,
   alGuardar = (horarios) => guardarHorarioGeneral(barberiaId, horarios),
-  rutaVolver = '/gestion/horarios',
+  rutaVolver = '/horarios',
   revalidarBarberia = true,
   etiquetaAbierto = t.abierto,
   ayudaAbierto = t.ayudaAbierto,
@@ -150,9 +141,14 @@ export function FormularioDia({
 }) {
   const clienteConsultas = useQueryClient();
   const navegar = useNavigate();
+  // Al guardar se desbloquea la salida (sin "cambios sin guardar") y recien entonces se navega.
+  const [guardado, setGuardado] = useState<CitaAfectada[] | null>(null);
+  const valoresIniciales = valoresDia(
+    horariosActuales.find((fila) => fila.diaSemana === dia.numero),
+  );
   const formulario = useForm<ValoresDia>({
     resolver: zodResolver(esquemaFormularioDia),
-    defaultValues: valoresDia(horariosActuales.find((fila) => fila.diaSemana === dia.numero)),
+    defaultValues: valoresIniciales,
   });
   const [abierto, conPausa] = useWatch({
     control: formulario.control,
@@ -173,9 +169,16 @@ export function FormularioDia({
             ]
           : []),
       ]);
-      await navegar(rutaVolver, { state: { guardado: dia.nombre, citasAfectadas } });
+      avisarExito(textos.horarios.guardado(dia.nombre));
+      setGuardado(citasAfectadas);
     },
   });
+
+  useEffect(() => {
+    if (guardado) {
+      void navegar(rutaVolver, { state: { guardado: dia.nombre, citasAfectadas: guardado } });
+    }
+  }, [guardado, navegar, rutaVolver, dia.nombre]);
 
   const enviar = (valores: ValoresDia) => {
     const nuevo = valores.abierto ? diaDe(valores, dia.numero) : null;
@@ -185,58 +188,72 @@ export function FormularioDia({
       onError: (error) => marcarErroresDia(formulario, error, indice),
     });
   };
+  const hayCambios = formulario.formState.isDirty && guardado === null;
 
   return (
-    <div className="rounded-tarjeta border border-borde bg-superficie p-6">
-      <Form {...formulario}>
-        <form
-          noValidate
-          aria-label={etiquetaFormulario}
-          className="grid gap-4"
-          onSubmit={formulario.handleSubmit(enviar)}
-        >
-          {referencia}
-          {mutacion.isError ? <AvisoError mensaje={mensajeDeError(mutacion.error)} /> : null}
-          <CampoCasilla
-            formulario={formulario}
-            nombre="abierto"
-            etiqueta={etiquetaAbierto}
-            ayuda={ayudaAbierto}
-          />
-          {abierto ? (
-            <>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <CampoHoraDia formulario={formulario} nombre="horaApertura" etiqueta={t.apertura} />
-                <CampoHoraDia formulario={formulario} nombre="horaCierre" etiqueta={t.cierre} />
-              </div>
-              <Seccion>
-                <CampoCasilla
-                  formulario={formulario}
-                  nombre="conPausa"
-                  etiqueta={t.conPausa}
-                  ayuda={t.ayudaPausa}
-                />
-                {conPausa ? (
+    <>
+      <Card>
+        <CardContent>
+          <Form {...formulario}>
+            <form
+              noValidate
+              aria-label={etiquetaFormulario}
+              className="grid gap-4"
+              onSubmit={(evento) => void formulario.handleSubmit(enviar)(evento)}
+            >
+              {referencia}
+              {mutacion.isError ? <AvisoError mensaje={mensajeDeError(mutacion.error)} /> : null}
+              <CampoInterruptor
+                formulario={formulario}
+                nombre="abierto"
+                etiqueta={etiquetaAbierto}
+                ayuda={ayudaAbierto}
+              />
+              {abierto ? (
+                <>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <CampoHoraDia
                       formulario={formulario}
-                      nombre="inicioPausa"
-                      etiqueta={t.inicioPausa}
+                      nombre="horaApertura"
+                      etiqueta={t.apertura}
                     />
-                    <CampoHoraDia formulario={formulario} nombre="finPausa" etiqueta={t.finPausa} />
+                    <CampoHoraDia formulario={formulario} nombre="horaCierre" etiqueta={t.cierre} />
                   </div>
-                ) : null}
-              </Seccion>
-            </>
-          ) : null}
-          <div>
-            <Button type="submit" disabled={mutacion.isPending} aria-busy={mutacion.isPending}>
-              {mutacion.isPending ? t.guardando : t.guardar}
-            </Button>
-          </div>
-        </form>
-      </Form>
-    </div>
+                  <Seccion>
+                    <CampoInterruptor
+                      formulario={formulario}
+                      nombre="conPausa"
+                      etiqueta={t.conPausa}
+                      ayuda={t.ayudaPausa}
+                    />
+                    {conPausa ? (
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <CampoHoraDia
+                          formulario={formulario}
+                          nombre="inicioPausa"
+                          etiqueta={t.inicioPausa}
+                        />
+                        <CampoHoraDia
+                          formulario={formulario}
+                          nombre="finPausa"
+                          etiqueta={t.finPausa}
+                        />
+                      </div>
+                    ) : null}
+                  </Seccion>
+                </>
+              ) : null}
+            </form>
+          </Form>
+        </CardContent>
+      </Card>
+      <GuardadoFormulario
+        hayCambios={hayCambios}
+        guardando={mutacion.isPending}
+        alDescartar={() => formulario.reset(valoresIniciales)}
+        alGuardar={() => void formulario.handleSubmit(enviar)()}
+      />
+    </>
   );
 }
 
@@ -247,13 +264,13 @@ export function GestionHorarioDia() {
   const { barberiaId } = useBarberiaActiva();
 
   return (
-    <div className="grid gap-6">
-      <EncabezadoServicios
-        volverA="/gestion/horarios"
-        textoVolver={textos.horarios.volver}
-        titulo={dia ? t.titulo(dia.nombre) : textos.horarios.titulo}
-        subtitulo={t.subtitulo}
-      />
+    <Pagina
+      titulo={dia ? t.titulo(dia.nombre) : textos.horarios.titulo}
+      migas={[
+        { texto: textos.panel.horarios, ruta: '/horarios' },
+        { texto: dia?.nombre ?? textos.migas.dia },
+      ]}
+    >
       {!dia ? <AvisoError mensaje={t.noEncontrado} /> : null}
       {dia && consulta.isPending ? <CargaHorarios /> : null}
       {dia && consulta.isError ? (
@@ -267,6 +284,6 @@ export function GestionHorarioDia() {
           barberiaId={barberiaId}
         />
       ) : null}
-    </div>
+    </Pagina>
   );
 }

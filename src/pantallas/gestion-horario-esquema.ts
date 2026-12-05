@@ -25,13 +25,6 @@ export const DIAS = [
 
 export type Dia = (typeof DIAS)[number];
 
-// RN-10: horas en bloques de 15 minutos, de 00:00 a 23:45.
-export const HORAS = Array.from({ length: 96 }, (_, indice) => {
-  const horas = String(Math.floor(indice / 4)).padStart(2, '0');
-  const minutos = String((indice % 4) * 15).padStart(2, '0');
-  return `${horas}:${minutos}`;
-});
-
 // Filas del horario general (barberoId nulo), sin barberoId: asi las acepta el PUT.
 export function horarioGeneral(horarios: readonly HorarioAtencion[]): DiaHorario[] {
   return horarios

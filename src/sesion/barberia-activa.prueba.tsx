@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -25,8 +25,7 @@ describe('Barberia activa del propietario (AUT-09)', () => {
     const { enrutador } = renderizarPanel('/');
 
     expect(await barberiaActiva()).toHaveTextContent('Corte Fino');
-    expect(rutaActual(enrutador)).toBe('/');
-    expect(screen.queryByRole('link', { name: 'Cambiar de barbería' })).not.toBeInTheDocument();
+    expect(rutaActual(enrutador)).toBe('/resumen');
     await waitFor(() => expect(localStorage.getItem(CLAVE_BARBERIA_ACTIVA)).toBe(corteFino.id));
   });
 
@@ -35,8 +34,7 @@ describe('Barberia activa del propietario (AUT-09)', () => {
     const { enrutador } = renderizarPanel('/');
 
     expect(await barberiaActiva()).toHaveTextContent('Corte Fino');
-    expect(rutaActual(enrutador)).toBe('/');
-    expect(screen.queryByRole('link', { name: 'Cambiar de barbería' })).not.toBeInTheDocument();
+    expect(rutaActual(enrutador)).toBe('/resumen');
   });
 
   it('HU-AUT-02: solo con membresias BARBERO no hay barberia activa y ve Sin acceso', async () => {
@@ -59,27 +57,27 @@ describe('Barberia activa del propietario (AUT-09)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Corte Fino' }));
 
     expect(await barberiaActiva()).toHaveTextContent('Corte Fino');
-    expect(rutaActual(enrutador)).toBe('/');
+    expect(rutaActual(enrutador)).toBe('/resumen');
     expect(localStorage.getItem(CLAVE_BARBERIA_ACTIVA)).toBe(corteFino.id);
   });
 
-  it('AUT-09: con varias respeta la guardada y ofrece Cambiar de barbería', async () => {
+  it('AUT-09: con varias respeta la guardada y el conmutador cambia de barbería', async () => {
     localStorage.setItem(CLAVE_BARBERIA_ACTIVA, elEstilo.id);
     conSesionGuardada(perfilCon([barbaNegra, corteFino, elEstilo]));
     const { enrutador } = renderizarPanel('/');
 
     expect(await barberiaActiva()).toHaveTextContent('El Estilo');
-    fireEvent.click(screen.getByRole('link', { name: 'Cambiar de barbería' }));
+    fireEvent.click(screen.getByRole('button', { name: /El Estilo/ }));
 
-    await screen.findByRole('heading', { name: 'Elige tu barbería' });
-    expect(screen.getByRole('button', { name: 'El Estilo' })).toHaveAttribute(
+    const lista = within(await screen.findByRole('list', { name: 'Barbería activa' }));
+    expect(lista.getByRole('button', { name: 'El Estilo' })).toHaveAttribute(
       'aria-current',
       'true',
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Barba Negra' }));
+    fireEvent.click(lista.getByRole('button', { name: 'Barba Negra' }));
 
     expect(await barberiaActiva()).toHaveTextContent('Barba Negra');
-    expect(rutaActual(enrutador)).toBe('/');
+    expect(rutaActual(enrutador)).toBe('/resumen');
     expect(localStorage.getItem(CLAVE_BARBERIA_ACTIVA)).toBe(barbaNegra.id);
   });
 
@@ -89,7 +87,7 @@ describe('Barberia activa del propietario (AUT-09)', () => {
     const { enrutador } = renderizarPanel('/');
 
     expect(await barberiaActiva()).toHaveTextContent('Barba Negra');
-    expect(rutaActual(enrutador)).toBe('/');
+    expect(rutaActual(enrutador)).toBe('/resumen');
     await waitFor(() => expect(localStorage.getItem(CLAVE_BARBERIA_ACTIVA)).toBe(barbaNegra.id));
   });
 

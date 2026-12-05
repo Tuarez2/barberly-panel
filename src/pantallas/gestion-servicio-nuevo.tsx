@@ -1,13 +1,19 @@
-// /gestion/servicios/nuevo (ADM-02, nodo 23:2107): POST /barberias/:id/servicios. Al crearlo vuelve a
+// /servicios/nuevo (ADM-02, nodo 23:2107): POST /barberias/:id/servicios. Al crearlo avisa y vuelve a
 // Servicios; `publicada` puede cambiar (D-07), por eso se vuelve a pedir la barberia.
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 
 import { claveBarberia } from '@/api/barberias';
 import { claveServiciosGestion, crearServicio } from '@/api/servicios';
 import { AvisoError } from '@/componentes/aviso-error';
+import { avisarExito } from '@/componentes/avisos';
+import { GuardadoFormulario } from '@/componentes/guardado-formulario';
+import { Pagina } from '@/componentes/pagina';
+import { Button } from '@/componentes/ui/button';
+import { Card, CardContent } from '@/componentes/ui/card';
 import {
   type EntradaFormularioServicio,
   esquemaFormularioServicio,
@@ -16,7 +22,6 @@ import {
   valoresFormulario,
 } from '@/pantallas/gestion-servicio-esquema';
 import { FormularioServicio } from '@/pantallas/gestion-servicio-formulario';
-import { EncabezadoServicios } from '@/pantallas/gestion-servicios';
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
 import { textos } from '@/textos';
 import { mensajeDeError } from '@/textos/errores';
@@ -28,10 +33,14 @@ interface Envio {
   datos: SalidaFormularioServicio;
 }
 
+const ID_FORMULARIO = 'formulario-servicio-nuevo';
+
 export function GestionServicioNuevo() {
   const { barberiaId } = useBarberiaActiva();
   const clienteConsultas = useQueryClient();
   const navegar = useNavigate();
+  // Al crear se desbloquea la salida (sin "cambios sin guardar") y recien entonces se navega.
+  const [creado, setCreado] = useState(false);
   const formulario = useForm<EntradaFormularioServicio, unknown, SalidaFormularioServicio>({
     resolver: zodResolver(esquemaFormularioServicio),
     defaultValues: valoresFormulario(),
@@ -41,38 +50,60 @@ export function GestionServicioNuevo() {
     // La descripcion vacia sale null del esquema; en POST se omite.
     mutationFn: ({ id, datos: { descripcion, ...datos } }: Envio) =>
       crearServicio(id, descripcion === null ? datos : { ...datos, descripcion }),
-    onSuccess: async (creado, { id }) => {
+    onSuccess: async (nuevo, { id }) => {
       await Promise.all([
         clienteConsultas.invalidateQueries({ queryKey: claveServiciosGestion(id) }),
         clienteConsultas.invalidateQueries({ queryKey: claveBarberia(id), exact: true }),
       ]);
-      await navegar('/gestion/servicios', { state: { creado: creado.nombre } });
+      avisarExito(textos.servicios.creado(nuevo.nombre));
+      setCreado(true);
     },
     onError: (error) => marcarErroresApi(formulario, error),
   });
 
+  useEffect(() => {
+    if (creado) void navegar('/servicios');
+  }, [creado, navegar]);
+
+  // Sin barberia activa no hay a donde enviar (ConBarberiaActiva lo evita).
+  const enviar = (datos: SalidaFormularioServicio) => {
+    if (barberiaId) mutacion.mutate({ id: barberiaId, datos });
+  };
+  const hayCambios = formulario.formState.isDirty && !creado;
+
   return (
-    <div className="grid gap-6">
-      <EncabezadoServicios
-        volverA="/gestion/servicios"
-        textoVolver={textos.servicios.volver}
-        titulo={t.tituloNuevo}
-        subtitulo={t.subtituloNuevo}
+    <Pagina
+      titulo={t.tituloNuevo}
+      acciones={
+        <Button
+          type="submit"
+          form={ID_FORMULARIO}
+          disabled={!hayCambios || mutacion.isPending}
+          aria-busy={mutacion.isPending}
+        >
+          {mutacion.isPending ? textos.guardado.guardando : textos.guardado.guardar}
+        </Button>
+      }
+    >
+      <Card>
+        <CardContent>
+          <FormularioServicio
+            id={ID_FORMULARIO}
+            formulario={formulario}
+            etiqueta={t.tituloNuevo}
+            alEnviar={enviar}
+            avisos={
+              mutacion.isError ? <AvisoError mensaje={mensajeDeError(mutacion.error)} /> : null
+            }
+          />
+        </CardContent>
+      </Card>
+      <GuardadoFormulario
+        hayCambios={hayCambios}
+        guardando={mutacion.isPending}
+        alDescartar={() => formulario.reset(valoresFormulario())}
+        alGuardar={() => void formulario.handleSubmit(enviar)()}
       />
-      <div className="rounded-tarjeta border border-borde bg-superficie p-6">
-        <FormularioServicio
-          formulario={formulario}
-          etiqueta={t.tituloNuevo}
-          alEnviar={(datos) => {
-            // Sin barberia activa no hay a donde enviar (ConBarberiaActiva lo evita).
-            if (barberiaId) mutacion.mutate({ id: barberiaId, datos });
-          }}
-          ocupado={mutacion.isPending}
-          textoEnviar={t.crear}
-          textoEnviando={t.creando}
-          avisos={mutacion.isError ? <AvisoError mensaje={mensajeDeError(mutacion.error)} /> : null}
-        />
-      </div>
-    </div>
+    </Pagina>
   );
 }

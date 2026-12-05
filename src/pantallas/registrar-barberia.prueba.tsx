@@ -61,7 +61,7 @@ describe('Registrar barberia (HU-AUT-03, AUT-10, D-13)', () => {
     registrar();
 
     expect(await screen.findByTestId('barberia-activa')).toHaveTextContent('Zeta Barber');
-    expect(rutaActual(enrutador)).toBe('/');
+    expect(rutaActual(enrutador)).toBe('/resumen');
     const [solicitud] = api.solicitudes('POST /barberias');
     expect(solicitud?.cuerpo).toEqual({
       nombre: 'Zeta Barber',
@@ -90,7 +90,7 @@ describe('Registrar barberia (HU-AUT-03, AUT-10, D-13)', () => {
     registrar();
 
     expect(await screen.findByTestId('barberia-activa')).toHaveTextContent('Zeta Barber');
-    expect(rutaActual(enrutador)).toBe('/');
+    expect(rutaActual(enrutador)).toBe('/resumen');
     expect(api.solicitudes('POST /barberias')[0]?.cuerpo).toMatchObject({
       descripcion: 'Cortes clásicos',
     });
@@ -162,7 +162,7 @@ describe('Registrar barberia (HU-AUT-03, AUT-10, D-13)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Abrir mi barbería' }));
 
     expect(await screen.findByTestId('barberia-activa')).toHaveTextContent('Zeta Barber');
-    expect(rutaActual(enrutador)).toBe('/');
+    expect(rutaActual(enrutador)).toBe('/resumen');
     expect(api.solicitudes('POST /barberias')).toHaveLength(1);
     expect(localStorage.getItem(CLAVE_BARBERIA_ACTIVA)).toBe(nueva.id);
   });

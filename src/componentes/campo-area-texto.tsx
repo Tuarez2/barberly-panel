@@ -2,6 +2,7 @@
 import type { ComponentProps } from 'react';
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 
+import { AyudaInfo } from '@/componentes/ayuda-info';
 import {
   FormControl,
   FormDescription,
@@ -10,6 +11,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/componentes/ui/form';
+import { textos } from '@/textos';
 import { Textarea } from '@/componentes/ui/textarea';
 
 // S: valores tras el resolver (Zod puede transformarlos, p. ej. '' → null).
@@ -18,6 +20,8 @@ type Props<T extends FieldValues, S extends FieldValues> = {
   nombre: FieldPath<T>;
   etiqueta: string;
   ayuda?: string;
+  // Ayuda en un ícono ⓘ junto a la etiqueta (Principio de UI 2).
+  info?: string;
 } & Omit<ComponentProps<'textarea'>, 'name' | 'value' | 'onChange' | 'onBlur' | 'ref'>;
 
 export function CampoAreaTexto<T extends FieldValues, S extends FieldValues = T>({
@@ -25,6 +29,7 @@ export function CampoAreaTexto<T extends FieldValues, S extends FieldValues = T>
   nombre,
   etiqueta,
   ayuda,
+  info,
   ...propiedades
 }: Props<T, S>) {
   return (
@@ -33,7 +38,10 @@ export function CampoAreaTexto<T extends FieldValues, S extends FieldValues = T>
       name={nombre}
       render={({ field }) => (
         <FormItem>
-          <FormLabel>{etiqueta}</FormLabel>
+          <div className="flex items-center gap-1">
+            <FormLabel>{etiqueta}</FormLabel>
+            {info ? <AyudaInfo aria-label={textos.ayuda(etiqueta)}>{info}</AyudaInfo> : null}
+          </div>
           <FormControl>
             <Textarea
               {...propiedades}
