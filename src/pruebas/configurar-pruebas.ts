@@ -12,7 +12,6 @@ vi.mock('firebase/auth', () => import('@/pruebas/firebase-falso'));
 
 // ADM-01 (D-58): jsdom no dibuja mapas; el selector de ubicacion usa el falso.
 vi.mock('leaflet', () => import('@/pruebas/mapa-falso'));
-vi.mock('react-leaflet', () => import('@/pruebas/mapa-falso'));
 
 afterEach(() => {
   cleanup();
