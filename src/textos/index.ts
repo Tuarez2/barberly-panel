@@ -119,10 +119,95 @@ export const textos = {
   },
   inicio: {
     saludo: (nombre: string) => `Hola, ${nombre}`,
-    mensaje: 'Pronto verás aquí tu agenda, tus servicios y tu equipo.',
-    barberiaActiva: 'Barbería activa',
-    cambiarBarberia: 'Cambiar de barbería',
-    editarPerfil: 'Editar perfil',
+  },
+  // Configura tu barbería (PNL-03) y Resumen (PNL-02).
+  configuracion: {
+    titulo: 'Configura tu barbería',
+    error: 'No pudimos cargar tu panel.',
+    reintentar: 'Reintentar',
+    progreso: (completos: number, total: number) => `${completos} de ${total} pasos requeridos`,
+    progresoEtiqueta: 'Progreso de la configuración',
+    siguiente: 'Siguiente paso',
+    verTodo: 'Ver todo',
+    noVisible: 'Tus clientes aún no pueden verte.',
+    visibleTitulo: 'Tu barbería es visible',
+    visibleTexto: 'Los clientes ya pueden verte y reservar.',
+    ocultar: 'Ocultar',
+    hecho: 'Hecho',
+    pendiente: 'Pendiente',
+    requerido: 'Requerido',
+    opcional: 'Opcional',
+    pendientes: (n: number) => (n === 1 ? '1 paso pendiente' : `${n} pasos pendientes`),
+    lista: 'Pasos de la configuración',
+    pasos: {
+      DATOS: {
+        titulo: 'Datos de la barbería',
+        linea: 'Nombre, dirección y teléfono.',
+        boton: 'Revisar datos',
+      },
+      SERVICIOS: {
+        titulo: 'Servicios',
+        linea: 'Crea al menos un servicio activo.',
+        boton: 'Crear servicio',
+      },
+      HORARIO: {
+        titulo: 'Horario',
+        linea: 'Define los días y horas de atención.',
+        boton: 'Definir horario',
+      },
+      EQUIPO: {
+        titulo: 'Equipo',
+        linea: 'Un barbero activo que ofrezca un servicio.',
+        boton: 'Ir al equipo',
+      },
+      HORARIO_BARBEROS: {
+        titulo: 'Horario de los barberos',
+        linea: 'Sin horario propio, un barbero no recibe citas.',
+        boton: 'Ir al equipo',
+      },
+      PORTADA: {
+        titulo: 'Portada',
+        linea: 'Una foto que vean tus clientes.',
+        boton: 'Subir portada',
+      },
+      UBICACION: {
+        titulo: 'Ubicación',
+        linea: 'Marca tu barbería en el mapa.',
+        boton: 'Marcar ubicación',
+      },
+    },
+    cantidad: (codigo: string, n: number) =>
+      codigo === 'HORARIO_BARBEROS'
+        ? n === 1
+          ? '1 barbero sin horario'
+          : `${n} barberos sin horario`
+        : String(n),
+  },
+  resumen: {
+    metricas: {
+      citas: 'Citas hoy',
+      ingresos: 'Ingresos hoy',
+      ocupacion: 'Ocupación',
+      porAtender: 'Por atender',
+    },
+    vacio: 'Aún no tienes citas hoy',
+    completarConfiguracion: 'Completar configuración',
+    verHorarios: 'Ver horarios',
+    avisos: 'Avisos',
+    sinAvisos: 'Todo en orden.',
+    proximas: 'Próximas',
+    sinProximas: 'No hay más citas por atender.',
+    sinNombre: 'Cliente',
+    aviso: {
+      INVITACION_PENDIENTE: (nombre?: string) =>
+        nombre ? `Invitación pendiente: ${nombre}` : 'Invitación pendiente',
+      BARBERO_SIN_HORARIO: (nombre?: string) =>
+        nombre ? `${nombre} no tiene horario propio` : 'Un barbero no tiene horario propio',
+      CITAS_SIN_CERRAR: (cantidad: number, nombre?: string) =>
+        `${cantidad === 1 ? '1 cita sin cerrar' : `${cantidad} citas sin cerrar`}${nombre ? ` de ${nombre}` : ''}`,
+      CITAS_FUERA_DE_HORARIO: (cantidad: number) =>
+        cantidad === 1 ? '1 cita fuera de horario' : `${cantidad} citas fuera de horario`,
+    },
   },
   // Marco 2.0 del panel (panel-2.md, Arquitectura de información).
   panel: {

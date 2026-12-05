@@ -21,11 +21,11 @@ function simularAncho(ancho: number) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Redirecciones y 404 (PNL-01)', () => {
-  it('/ lleva a /resumen y /gestion tambien', async () => {
+  it('/ lleva a /resumen y /gestion a /configurar', async () => {
     conSesionGuardada(propietario);
     const { enrutador } = renderizarPanel('/gestion');
-    await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
-    expect(rutaActual(enrutador)).toBe('/resumen');
+    await screen.findByRole('heading', { name: 'Configura tu barbería' });
+    expect(rutaActual(enrutador)).toBe('/configurar');
   });
 
   it('/gestion/servicios lleva a /servicios', async () => {

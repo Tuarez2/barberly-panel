@@ -8,6 +8,7 @@ import { useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import type { z } from 'zod';
 
+import { invalidarPanel } from '@/api/panel';
 import {
   claveBarberia,
   editarBarberia,
@@ -91,6 +92,7 @@ function Portada({ barberia }: { barberia: DetalleBarberia }) {
     mutationFn: (imagen: File) => subirPortada(barberia.id, imagen),
     onSuccess: ({ urlPortada }) => {
       actualizar(urlPortada);
+      void invalidarPanel(clienteConsultas, barberia.id);
       avisarExito(t.portadaSubida);
     },
     onError: (falla) => setError(mensajePortada(falla)),
@@ -100,6 +102,7 @@ function Portada({ barberia }: { barberia: DetalleBarberia }) {
     mutationFn: () => quitarPortada(barberia.id),
     onSuccess: () => {
       actualizar(null);
+      void invalidarPanel(clienteConsultas, barberia.id);
       avisarExito(t.portadaQuitada);
     },
     onError: (falla) => setError(mensajeDeError(falla)),
@@ -286,6 +289,7 @@ function ContenidoBarberia({ barberia }: { barberia: DetalleBarberia }) {
           ? { ...actual, nombre, descripcion, direccion, telefono, urlPortada, latitud, longitud }
           : actual,
       );
+      void invalidarPanel(clienteConsultas, barberia.id);
       setUbicacion(ubicacionDe({ latitud, longitud }));
       formulario.reset({ nombre, descripcion: descripcion ?? '', direccion, telefono });
       avisarExito(t.guardado);

@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 
+import { invalidarPanel } from '@/api/panel';
 import { claveBarberia } from '@/api/barberias';
 import { claveServiciosGestion, crearServicio } from '@/api/servicios';
 import { AvisoError } from '@/componentes/aviso-error';
@@ -54,6 +55,7 @@ export function GestionServicioNuevo() {
       await Promise.all([
         clienteConsultas.invalidateQueries({ queryKey: claveServiciosGestion(id) }),
         clienteConsultas.invalidateQueries({ queryKey: claveBarberia(id), exact: true }),
+        invalidarPanel(clienteConsultas, id),
       ]);
       avisarExito(textos.servicios.creado(nuevo.nombre));
       setCreado(true);

@@ -26,7 +26,7 @@ describe('Editar perfil (AUT-05)', () => {
     );
     const { enrutador } = renderizarPanel('/');
 
-    fireEvent.click(await screen.findByRole('link', { name: 'Editar perfil' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Perfil' }));
     await screen.findByRole('heading', { name: 'Editar perfil' });
     expect(rutaActual(enrutador)).toBe('/perfil');
     expect(screen.getByLabelText('Nombre')).toHaveValue('Ana Pérez');

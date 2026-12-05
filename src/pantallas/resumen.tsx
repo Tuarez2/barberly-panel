@@ -1,0 +1,340 @@
+// Ruta /resumen (PNL-02, PNL-03, ADM-13): tarjeta "Configura tu barbería", métricas del día, avisos
+// y próximas citas. Sin citas hoy no se muestran métricas en cero (estado vacío con acción).
+import {
+  CalendarClock,
+  CalendarX,
+  ChevronRight,
+  Clock,
+  Eye,
+  type LucideIcon,
+  Rocket,
+  UserPlus,
+} from 'lucide-react';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+
+import type { AvisoResumen, ConfiguracionBarberia, ResumenDia } from '@/api/contrato';
+import { useBarberiaGestion } from '@/api/gestion';
+import { useConfiguracion, useResumen } from '@/api/panel';
+import { BarraProgreso } from '@/componentes/barra-progreso';
+import { EstadoError } from '@/componentes/estado-error';
+import { EstadoVacio } from '@/componentes/estado-vacio';
+import { Pagina } from '@/componentes/pagina';
+import { Button } from '@/componentes/ui/button';
+import { Card, CardContent } from '@/componentes/ui/card';
+import { Skeleton } from '@/componentes/ui/skeleton';
+import { useBarberiaActiva } from '@/sesion/barberia-activa';
+import { useSesion } from '@/sesion/proveedor-sesion';
+import { tipografia } from '@/tema';
+import { textos } from '@/textos';
+import { cn } from '@/utilidades/cn';
+
+import { DESTINO_PASO } from './configuracion-pasos';
+
+const t = textos.configuracion;
+const r = textos.resumen;
+
+const claveOculta = (barberiaId: string) => `barberly.visibleOculta.${barberiaId}`;
+
+function leerOculta(barberiaId: string): boolean {
+  try {
+    return localStorage.getItem(claveOculta(barberiaId)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function TarjetaConfiguracion({
+  configuracion,
+  barberiaId,
+}: {
+  configuracion: ConfiguracionBarberia;
+  barberiaId: string;
+}) {
+  const [oculta, setOculta] = useState(() => leerOculta(barberiaId));
+  const { progreso, pasos, publicada } = configuracion;
+  const completa = progreso.completos >= progreso.total;
+
+  if (completa) {
+    if (oculta) return null;
+    const ocultar = () => {
+      try {
+        localStorage.setItem(claveOculta(barberiaId), '1');
+      } catch {
+        // Sin almacenamiento solo se oculta en esta visita.
+      }
+      setOculta(true);
+    };
+    return (
+      <Card className="py-4">
+        <CardContent className="flex flex-wrap items-center gap-3">
+          <Eye aria-hidden="true" strokeWidth={1.75} className="size-6 shrink-0 text-exito" />
+          <div className="min-w-0 flex-1 basis-48">
+            <h2 className={cn(tipografia.cuerpoFuerte, 'text-tinta')}>{t.visibleTitulo}</h2>
+            <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{t.visibleTexto}</p>
+          </div>
+          <Button type="button" variant="outline" onClick={ocultar}>
+            {t.ocultar}
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const siguiente = pasos.find((paso) => paso.requerido && !paso.completo);
+  return (
+    <Card
+      data-testid="tarjeta-configuracion"
+      className={cn('py-4', !publicada && 'border-2 border-acento')}
+    >
+      <CardContent className="grid gap-3">
+        <div className="flex items-center gap-3">
+          <Rocket aria-hidden="true" strokeWidth={1.75} className="size-6 shrink-0 text-primario" />
+          <div className="min-w-0 flex-1">
+            <h2 className={cn(tipografia.cuerpoFuerte, 'text-tinta')}>{t.titulo}</h2>
+            {publicada ? null : (
+              <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{t.noVisible}</p>
+            )}
+          </div>
+          <Link
+            to="/configurar"
+            className={cn(
+              tipografia.textoChico,
+              'font-semibold text-texto-primario hover:underline',
+            )}
+          >
+            {t.verTodo}
+          </Link>
+        </div>
+        <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
+          {t.progreso(progreso.completos, progreso.total)}
+        </p>
+        <BarraProgreso
+          valor={progreso.completos}
+          total={progreso.total}
+          etiqueta={t.progresoEtiqueta}
+        />
+        {siguiente ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className={cn(tipografia.cuerpo, 'text-tinta')}>
+              <span className="text-texto-secundario">{t.siguiente}: </span>
+              {t.pasos[siguiente.codigo].titulo}
+            </p>
+            <Button asChild>
+              <Link to={DESTINO_PASO[siguiente.codigo].ruta}>
+                {t.pasos[siguiente.codigo].boton}
+              </Link>
+            </Button>
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
+
+function hora(iso: string, zonaHoraria: string): string {
+  return new Intl.DateTimeFormat('es-EC', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: zonaHoraria,
+  }).format(new Date(iso));
+}
+
+const ICONO_AVISO: Record<AvisoResumen['tipo'], LucideIcon> = {
+  INVITACION_PENDIENTE: UserPlus,
+  BARBERO_SIN_HORARIO: CalendarClock,
+  CITAS_SIN_CERRAR: Clock,
+  CITAS_FUERA_DE_HORARIO: CalendarX,
+};
+
+function textoAviso(aviso: AvisoResumen): string {
+  switch (aviso.tipo) {
+    case 'INVITACION_PENDIENTE':
+      return r.aviso.INVITACION_PENDIENTE(aviso.nombre);
+    case 'BARBERO_SIN_HORARIO':
+      return r.aviso.BARBERO_SIN_HORARIO(aviso.nombre);
+    case 'CITAS_SIN_CERRAR':
+      return r.aviso.CITAS_SIN_CERRAR(aviso.cantidad, aviso.nombre);
+    case 'CITAS_FUERA_DE_HORARIO':
+      return r.aviso.CITAS_FUERA_DE_HORARIO(aviso.cantidad);
+  }
+}
+
+// Equipo para invitaciones y barberos sin horario; la Agenda llega en E4C.C (sin enlace todavía).
+function destinoAviso(aviso: AvisoResumen): string | null {
+  if (aviso.tipo === 'INVITACION_PENDIENTE' || aviso.tipo === 'BARBERO_SIN_HORARIO') {
+    return aviso.membresiaId ? `/equipo/${aviso.membresiaId}` : '/equipo';
+  }
+  return null;
+}
+
+function FilaAviso({ aviso }: { aviso: AvisoResumen }) {
+  const Icono = ICONO_AVISO[aviso.tipo];
+  const destino = destinoAviso(aviso);
+  const contenido = (
+    <>
+      <Icono aria-hidden="true" strokeWidth={1.75} className="size-5 shrink-0 text-aviso" />
+      <span className={cn(tipografia.cuerpo, 'min-w-0 flex-1 text-tinta')}>
+        {textoAviso(aviso)}
+      </span>
+      {destino ? (
+        <ChevronRight
+          aria-hidden="true"
+          strokeWidth={1.75}
+          className="size-5 shrink-0 text-texto-secundario"
+        />
+      ) : null}
+    </>
+  );
+  const clases = 'flex min-h-11 items-center gap-3 px-4 py-2';
+  return (
+    <li className="border-b border-borde last:border-b-0">
+      {destino ? (
+        <Link to={destino} className={cn(clases, 'hover:bg-fondo')}>
+          {contenido}
+        </Link>
+      ) : (
+        <div className={clases}>{contenido}</div>
+      )}
+    </li>
+  );
+}
+
+function Metrica({ etiqueta, valor }: { etiqueta: string; valor: string }) {
+  return (
+    <Card className="gap-1 py-4">
+      <CardContent>
+        <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{etiqueta}</p>
+        <p className={cn(tipografia.cifra, 'text-tinta')}>{valor}</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function Seccion({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <section className="grid content-start gap-2">
+      <h2 className={cn(tipografia.subtitulo, 'text-tinta')}>{titulo}</h2>
+      <Card className="gap-0 overflow-hidden py-0">{children}</Card>
+    </section>
+  );
+}
+
+function Metricas({ resumen, zonaHoraria }: { resumen: ResumenDia; zonaHoraria?: string }) {
+  return (
+    <>
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <Metrica etiqueta={r.metricas.citas} valor={String(resumen.citas.total)} />
+        <Metrica etiqueta={r.metricas.ingresos} valor={`$${resumen.ingresos}`} />
+        <Metrica etiqueta={r.metricas.ocupacion} valor={`${resumen.ocupacion}%`} />
+        <Metrica etiqueta={r.metricas.porAtender} valor={String(resumen.citas.porAtender)} />
+      </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Seccion titulo={r.avisos}>
+          {resumen.avisos.length === 0 ? (
+            <p className={cn(tipografia.cuerpo, 'px-4 py-3 text-texto-secundario')}>
+              {r.sinAvisos}
+            </p>
+          ) : (
+            <ul>
+              {resumen.avisos.map((aviso, i) => (
+                <FilaAviso
+                  key={`${aviso.tipo}-${aviso.membresiaId ?? aviso.barberoId ?? i}`}
+                  aviso={aviso}
+                />
+              ))}
+            </ul>
+          )}
+        </Seccion>
+        <Seccion titulo={r.proximas}>
+          {resumen.proximas.length === 0 ? (
+            <p className={cn(tipografia.cuerpo, 'px-4 py-3 text-texto-secundario')}>
+              {r.sinProximas}
+            </p>
+          ) : (
+            <ul>
+              {resumen.proximas.slice(0, 5).map((cita) => (
+                <li
+                  key={cita.id}
+                  className="flex items-center gap-3 border-b border-borde px-4 py-3 last:border-b-0"
+                >
+                  <span className={cn(tipografia.cuerpoFuerte, 'w-14 shrink-0 text-tinta')}>
+                    {zonaHoraria ? hora(cita.iniciaEn, zonaHoraria) : ''}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className={cn(tipografia.cuerpo, 'block truncate text-tinta')}>
+                      {cita.cliente.nombre ?? r.sinNombre}
+                    </span>
+                    <span
+                      className={cn(tipografia.textoChico, 'block truncate text-texto-secundario')}
+                    >
+                      {cita.servicio.nombre} · {cita.barbero.nombreVisible}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Seccion>
+      </div>
+    </>
+  );
+}
+
+export function Resumen() {
+  const { perfil } = useSesion();
+  const { barberiaId } = useBarberiaActiva();
+  const navegar = useNavigate();
+  const configuracion = useConfiguracion();
+  const resumen = useResumen();
+  const zonaHoraria = useBarberiaGestion().data?.zonaHoraria;
+  const titulo = textos.inicio.saludo(perfil?.nombre ?? '');
+
+  const reintentar = () => {
+    void configuracion.refetch();
+    void resumen.refetch();
+  };
+
+  let cuerpo: React.ReactNode;
+  if (configuracion.isError || resumen.isError) {
+    cuerpo = (
+      <EstadoError mensaje={t.error} textoReintentar={t.reintentar} alReintentar={reintentar} />
+    );
+  } else if (!configuracion.data || !resumen.data || !barberiaId) {
+    cuerpo = (
+      <div className="grid gap-4" aria-hidden="true">
+        <Skeleton className="h-28 w-full" />
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className="h-24 w-full" />
+          ))}
+        </div>
+        <Skeleton className="h-48 w-full" />
+      </div>
+    );
+  } else {
+    const publicada = configuracion.data.publicada;
+    cuerpo = (
+      <>
+        <TarjetaConfiguracion configuracion={configuracion.data} barberiaId={barberiaId} />
+        {resumen.data.citas.total === 0 ? (
+          <EstadoVacio
+            icono={CalendarX}
+            texto={r.vacio}
+            textoAccion={publicada ? r.verHorarios : r.completarConfiguracion}
+            alAccion={() => void navegar(publicada ? '/horarios' : '/configurar')}
+          />
+        ) : (
+          <Metricas resumen={resumen.data} zonaHoraria={zonaHoraria} />
+        )}
+      </>
+    );
+  }
+
+  return (
+    <Pagina titulo={titulo} ancho="ancho">
+      {cuerpo}
+    </Pagina>
+  );
+}

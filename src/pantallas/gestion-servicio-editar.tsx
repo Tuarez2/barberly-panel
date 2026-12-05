@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useParams } from 'react-router';
 
+import { invalidarPanel } from '@/api/panel';
 import { claveBarberia } from '@/api/barberias';
 import type { ServicioGestion } from '@/api/contrato';
 import {
@@ -80,10 +81,10 @@ function useActualizarServicio(barberiaId: string) {
       (actuales) => actuales?.map((servicio) => (servicio.id === editado.id ? editado : servicio)),
     );
     if (cambioActivo) {
-      await clienteConsultas.invalidateQueries({
-        queryKey: claveBarberia(barberiaId),
-        exact: true,
-      });
+      await Promise.all([
+        clienteConsultas.invalidateQueries({ queryKey: claveBarberia(barberiaId), exact: true }),
+        invalidarPanel(clienteConsultas, barberiaId),
+      ]);
     }
   };
 }

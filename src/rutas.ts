@@ -22,8 +22,9 @@ import { GestionServicioNuevo } from '@/pantallas/gestion-servicio-nuevo';
 import { GestionServicios } from '@/pantallas/gestion-servicios';
 import { NoEncontrada } from '@/pantallas/no-encontrada';
 import { IniciarSesion } from '@/pantallas/iniciar-sesion';
-import { Inicio } from '@/pantallas/inicio';
+import { Configurar } from '@/pantallas/configurar';
 import { EliminarCuenta, Privacidad, Terminos } from '@/pantallas/paginas-legales';
+import { Resumen } from '@/pantallas/resumen';
 import { RecuperarClave } from '@/pantallas/recuperar-clave';
 import { Registro } from '@/pantallas/registro';
 import { RegistrarBarberia } from '@/pantallas/registrar-barberia';
@@ -51,7 +52,7 @@ function migas(texto: string, ruta?: string, actual?: string) {
 
 // Rutas viejas /gestion/* y /perfil/editar: redirigen con `replace` y conservan los parametros.
 const REDIRECCIONES: [string, string][] = [
-  ['/gestion', '/resumen'],
+  ['/gestion', '/configurar'],
   ['/gestion/datos', '/barberia'],
   ['/gestion/servicios', '/servicios'],
   ['/gestion/servicios/nuevo', '/servicios/nuevo'],
@@ -112,7 +113,8 @@ export const rutas: RouteObject[] = [
           {
             Component: MarcoPanel,
             children: [
-              { path: '/resumen', Component: Inicio },
+              { path: '/resumen', Component: Resumen },
+              { path: '/configurar', Component: Configurar },
               { path: '/barberia', Component: GestionDatos, handle: migas(m.barberia) },
               { path: '/servicios', Component: GestionServicios, handle: migas(m.servicios) },
               {
