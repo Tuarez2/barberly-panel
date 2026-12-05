@@ -1,0 +1,239 @@
+// Resumen y Configura tu barbería (PNL-02, PNL-03, ADM-13, RN-37).
+import { fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { conSesionGuardada, json, membresia, perfilCon } from '@/pruebas/api-falsa';
+import { renderizarPanel, rutaActual } from '@/pruebas/renderizar';
+
+const corteFino = membresia('PROPIETARIO', 'Corte Fino', 1);
+const propietario = perfilCon([corteFino]);
+const ID = corteFino.barberia.id;
+const MEMBRESIA_INVITADA = '6f1c2a40-0000-4000-8000-000000000999';
+
+const CODIGOS = [
+  'DATOS',
+  'SERVICIOS',
+  'HORARIO',
+  'EQUIPO',
+  'HORARIO_BARBEROS',
+  'PORTADA',
+  'UBICACION',
+] as const;
+
+function configuracion(completos: string[], publicada = false) {
+  const requeridos = ['DATOS', 'SERVICIOS', 'HORARIO', 'EQUIPO'];
+  return {
+    publicada,
+    activo: true,
+    progreso: {
+      completos: requeridos.filter((c) => completos.includes(c)).length,
+      total: 4,
+    },
+    pasos: CODIGOS.map((codigo) => ({
+      codigo,
+      requerido: requeridos.includes(codigo),
+      completo: completos.includes(codigo),
+      ...(codigo === 'HORARIO_BARBEROS' ? { cantidad: 2 } : {}),
+    })),
+  };
+}
+
+const sinCitas = {
+  fecha: '2026-12-05',
+  citas: { total: 0, completadas: 0, porAtender: 0, canceladas: 0, ausentes: 0 },
+  ingresos: '0.00',
+  ocupacion: 0,
+  proximas: [],
+  avisos: [],
+};
+
+const conCitas = {
+  fecha: '2026-12-05',
+  citas: { total: 3, completadas: 2, porAtender: 1, canceladas: 0, ausentes: 0 },
+  ingresos: '25.00',
+  ocupacion: 40,
+  proximas: [
+    {
+      id: '6f1c2a40-0000-4000-8000-000000000801',
+      estado: 'CONFIRMADA',
+      // 20:30 UTC = 15:30 en Guayaquil (UTC-5).
+      iniciaEn: '2026-12-05T20:30:00.000Z',
+      terminaEn: '2026-12-05T21:00:00.000Z',
+      pendienteDeCierre: false,
+      cliente: { nombre: 'Luis Mora', telefono: null },
+      servicio: { id: '6f1c2a40-0000-4000-8000-000000000601', nombre: 'Corte clásico' },
+      barbero: { id: '6f1c2a40-0000-4000-8000-000000000501', nombreVisible: 'Marco' },
+    },
+  ],
+  avisos: [
+    { tipo: 'INVITACION_PENDIENTE', cantidad: 1, nombre: 'Pedro', membresiaId: MEMBRESIA_INVITADA },
+    { tipo: 'BARBERO_SIN_HORARIO', cantidad: 1, nombre: 'Marco' },
+    { tipo: 'CITAS_SIN_CERRAR', cantidad: 2, nombre: 'Marco' },
+  ],
+};
+
+function abrir(ruta: string, config: unknown, resumen: unknown = sinCitas) {
+  const api = conSesionGuardada(propietario);
+  api.responder(`GET /barberias/${ID}/configuracion`, () => json({ datos: config }));
+  api.responder(`GET /barberias/${ID}/resumen`, () => json({ datos: resumen }));
+  api.responder(`GET /barberias/${ID}`, () =>
+    json({ datos: { id: ID, zonaHoraria: 'America/Guayaquil', publicada: false } }),
+  );
+  return { api, ...renderizarPanel(ruta) };
+}
+
+beforeEach(() => localStorage.clear());
+afterEach(() => vi.unstubAllGlobals());
+
+describe('Resumen (PNL-02, PNL-03)', () => {
+  it('barbería nueva: sin métricas, tarjeta destacada y vacío con Completar configuración', async () => {
+    const { enrutador } = abrir('/resumen', configuracion(['DATOS']));
+
+    const tarjeta = await screen.findByTestId('tarjeta-configuracion');
+    expect(tarjeta).toHaveClass('border-acento');
+    const barra = within(tarjeta).getByRole('progressbar');
+    expect(barra).toHaveAttribute('aria-valuenow', '1');
+    expect(barra).toHaveAttribute('aria-valuemax', '4');
+    expect(within(tarjeta).getByRole('link', { name: 'Ver todo' })).toHaveAttribute(
+      'href',
+      '/configurar',
+    );
+    expect(within(tarjeta).getByRole('link', { name: 'Crear servicio' })).toHaveAttribute(
+      'href',
+      '/servicios/nuevo',
+    );
+
+    expect(screen.getByText('Aún no tienes citas hoy')).toBeInTheDocument();
+    expect(screen.queryByText('Citas hoy')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ingresos hoy')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Completar configuración' }));
+    await screen.findByRole('heading', { name: 'Configura tu barbería' });
+    expect(rutaActual(enrutador)).toBe('/configurar');
+  });
+
+  it('publicada y sin citas: Ver horarios lleva a /horarios', async () => {
+    const todos = ['DATOS', 'SERVICIOS', 'HORARIO', 'EQUIPO'];
+    const { enrutador } = abrir('/resumen', configuracion(todos, true));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver horarios' }));
+    expect(rutaActual(enrutador)).toBe('/horarios');
+  });
+
+  it('PNL-02, RN-37: con citas muestra 4 métricas, ingresos $25.00 y próximas en hora local', async () => {
+    abrir('/resumen', configuracion(['DATOS']), conCitas);
+
+    expect(await screen.findByText('Citas hoy')).toBeInTheDocument();
+    expect(screen.getByText('$25.00')).toBeInTheDocument();
+    expect(screen.getByText('40%')).toBeInTheDocument();
+    expect(screen.getByText('Por atender')).toBeInTheDocument();
+    expect(screen.queryByText('Aún no tienes citas hoy')).not.toBeInTheDocument();
+
+    expect(await screen.findByText('15:30')).toBeInTheDocument();
+    expect(screen.getByText('Luis Mora')).toBeInTheDocument();
+    expect(screen.getByText('Corte clásico · Marco')).toBeInTheDocument();
+  });
+
+  it('avisos: con enlace a Equipo y sin enlace las citas', async () => {
+    abrir('/resumen', configuracion(['DATOS']), conCitas);
+
+    const invitacion = await screen.findByRole('link', { name: /Invitación pendiente: Pedro/ });
+    expect(invitacion).toHaveAttribute('href', `/equipo/${MEMBRESIA_INVITADA}`);
+    expect(screen.getByRole('link', { name: /Marco no tiene horario propio/ })).toHaveAttribute(
+      'href',
+      '/equipo',
+    );
+    expect(screen.getByText('2 citas sin cerrar de Marco')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /citas sin cerrar/ })).not.toBeInTheDocument();
+  });
+
+  it('con los 4 pasos completos: Tu barbería es visible, se oculta y sigue oculta al recargar', async () => {
+    const todos = ['DATOS', 'SERVICIOS', 'HORARIO', 'EQUIPO'];
+    const primera = abrir('/resumen', configuracion(todos, true), conCitas);
+    expect(await screen.findByText('Tu barbería es visible')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ocultar' }));
+    expect(screen.queryByText('Tu barbería es visible')).not.toBeInTheDocument();
+    primera.unmount();
+
+    abrir('/resumen', configuracion(todos, true), conCitas);
+    await screen.findByText('Citas hoy');
+    expect(screen.queryByText('Tu barbería es visible')).not.toBeInTheDocument();
+  });
+});
+
+describe('Configura tu barbería (PNL-03, ADM-13)', () => {
+  it('/configurar lista los 7 pasos con estado en texto y su botón', async () => {
+    abrir('/configurar', configuracion(['DATOS', 'HORARIO']));
+
+    const lista = await screen.findByRole('list', { name: 'Pasos de la configuración' });
+    expect(within(lista).getAllByRole('listitem')).toHaveLength(7);
+
+    const datos = screen.getByTestId('paso-DATOS');
+    expect(within(datos).getByText('Hecho')).toBeInTheDocument();
+    expect(within(datos).getByText('Requerido')).toBeInTheDocument();
+
+    const servicios = screen.getByTestId('paso-SERVICIOS');
+    expect(within(servicios).getByText('Pendiente')).toBeInTheDocument();
+    expect(within(servicios).getByRole('link', { name: 'Crear servicio' })).toHaveAttribute(
+      'href',
+      '/servicios/nuevo',
+    );
+
+    const horarioBarberos = screen.getByTestId('paso-HORARIO_BARBEROS');
+    expect(within(horarioBarberos).getByText('Opcional')).toBeInTheDocument();
+    expect(within(horarioBarberos).getByText(/2 barberos sin horario/)).toBeInTheDocument();
+    expect(within(horarioBarberos).getByRole('link')).toHaveAttribute('href', '/equipo');
+    expect(within(screen.getByTestId('paso-UBICACION')).getByRole('link')).toHaveAttribute(
+      'href',
+      '/barberia',
+    );
+  });
+
+  it('la insignia del menú cuenta los pasos requeridos pendientes y se oculta en 0', async () => {
+    const primera = abrir('/configurar', configuracion(['DATOS']));
+    expect(await screen.findByLabelText('3 pasos pendientes')).toBeInTheDocument();
+    primera.unmount();
+
+    abrir('/configurar', configuracion(['DATOS', 'SERVICIOS', 'HORARIO', 'EQUIPO'], true));
+    await screen.findByTestId('paso-DATOS');
+    expect(screen.queryByLabelText(/pasos? pendientes?/)).not.toBeInTheDocument();
+  });
+
+  it('el estado de publicación se pide de nuevo al guardar un servicio', async () => {
+    const api = conSesionGuardada(propietario);
+    const claveConfig = `GET /barberias/${ID}/configuracion`;
+    api.responder(
+      claveConfig,
+      () => json({ datos: configuracion(['DATOS']) }),
+      () => json({ datos: configuracion(['DATOS', 'SERVICIOS']) }),
+    );
+    api.responder(`GET /barberias/${ID}/resumen`, () => json({ datos: sinCitas }));
+    api.responder(`GET /barberias/${ID}`, () => json({ datos: { id: ID, publicada: false } }));
+    api.responder(`GET /barberias/${ID}/servicios`, () => json({ datos: [], meta: { total: 0 } }));
+    api.responder(`POST /barberias/${ID}/servicios`, () =>
+      json(
+        {
+          datos: {
+            id: '6f1c2a40-0000-4000-8000-000000000601',
+            nombre: 'Corte',
+            descripcion: null,
+            etiquetasEstilo: [],
+            precio: '10.00',
+            duracionMinutos: 30,
+            activo: true,
+          },
+        },
+        201,
+      ),
+    );
+    renderizarPanel('/servicios/nuevo');
+
+    await screen.findByLabelText('3 pasos pendientes');
+    fireEvent.change(await screen.findByLabelText('Nombre'), { target: { value: 'Corte' } });
+    fireEvent.change(screen.getByLabelText('Precio (USD)'), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText('Duración'), { target: { value: '30' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Guardar' })[0]!);
+
+    expect(await screen.findByLabelText('2 pasos pendientes')).toBeInTheDocument();
+    expect(api.solicitudes(claveConfig)).toHaveLength(2);
+  });
+});

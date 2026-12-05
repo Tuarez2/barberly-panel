@@ -26,13 +26,14 @@ describe('Editar perfil (AUT-05)', () => {
     );
     const { enrutador } = renderizarPanel('/');
 
-    fireEvent.click(await screen.findByRole('link', { name: 'Editar perfil' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Perfil' }));
     await screen.findByRole('heading', { name: 'Editar perfil' });
-    expect(rutaActual(enrutador)).toBe('/perfil/editar');
+    expect(rutaActual(enrutador)).toBe('/perfil');
     expect(screen.getByLabelText('Nombre')).toHaveValue('Ana Pérez');
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
 
     escribir('Teléfono', '099 123 4568');
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Guardar' })[0]!);
 
     expect(await screen.findByText('Tus datos se actualizaron.')).toBeInTheDocument();
     expect(api.solicitudes('PATCH /usuarios/yo')[0]?.cuerpo).toEqual({
@@ -45,12 +46,12 @@ describe('Editar perfil (AUT-05)', () => {
 
   it('AUT-05: valida nombre y telefono con las reglas del registro', async () => {
     const api = conSesionGuardada(propietario);
-    renderizarPanel('/perfil/editar');
+    renderizarPanel('/perfil');
 
     await screen.findByRole('heading', { name: 'Editar perfil' });
     escribir('Nombre', 'A');
     escribir('Teléfono', '12');
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Guardar' })[0]!);
 
     expect(
       await screen.findByText('El nombre debe tener al menos 2 caracteres'),
@@ -59,9 +60,9 @@ describe('Editar perfil (AUT-05)', () => {
     expect(api.solicitudes('PATCH /usuarios/yo')).toHaveLength(0);
   });
 
-  it('HU-AUT-02: un usuario sin membresia PROPIETARIO no llega a /perfil/editar', async () => {
+  it('HU-AUT-02: un usuario sin membresia PROPIETARIO no llega a /perfil', async () => {
     conSesionGuardada(perfilCon([membresia('BARBERO', 'Corte Fino', 1)]));
-    const { enrutador } = renderizarPanel('/perfil/editar');
+    const { enrutador } = renderizarPanel('/perfil');
 
     await screen.findByRole('heading', { name: 'Este panel es para propietarios' });
     expect(rutaActual(enrutador)).toBe('/sin-acceso');
@@ -69,12 +70,12 @@ describe('Editar perfil (AUT-05)', () => {
 });
 
 describe('Cambiar contraseña retirado (AUT-06, D-40)', () => {
-  it('D-40: / ya no ofrece cambiar la contraseña y /perfil/clave lleva a /', async () => {
+  it('D-40: / ya no ofrece cambiar la contraseña y /perfil/clave es una ruta desconocida (404)', async () => {
     conSesionGuardada(propietario);
     const { enrutador } = renderizarPanel('/perfil/clave');
 
-    await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
-    expect(rutaActual(enrutador)).toBe('/');
+    expect(await screen.findByText('No encontramos esta página.')).toBeInTheDocument();
+    expect(rutaActual(enrutador)).toBe('/perfil/clave');
     expect(screen.queryByRole('link', { name: 'Cambiar contraseña' })).not.toBeInTheDocument();
   });
 });
@@ -84,7 +85,7 @@ describe('Completa tu perfil (D-40, AUT-05)', () => {
 
   it('D-40: con perfilCompleto falso ninguna ruta de administracion se abre', async () => {
     const api = conSesionGuardada(incompleto);
-    const { enrutador } = renderizarPanel('/perfil/editar');
+    const { enrutador } = renderizarPanel('/perfil');
 
     await screen.findByRole('heading', { name: 'Completa tu perfil' });
     expect(rutaActual(enrutador)).toBe('/completar-perfil');
@@ -103,7 +104,7 @@ describe('Completa tu perfil (D-40, AUT-05)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
 
     await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
-    expect(rutaActual(enrutador)).toBe('/');
+    expect(rutaActual(enrutador)).toBe('/resumen');
     const [solicitud] = api.solicitudes('PATCH /usuarios/yo');
     expect(solicitud?.cuerpo).toEqual({ nombre: 'Ana Pérez', telefono: '+593991234567' });
     expect(solicitud?.autorizacion).toBe('Bearer acceso-nuevo');
@@ -148,7 +149,7 @@ describe('Completa tu perfil (D-40, AUT-05)', () => {
     const { enrutador } = renderizarPanel('/completar-perfil');
 
     await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
-    expect(rutaActual(enrutador)).toBe('/');
+    expect(rutaActual(enrutador)).toBe('/resumen');
   });
 
   it('sin sesion, /completar-perfil lleva a /iniciar-sesion', async () => {

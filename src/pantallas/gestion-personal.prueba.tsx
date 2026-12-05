@@ -119,6 +119,13 @@ const horarioGeneralLunes: HorarioAtencion = {
   finPausa: '14:00',
 };
 
+// SelectorHora: se escribe la hora y se confirma al salir del campo.
+function cambiarHora(etiqueta: string, valor: string) {
+  const campo = screen.getByLabelText(etiqueta);
+  fireEvent.change(campo, { target: { value: valor } });
+  fireEvent.blur(campo);
+}
+
 function configurarBase(
   personal: ElementoPersonal[] = personalBase,
   horarios: HorarioAtencion[] = [horarioGeneralLunes],
@@ -140,25 +147,60 @@ function configurarBase(
 }
 
 describe('Personal e invitaciones del panel (ADM-04, D-10)', () => {
-  it('ADM-04: desde Gestion abre Personal agrupado por activos, invitados e inactivos', async () => {
+  it('ADM-04: desde el menu abre Equipo en una tabla con foto, rol, estado, servicios y citas', async () => {
     configurarBase();
-    const { enrutador } = renderizarPanel('/gestion');
+    const { enrutador } = renderizarPanel('/resumen');
 
-    fireEvent.click(await screen.findByRole('link', { name: /Personal/ }));
-    await screen.findByRole('heading', { name: 'Personal' });
-    expect(rutaActual(enrutador)).toBe('/gestion/personal');
+    fireEvent.click(await screen.findByRole('link', { name: 'Equipo' }));
+    await screen.findByRole('heading', { name: 'Equipo' });
+    expect(rutaActual(enrutador)).toBe('/equipo');
+    expect(screen.getByRole('link', { name: 'Invitar' })).toHaveAttribute(
+      'href',
+      '/equipo/invitar',
+    );
 
-    const activos = await screen.findByRole('region', { name: 'Activos' });
-    expect(within(activos).getByText('Ana Pérez')).toBeInTheDocument();
-    expect(within(activos).getByText('Carlos')).toBeInTheDocument();
-    expect(within(activos).getByText(/1 servicio · 2 citas futuras/)).toBeInTheDocument();
+    const tabla = await screen.findByRole('table');
+    const carlos = within(tabla).getByRole('row', { name: /Carlos/ });
+    expect(within(carlos).getByRole('link', { name: 'Carlos' })).toHaveAttribute(
+      'href',
+      `/equipo/${MEMBRESIA_CARLOS}`,
+    );
+    expect(within(carlos).getByText('Barbero')).toBeInTheDocument();
+    expect(within(carlos).getByText('Activo')).toBeInTheDocument();
+    expect(within(carlos).getByText('1')).toBeInTheDocument();
+    expect(within(carlos).getByText('2')).toBeInTheDocument();
 
-    const invitados = screen.getByRole('region', { name: 'Invitaciones pendientes' });
-    expect(within(invitados).getByText('Diego Ruiz')).toBeInTheDocument();
+    const diego = within(tabla).getByRole('row', { name: /Diego Ruiz/ });
+    expect(within(diego).getByText('Invitado')).toBeInTheDocument();
+    const mario = within(tabla).getByRole('row', { name: /Mario/ });
+    expect(within(mario).getByText('Inactivo')).toBeInTheDocument();
+    expect(within(tabla).getByText('Ernesto Cruz')).toBeInTheDocument();
+  });
 
-    const inactivos = screen.getByRole('region', { name: 'Inactivos' });
-    expect(within(inactivos).getByText('Mario')).toBeInTheDocument();
-    expect(within(inactivos).getByText('Ernesto Cruz')).toBeInTheDocument();
+  it('PNL-01: sin personal muestra el vacio con Invitar barbero', async () => {
+    configurarBase([]);
+    const { enrutador } = renderizarPanel('/equipo');
+
+    expect(await screen.findByText('Aún no hay barberos')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Invitar' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Invitar barbero' }));
+    await screen.findByRole('heading', { name: 'Invitar barbero' });
+    expect(rutaActual(enrutador)).toBe('/equipo/invitar');
+  });
+
+  it('pagina con botones de icono con nombre accesible', async () => {
+    const api = configurarBase();
+    api.responder(
+      GET_PERSONAL,
+      () => json({ datos: personalBase, meta: { pagina: 1, limite: 5, total: 7 } }),
+      () => json({ datos: [personalBase[1]!], meta: { pagina: 2, limite: 5, total: 7 } }),
+    );
+    renderizarPanel('/equipo');
+
+    expect(await screen.findByText('Página 1 de 2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Página anterior' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
+    expect(await screen.findByText('Página 2 de 2')).toBeInTheDocument();
   });
 
   it('muestra error y permite reintentar cuando falla la carga de personal', async () => {
@@ -166,7 +208,7 @@ describe('Personal e invitaciones del panel (ADM-04, D-10)', () => {
     api.responder(GET_PERSONAL, sinRed, () =>
       json({ datos: personalBase, meta: { pagina: 1, limite: 50, total: personalBase.length } }),
     );
-    renderizarPanel('/gestion/personal');
+    renderizarPanel('/equipo');
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/No pudimos cargar el personal/);
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
@@ -176,7 +218,7 @@ describe('Personal e invitaciones del panel (ADM-04, D-10)', () => {
   it('HU-ADM-03, D-45: valida el correo, envia invitacion y vuelve a Personal con aviso neutro', async () => {
     const api = configurarBase();
     api.responder(POST_INVITAR, () => json({ datos: { correo: 'nuevo@correo.com' } }, 201));
-    const { enrutador } = renderizarPanel('/gestion/personal/invitar');
+    const { enrutador } = renderizarPanel('/equipo/invitar');
 
     const enviar = await screen.findByRole('button', { name: 'Enviar invitación' });
     fireEvent.change(screen.getByLabelText('Correo electrónico'), {
@@ -191,8 +233,8 @@ describe('Personal e invitaciones del panel (ADM-04, D-10)', () => {
     });
     fireEvent.click(enviar);
 
-    await screen.findByRole('heading', { name: 'Personal' });
-    expect(rutaActual(enrutador)).toBe('/gestion/personal');
+    await screen.findByRole('heading', { name: 'Equipo' });
+    expect(rutaActual(enrutador)).toBe('/equipo');
     expect(api.solicitudes(POST_INVITAR)[0]?.cuerpo).toEqual({ correo: 'nuevo@correo.com' });
     expect(
       screen.getByText(/Registramos la invitación para nuevo@correo\.com/),
@@ -202,7 +244,7 @@ describe('Personal e invitaciones del panel (ADM-04, D-10)', () => {
   it('D-15: muestra DEMASIADAS_SOLICITUDES al superar el limite de invitaciones', async () => {
     const api = configurarBase();
     api.responder(POST_INVITAR, () => errorApi('DEMASIADAS_SOLICITUDES', 429));
-    renderizarPanel('/gestion/personal/invitar');
+    renderizarPanel('/equipo/invitar');
 
     fireEvent.change(await screen.findByLabelText('Correo electrónico'), {
       target: { value: 'nuevo@correo.com' },
@@ -230,17 +272,20 @@ describe('Detalle de personal, servicios, foto y estado (ADM-03, ADM-04, ADM-12,
         },
       }),
     );
-    renderizarPanel(`/gestion/personal/${MEMBRESIA_CARLOS}`);
+    renderizarPanel(`/equipo/${MEMBRESIA_CARLOS}`);
 
     expect(await screen.findByText('Tiene 2 citas futuras agendadas.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /citas/i })).not.toBeInTheDocument();
 
+    expect(
+      screen.getByRole('switch', { name: 'Puede editar su horario desde la app' }),
+    ).not.toBeChecked();
     fireEvent.change(screen.getByLabelText('Nombre visible'), {
       target: { value: 'Carlos M.' },
     });
-    fireEvent.click(screen.getByLabelText('Puede editar su horario desde la app'));
+    fireEvent.click(screen.getByRole('switch', { name: 'Puede editar su horario desde la app' }));
     fireEvent.click(screen.getByRole('button', { name: /Barba/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
 
     expect(await screen.findByText('Los cambios del barbero se guardaron.')).toBeInTheDocument();
     expect(api.solicitudes(patchRuta)[0]?.cuerpo).toEqual({
@@ -274,7 +319,7 @@ describe('Detalle de personal, servicios, foto y estado (ADM-03, ADM-04, ADM-12,
       json({ datos: { urlFoto: 'http://api.prueba/archivos/carlos.jpg' } }),
     );
     api.responder(borrarRuta, () => new Response(null, { status: 204 }));
-    renderizarPanel(`/gestion/personal/${MEMBRESIA_CARLOS}`);
+    renderizarPanel(`/equipo/${MEMBRESIA_CARLOS}`);
 
     const entrada = await screen.findByLabelText('Elegir foto del barbero');
     fireEvent.change(entrada, {
@@ -303,9 +348,13 @@ describe('Detalle de personal, servicios, foto y estado (ADM-03, ADM-04, ADM-12,
         { id: 'c2', iniciaEn: '2026-12-04T16:30:00.000Z' },
       ]),
     );
-    renderizarPanel(`/gestion/personal/${MEMBRESIA_CARLOS}`);
+    renderizarPanel(`/equipo/${MEMBRESIA_CARLOS}`);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Desactivar' }));
+    const dialogo = await screen.findByRole('alertdialog');
+    expect(dialogo).toHaveTextContent('¿Desactivar a Carlos?');
+    expect(dialogo).toHaveTextContent('Tiene 2 citas futuras');
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Sí, desactivar' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/citas futuras/);
     expect(screen.getByText('Citas futuras que impiden desactivar')).toBeInTheDocument();
     expect(await screen.findByText(/10:00/)).toBeInTheDocument();
@@ -316,13 +365,18 @@ describe('Detalle de personal, servicios, foto y estado (ADM-03, ADM-04, ADM-12,
     const patchRuta = `PATCH /barberias/${ID}/personal/${MEMBRESIA_PROP}`;
     const api = configurarBase();
     api.responder(patchRuta, () => errorApi('ULTIMO_PROPIETARIO', 409));
-    renderizarPanel(`/gestion/personal/${MEMBRESIA_PROP}`);
+    renderizarPanel(`/equipo/${MEMBRESIA_PROP}`);
 
     await screen.findByRole('heading', { name: 'Ana Pérez' });
     expect(screen.queryByLabelText('Nombre visible')).not.toBeInTheDocument();
     expect(screen.queryByText('Horario propio')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Desactivar' }));
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Sí, desactivar',
+      }),
+    );
     expect(await screen.findByRole('alert')).toHaveTextContent(/al menos un propietario activo/);
   });
 
@@ -332,9 +386,14 @@ describe('Detalle de personal, servicios, foto y estado (ADM-03, ADM-04, ADM-12,
     apiDiego.responder(patchDiego, () =>
       json({ datos: { ...personalBase[2], estado: 'INACTIVO' } }),
     );
-    const { unmount } = renderizarPanel(`/gestion/personal/${MEMBRESIA_DIEGO}`);
+    const { unmount } = renderizarPanel(`/equipo/${MEMBRESIA_DIEGO}`);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Cancelar invitación' }));
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Sí, cancelar invitación',
+      }),
+    );
     expect(await screen.findByText('Cancelamos la invitación.')).toBeInTheDocument();
     expect(apiDiego.solicitudes(patchDiego)[0]?.cuerpo).toEqual({ estado: 'INACTIVO' });
     unmount();
@@ -342,7 +401,7 @@ describe('Detalle de personal, servicios, foto y estado (ADM-03, ADM-04, ADM-12,
     const patchMario = `PATCH /barberias/${ID}/personal/${MEMBRESIA_MARIO}`;
     const apiMario = configurarBase();
     apiMario.responder(patchMario, () => json({ datos: { ...personalBase[3], estado: 'ACTIVO' } }));
-    const vistaMario = renderizarPanel(`/gestion/personal/${MEMBRESIA_MARIO}`);
+    const vistaMario = renderizarPanel(`/equipo/${MEMBRESIA_MARIO}`);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Reactivar' }));
     expect(await screen.findByText('La membresía volvió a estar activa.')).toBeInTheDocument();
@@ -350,10 +409,10 @@ describe('Detalle de personal, servicios, foto y estado (ADM-03, ADM-04, ADM-12,
     vistaMario.unmount();
 
     configurarBase();
-    renderizarPanel(`/gestion/personal/${MEMBRESIA_ERNESTO}`);
+    renderizarPanel(`/equipo/${MEMBRESIA_ERNESTO}`);
     expect(await screen.findByRole('link', { name: /Enviar nueva invitación/ })).toHaveAttribute(
       'href',
-      '/gestion/personal/invitar',
+      '/equipo/invitar',
     );
   });
 });
@@ -386,24 +445,24 @@ describe('Horario propio del barbero en el panel (ADM-06, D-31, D-44, Hueco 9)',
         },
       }),
     );
-    const { enrutador } = renderizarPanel(`/gestion/personal/${MEMBRESIA_CARLOS}`);
+    const { enrutador } = renderizarPanel(`/equipo/${MEMBRESIA_CARLOS}`);
 
     expect(await screen.findByText(/Aún no tiene horario propio/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('link', { name: 'Editar Lunes del barbero' }));
 
     await screen.findByRole('heading', { name: 'Carlos · Lunes' });
-    expect(rutaActual(enrutador)).toBe(`/gestion/personal/${MEMBRESIA_CARLOS}/horarios/lunes`);
+    expect(rutaActual(enrutador)).toBe(`/equipo/${MEMBRESIA_CARLOS}/horarios/lunes`);
     expect(
       screen.getByText(/Horario de la barbería este día: 09:00 – 18:00 · Pausa 13:00 – 14:00/),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByLabelText('Trabaja este día'));
-    fireEvent.change(screen.getByLabelText('Cierre'), { target: { value: '17:00' } });
-    fireEvent.click(screen.getByLabelText('Con pausa'));
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar horario' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Trabaja este día' }));
+    cambiarHora('Cierre', '17:00');
+    fireEvent.click(screen.getByRole('switch', { name: 'Con pausa' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
 
     await screen.findByRole('heading', { name: 'Carlos' });
-    expect(rutaActual(enrutador)).toBe(`/gestion/personal/${MEMBRESIA_CARLOS}`);
+    expect(rutaActual(enrutador)).toBe(`/equipo/${MEMBRESIA_CARLOS}`);
     expect(api.solicitudes(PUT_HORARIOS)[0]?.cuerpo).toEqual({
       barberoId: BARBERO_CARLOS,
       horarios: [
@@ -423,11 +482,11 @@ describe('Horario propio del barbero en el panel (ADM-06, D-31, D-44, Hueco 9)',
   it('RN-05: muestra FUERA_DE_HORARIO cuando el horario del barbero excede el de la barberia', async () => {
     const api = configurarBase(personalBase, [horarioGeneralLunes]);
     api.responder(PUT_HORARIOS, () => errorApi('FUERA_DE_HORARIO', 422));
-    renderizarPanel(`/gestion/personal/${MEMBRESIA_CARLOS}/horarios/lunes`);
+    renderizarPanel(`/equipo/${MEMBRESIA_CARLOS}/horarios/lunes`);
 
-    fireEvent.click(await screen.findByLabelText('Trabaja este día'));
-    fireEvent.change(screen.getByLabelText('Cierre'), { target: { value: '20:00' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar horario' }));
+    fireEvent.click(await screen.findByRole('switch', { name: 'Trabaja este día' }));
+    cambiarHora('Cierre', '20:00');
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       /fuera del horario de atención de la barbería/,

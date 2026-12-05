@@ -1,4 +1,4 @@
-// /gestion/personal/:membresiaId (ADM-03, ADM-04, ADM-12, RN-23, RN-25, D-06, D-08, D-31, D-44,
+// /equipo/:membresiaId (ADM-03, ADM-04, ADM-12, RN-23, RN-25, D-06, D-08, D-31, D-44,
 // nodo 18:1315): detalle de una persona del personal. Para barberos con perfil permite editar foto,
 // nombre visible, permiso de horario, servicios que ofrece y su horario propio por dia (Hueco 9 de
 // pantallas.md). Muestra el conteo `citasFuturas` y los conflictos de BARBERO_CON_CITAS (sin la
@@ -11,6 +11,7 @@ import { useForm } from 'react-hook-form';
 import { Link, useLocation, useParams } from 'react-router';
 import { z } from 'zod';
 
+import { invalidarPanel } from '@/api/panel';
 import { claveBarberia, portadaValida } from '@/api/barberias';
 import { ErrorApi } from '@/api/cliente';
 import {
@@ -31,13 +32,30 @@ import {
 } from '@/api/personal';
 import { useServiciosGestion } from '@/api/servicios';
 import { AvisoError } from '@/componentes/aviso-error';
-import { AvisoExito } from '@/componentes/aviso-exito';
+import { avisarExito } from '@/componentes/avisos';
+import { AyudaInfo } from '@/componentes/ayuda-info';
 import { CampoTexto } from '@/componentes/campo-texto';
+import { EstadoError } from '@/componentes/estado-error';
+import { GuardadoFormulario } from '@/componentes/guardado-formulario';
+import { Pagina } from '@/componentes/pagina';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/componentes/ui/alert-dialog';
+import { Badge } from '@/componentes/ui/badge';
 import { Button } from '@/componentes/ui/button';
+import { Card, CardContent } from '@/componentes/ui/card';
+import { Skeleton } from '@/componentes/ui/skeleton';
+import { Switch } from '@/componentes/ui/switch';
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -46,7 +64,6 @@ import {
 import { DIAS, estadoGuardadoHorario, resumenDia } from '@/pantallas/gestion-horario-esquema';
 import { CargaHorarios, CitasAfectadas, ErrorHorarios } from '@/pantallas/gestion-horarios';
 import { CargaPersonal, ErrorPersonal } from '@/pantallas/gestion-personal';
-import { CargaServicios, EncabezadoServicios, ErrorServicios } from '@/pantallas/gestion-servicios';
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
@@ -60,9 +77,9 @@ import { cn } from '@/utilidades/cn';
 
 const t = textos.detallePersonal;
 const tPersonal = textos.personal;
-const claseCasilla = 'mt-0.5 size-5 shrink-0 cursor-pointer accent-primario';
 
-type Aviso = { tipo: 'exito' | 'error'; mensaje: string } | null;
+// Los exitos van en aviso breve; los errores quedan junto a lo que se intento.
+type Aviso = { tipo: 'error'; mensaje: string } | null;
 
 const esquemaPerfilBarbero = z.object({
   nombreVisible: esquemaNombreVisible,
@@ -118,7 +135,7 @@ function FotoBarbero({
     mutationFn: (imagen: File) => subirFotoBarbero(barberiaId, barbero.id, imagen),
     onSuccess: async () => {
       await invalidar();
-      setAviso({ tipo: 'exito', mensaje: t.fotoSubida });
+      avisarExito(t.fotoSubida);
     },
     onError: (error) => setAviso({ tipo: 'error', mensaje: mensajeFoto(error) }),
   });
@@ -127,7 +144,7 @@ function FotoBarbero({
     mutationFn: () => quitarFotoBarbero(barberiaId, barbero.id),
     onSuccess: async () => {
       await invalidar();
-      setAviso({ tipo: 'exito', mensaje: t.fotoQuitada });
+      avisarExito(t.fotoQuitada);
     },
     onError: (error) => setAviso({ tipo: 'error', mensaje: mensajeDeError(error) }),
   });
@@ -145,73 +162,74 @@ function FotoBarbero({
   };
 
   return (
-    <section
-      aria-labelledby="titulo-foto-barbero"
-      className="grid gap-3 rounded-tarjeta border border-borde bg-superficie p-6"
-    >
-      <h2 id="titulo-foto-barbero" className={cn(tipografia.subtitulo, 'text-tinta')}>
-        {t.foto}
-      </h2>
-      <div className="flex flex-wrap items-center gap-4">
-        {barbero.urlFoto ? (
-          <img
-            src={barbero.urlFoto}
-            alt={t.altFoto(barbero.nombreVisible)}
-            className="size-20 rounded-total border border-borde object-cover"
-          />
-        ) : (
-          <div className="flex size-20 items-center justify-center rounded-total border border-dashed border-borde bg-fondo text-texto-secundario">
-            <ImageOff aria-hidden="true" strokeWidth={1.75} className="size-6" />
-          </div>
-        )}
-        <div className="grid gap-2">
-          {barbero.urlFoto ? null : (
-            <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{t.sinFoto}</p>
+    <Card role="region" aria-labelledby="titulo-foto-barbero">
+      <CardContent className="grid gap-3">
+        <h2
+          id="titulo-foto-barbero"
+          className={cn(tipografia.subtitulo, 'flex items-center gap-1 text-tinta')}
+        >
+          {t.foto}
+          <AyudaInfo aria-label={textos.ayuda(t.foto)}>{t.ayudaFoto}</AyudaInfo>
+        </h2>
+        <div className="flex flex-wrap items-center gap-4">
+          {barbero.urlFoto ? (
+            <img
+              src={barbero.urlFoto}
+              alt={t.altFoto(barbero.nombreVisible)}
+              className="size-20 rounded-total border border-borde object-cover"
+            />
+          ) : (
+            <div className="flex size-20 items-center justify-center rounded-total border border-dashed border-borde bg-fondo text-texto-secundario">
+              <ImageOff aria-hidden="true" strokeWidth={1.75} className="size-6" />
+            </div>
           )}
-          <input
-            ref={entrada}
-            type="file"
-            accept="image/jpeg,image/png"
-            aria-label={t.elegirFoto}
-            className="hidden"
-            onChange={(evento) => {
-              elegir(evento.target.files?.[0]);
-              evento.target.value = '';
-            }}
-          />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={ocupada}
-              aria-busy={subida.isPending}
-              onClick={() => entrada.current?.click()}
-            >
-              <ImageUp aria-hidden="true" strokeWidth={1.75} />
-              {subida.isPending ? t.subiendoFoto : barbero.urlFoto ? t.cambiarFoto : t.subirFoto}
-            </Button>
-            {barbero.urlFoto ? (
+          <div className="grid gap-2">
+            {barbero.urlFoto ? null : (
+              <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{t.sinFoto}</p>
+            )}
+            <input
+              ref={entrada}
+              type="file"
+              accept="image/jpeg,image/png"
+              aria-label={t.elegirFoto}
+              className="hidden"
+              onChange={(evento) => {
+                elegir(evento.target.files?.[0]);
+                evento.target.value = '';
+              }}
+            />
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 disabled={ocupada}
-                aria-busy={quitada.isPending}
-                onClick={() => {
-                  setAviso(null);
-                  quitada.mutate();
-                }}
+                aria-busy={subida.isPending}
+                onClick={() => entrada.current?.click()}
               >
-                <Trash2 aria-hidden="true" strokeWidth={1.75} />
-                {quitada.isPending ? t.quitandoFoto : t.quitarFoto}
+                <ImageUp aria-hidden="true" strokeWidth={1.75} />
+                {subida.isPending ? t.subiendoFoto : barbero.urlFoto ? t.cambiarFoto : t.subirFoto}
               </Button>
-            ) : null}
+              {barbero.urlFoto ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={ocupada}
+                  aria-busy={quitada.isPending}
+                  onClick={() => {
+                    setAviso(null);
+                    quitada.mutate();
+                  }}
+                >
+                  <Trash2 aria-hidden="true" strokeWidth={1.75} />
+                  {quitada.isPending ? t.quitandoFoto : t.quitarFoto}
+                </Button>
+              ) : null}
+            </div>
           </div>
-          <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{t.ayudaFoto}</p>
         </div>
-      </div>
-      {aviso?.tipo === 'error' ? <AvisoError mensaje={aviso.mensaje} /> : null}
-      {aviso?.tipo === 'exito' ? <AvisoExito mensaje={aviso.mensaje} /> : null}
-    </section>
+        {aviso ? <AvisoError mensaje={aviso.mensaje} /> : null}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -252,8 +270,9 @@ function FormularioPerfilBarbero({
         clienteConsultas.invalidateQueries({ queryKey: clavePersonal(barberiaId) }),
         clienteConsultas.invalidateQueries({ queryKey: clavePersonalHorarios(barberiaId) }),
         clienteConsultas.invalidateQueries({ queryKey: claveBarberia(barberiaId), exact: true }),
+        invalidarPanel(clienteConsultas, barberiaId),
       ]);
-      setAviso({ tipo: 'exito', mensaje: t.guardado });
+      avisarExito(t.guardado);
     },
     onError: (error) => {
       const porCampo = erroresPorCampo(error);
@@ -277,120 +296,120 @@ function FormularioPerfilBarbero({
   };
 
   return (
-    <section
-      aria-labelledby="titulo-perfil-barbero"
-      className="grid gap-4 rounded-tarjeta border border-borde bg-superficie p-6"
-    >
-      <h2 id="titulo-perfil-barbero" className={cn(tipografia.subtitulo, 'text-tinta')}>
-        {t.perfilTitulo}
-      </h2>
-      <Form {...formulario}>
-        <form
-          noValidate
-          aria-label={t.perfilTitulo}
-          className="grid gap-4"
-          onSubmit={formulario.handleSubmit(enviar)}
-        >
-          {aviso?.tipo === 'error' ? <AvisoError mensaje={aviso.mensaje} /> : null}
-          {aviso?.tipo === 'exito' ? <AvisoExito mensaje={aviso.mensaje} /> : null}
-          <CampoTexto
-            control={formulario.control}
-            nombre="nombreVisible"
-            etiqueta={t.nombreVisible}
-            ayuda={t.ayudaNombreVisible}
-          />
-          <FormField
-            control={formulario.control}
-            name="puedeEditarHorario"
-            render={({ field: { value, onChange, ...campo } }) => (
-              <FormItem className="flex items-start gap-3">
-                <FormControl>
-                  <input
-                    {...campo}
-                    type="checkbox"
-                    checked={value}
-                    onChange={(evento) => onChange(evento.target.checked)}
-                    className={claseCasilla}
-                  />
-                </FormControl>
-                <div className="grid gap-1">
+    <Card role="region" aria-labelledby="titulo-perfil-barbero">
+      <CardContent className="grid gap-4">
+        <h2 id="titulo-perfil-barbero" className={cn(tipografia.subtitulo, 'text-tinta')}>
+          {t.perfilTitulo}
+        </h2>
+        <Form {...formulario}>
+          <form
+            noValidate
+            aria-label={t.perfilTitulo}
+            className="grid gap-4"
+            onSubmit={formulario.handleSubmit(enviar)}
+          >
+            {aviso ? <AvisoError mensaje={aviso.mensaje} /> : null}
+            <CampoTexto
+              control={formulario.control}
+              nombre="nombreVisible"
+              etiqueta={t.nombreVisible}
+              info={t.ayudaNombreVisible}
+            />
+            <FormField
+              control={formulario.control}
+              name="puedeEditarHorario"
+              render={({ field: { value, onChange, ...campo } }) => (
+                <FormItem className="flex flex-row items-center gap-3">
+                  <FormControl>
+                    <Switch {...campo} checked={value} onCheckedChange={onChange} />
+                  </FormControl>
                   <FormLabel className="cursor-pointer">{t.puedeEditarHorario}</FormLabel>
-                  <FormDescription>{t.ayudaPuedeEditarHorario}</FormDescription>
-                </div>
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={formulario.control}
-            name="serviciosIds"
-            render={({ field }) => {
-              const elegidos: readonly string[] = field.value ?? [];
-              const alternar = (servicioId: string) =>
-                field.onChange(
-                  servicios
-                    .map((servicio) => servicio.id)
-                    .filter((otro) =>
-                      otro === servicioId
-                        ? !elegidos.includes(servicioId)
-                        : elegidos.includes(otro),
-                    ),
-                );
-              return (
-                <FormItem>
-                  <fieldset className="grid gap-2">
-                    <legend className={cn(tipografia.textoChico, 'mb-2 font-semibold text-tinta')}>
-                      {t.servicios}
-                    </legend>
-                    {servicios.length === 0 ? (
-                      <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
-                        {t.sinServiciosCatalogo}
-                      </p>
-                    ) : (
-                      <div className="flex flex-wrap gap-2">
-                        {servicios.map((servicio) => {
-                          const elegido = elegidos.includes(servicio.id);
-                          return (
-                            <button
-                              key={servicio.id}
-                              type="button"
-                              aria-pressed={elegido}
-                              onClick={() => alternar(servicio.id)}
-                              onBlur={field.onBlur}
-                              className={cn(
-                                tipografia.textoChico,
-                                'inline-flex cursor-pointer items-center gap-1.5 rounded-chico border px-3 py-1.5 transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                                elegido
-                                  ? 'border-tinta bg-tinta text-fondo'
-                                  : 'border-borde bg-fondo text-tinta hover:bg-superficie',
-                              )}
-                            >
-                              {elegido ? (
-                                <Check aria-hidden="true" strokeWidth={1.75} className="size-4" />
-                              ) : null}
-                              <span>{servicio.nombre}</span>
-                              {servicio.activo ? null : (
-                                <span className="opacity-75">({t.servicioInactivo})</span>
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </fieldset>
-                  <FormDescription>{t.ayudaServicios}</FormDescription>
-                  <FormMessage />
+                  <AyudaInfo aria-label={textos.ayuda(t.puedeEditarHorario)}>
+                    {t.ayudaPuedeEditarHorario}
+                  </AyudaInfo>
                 </FormItem>
-              );
-            }}
-          />
-          <div>
-            <Button type="submit" disabled={mutacion.isPending} aria-busy={mutacion.isPending}>
-              {mutacion.isPending ? t.guardando : t.guardar}
-            </Button>
-          </div>
-        </form>
-      </Form>
-    </section>
+              )}
+            />
+            <FormField
+              control={formulario.control}
+              name="serviciosIds"
+              render={({ field }) => {
+                const elegidos: readonly string[] = field.value ?? [];
+                const alternar = (servicioId: string) =>
+                  field.onChange(
+                    servicios
+                      .map((servicio) => servicio.id)
+                      .filter((otro) =>
+                        otro === servicioId
+                          ? !elegidos.includes(servicioId)
+                          : elegidos.includes(otro),
+                      ),
+                  );
+                return (
+                  <FormItem>
+                    <fieldset className="grid gap-2">
+                      <legend
+                        className={cn(
+                          tipografia.textoChico,
+                          'mb-2 flex items-center gap-1 font-semibold text-tinta',
+                        )}
+                      >
+                        {t.servicios}
+                        <AyudaInfo aria-label={textos.ayuda(t.servicios)}>
+                          {t.ayudaServicios}
+                        </AyudaInfo>
+                      </legend>
+                      {servicios.length === 0 ? (
+                        <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
+                          {t.sinServiciosCatalogo}
+                        </p>
+                      ) : (
+                        <div className="flex flex-wrap gap-2">
+                          {servicios.map((servicio) => {
+                            const elegido = elegidos.includes(servicio.id);
+                            return (
+                              <button
+                                key={servicio.id}
+                                type="button"
+                                aria-pressed={elegido}
+                                onClick={() => alternar(servicio.id)}
+                                onBlur={field.onBlur}
+                                className={cn(
+                                  tipografia.textoChico,
+                                  'inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-chico border px-3 py-1.5 transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                                  elegido
+                                    ? 'border-tinta bg-tinta text-fondo'
+                                    : 'border-borde bg-fondo text-tinta hover:bg-superficie',
+                                )}
+                              >
+                                {elegido ? (
+                                  <Check aria-hidden="true" strokeWidth={1.75} className="size-4" />
+                                ) : null}
+                                <span>{servicio.nombre}</span>
+                                {servicio.activo ? null : (
+                                  <span className="opacity-75">({t.servicioInactivo})</span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </fieldset>
+                    <FormMessage />
+                  </FormItem>
+                );
+              }}
+            />
+          </form>
+        </Form>
+        <GuardadoFormulario
+          hayCambios={formulario.formState.isDirty}
+          guardando={mutacion.isPending}
+          alDescartar={() => formulario.reset()}
+          alGuardar={() => void formulario.handleSubmit(enviar)()}
+        />
+      </CardContent>
+    </Card>
   );
 }
 
@@ -407,12 +426,13 @@ function HorarioPropio({
 
   return (
     <section aria-labelledby="titulo-horario-barbero" className="grid gap-3">
-      <div>
-        <h2 id="titulo-horario-barbero" className={cn(tipografia.subtitulo, 'text-tinta')}>
-          {t.horarioTitulo}
-        </h2>
-        <p className={cn(tipografia.textoChico, 'mt-1 text-texto-secundario')}>{t.horarioAyuda}</p>
-      </div>
+      <h2
+        id="titulo-horario-barbero"
+        className={cn(tipografia.subtitulo, 'flex items-center gap-1 text-tinta')}
+      >
+        {t.horarioTitulo}
+        <AyudaInfo aria-label={textos.ayuda(t.horarioTitulo)}>{t.horarioAyuda}</AyudaInfo>
+      </h2>
       {propias.length === 0 ? (
         <p className={cn(tipografia.cuerpo, 'text-aviso')}>{t.sinHorarioPropio}</p>
       ) : null}
@@ -422,7 +442,7 @@ function HorarioPropio({
           return (
             <li key={dia.slug}>
               <Link
-                to={`/gestion/personal/${membresiaId}/horarios/${dia.slug}`}
+                to={`/equipo/${membresiaId}/horarios/${dia.slug}`}
                 aria-label={t.editarDia(dia.nombre)}
                 className="flex items-center justify-between gap-4 px-1 py-4 transition-colors hover:bg-superficie"
               >
@@ -464,6 +484,7 @@ function EstadoMembresia({
   const zonaHoraria = useBarberiaGestion().data?.zonaHoraria;
   const [aviso, setAviso] = useState<Aviso>(null);
   const [conflictos, setConflictos] = useState<CitaConflictoPersonal[]>([]);
+  const [confirmar, setConfirmar] = useState(false);
 
   const mutacion = useMutation({
     mutationFn: (estado: 'ACTIVO' | 'INACTIVO') =>
@@ -474,6 +495,7 @@ function EstadoMembresia({
         clienteConsultas.invalidateQueries({ queryKey: clavePersonal(barberiaId) }),
         clienteConsultas.invalidateQueries({ queryKey: clavePersonalHorarios(barberiaId) }),
         clienteConsultas.invalidateQueries({ queryKey: claveBarberia(barberiaId), exact: true }),
+        invalidarPanel(clienteConsultas, barberiaId),
       ]);
       const mensaje =
         estado === 'ACTIVO'
@@ -481,7 +503,7 @@ function EstadoMembresia({
           : elemento.estado === 'INVITADO'
             ? t.invitacionCancelada
             : t.desactivado;
-      setAviso({ tipo: 'exito', mensaje });
+      avisarExito(mensaje);
     },
     onError: (error) => {
       setConflictos(citasEnConflictoPersonal(error));
@@ -495,103 +517,120 @@ function EstadoMembresia({
     mutacion.mutate(estado);
   };
 
+  const nombre = elemento.barbero?.nombreVisible ?? elemento.usuario.nombre;
   const mensajeActual =
-    elemento.estado === 'ACTIVO'
-      ? t.activoMensaje
+    elemento.estado === 'INACTIVO'
+      ? elemento.barbero !== null
+        ? t.inactivoConPerfilMensaje
+        : t.inactivoSinPerfilMensaje
       : elemento.estado === 'INVITADO'
         ? t.invitadoMensaje
-        : elemento.barbero !== null
-          ? t.inactivoConPerfilMensaje
-          : t.inactivoSinPerfilMensaje;
+        : null;
+  const invitado = elemento.estado === 'INVITADO';
+  const variante =
+    elemento.estado === 'ACTIVO' ? 'exito' : elemento.estado === 'INVITADO' ? 'aviso' : 'neutra';
 
   return (
-    <section
-      aria-labelledby="titulo-estado-membresia"
-      className="grid gap-3 rounded-tarjeta border border-borde bg-superficie p-6"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="titulo-estado-membresia" className={cn(tipografia.subtitulo, 'text-tinta')}>
-          {t.estadoTitulo}
-        </h2>
-        <span
-          className={cn(
-            tipografia.etiqueta,
-            'rounded-total border border-borde px-2.5 py-0.5 text-texto-secundario',
-          )}
-        >
-          {tPersonal.estados[elemento.estado]}
-        </span>
-      </div>
-      <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{mensajeActual}</p>
-      {aviso?.tipo === 'error' ? <AvisoError mensaje={aviso.mensaje} /> : null}
-      {aviso?.tipo === 'exito' ? <AvisoExito mensaje={aviso.mensaje} /> : null}
-      {conflictos.length > 0 ? (
-        <div className="grid gap-2 rounded-chico border border-aviso bg-fondo p-4">
-          <p className={cn(tipografia.textoChico, 'font-semibold text-aviso')}>
-            {t.citasConflictoTitulo}
-          </p>
-          {zonaHoraria ? (
-            <ul className="grid gap-1">
-              {conflictos.map((cita) => (
-                <li
-                  key={cita.id}
-                  className={cn(tipografia.textoChico, 'cifra text-tinta first-letter:uppercase')}
-                >
-                  {formatearCita(cita.iniciaEn, zonaHoraria)}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className={cn(tipografia.textoChico, 'text-texto-secundario')} role="status">
-              {textos.horarios.afectadasCargando}
-            </p>
-          )}
+    <Card role="region" aria-labelledby="titulo-estado-membresia">
+      <CardContent className="grid gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="titulo-estado-membresia" className={cn(tipografia.subtitulo, 'text-tinta')}>
+            {t.estadoTitulo}
+          </h2>
+          <Badge variant={variante}>{tPersonal.estados[elemento.estado]}</Badge>
         </div>
-      ) : null}
-      <div>
-        {elemento.estado === 'ACTIVO' ? (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={mutacion.isPending}
-            aria-busy={mutacion.isPending}
-            onClick={() => cambiarEstado('INACTIVO')}
-          >
-            {mutacion.isPending ? t.desactivando : t.desactivar}
-          </Button>
+        {mensajeActual ? (
+          <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{mensajeActual}</p>
         ) : null}
-        {elemento.estado === 'INVITADO' ? (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={mutacion.isPending}
-            aria-busy={mutacion.isPending}
-            onClick={() => cambiarEstado('INACTIVO')}
-          >
-            {mutacion.isPending ? t.cancelandoInvitacion : t.cancelarInvitacion}
-          </Button>
+        {aviso ? <AvisoError mensaje={aviso.mensaje} /> : null}
+        {conflictos.length > 0 ? (
+          <div className="grid gap-2 rounded-chico border border-aviso bg-fondo p-4">
+            <p className={cn(tipografia.textoChico, 'font-semibold text-aviso')}>
+              {t.citasConflictoTitulo}
+            </p>
+            {zonaHoraria ? (
+              <ul className="grid gap-1">
+                {conflictos.map((cita) => (
+                  <li
+                    key={cita.id}
+                    className={cn(tipografia.textoChico, 'cifra text-tinta first-letter:uppercase')}
+                  >
+                    {formatearCita(cita.iniciaEn, zonaHoraria)}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className={cn(tipografia.textoChico, 'text-texto-secundario')} role="status">
+                {textos.horarios.afectadasCargando}
+              </p>
+            )}
+          </div>
         ) : null}
-        {elemento.estado === 'INACTIVO' && elemento.barbero !== null ? (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={mutacion.isPending}
-            aria-busy={mutacion.isPending}
-            onClick={() => cambiarEstado('ACTIVO')}
-          >
-            {mutacion.isPending ? t.reactivando : t.reactivar}
-          </Button>
-        ) : null}
-        {elemento.estado === 'INACTIVO' && elemento.barbero === null ? (
-          <Button asChild variant="outline">
-            <Link to="/gestion/personal/invitar">
-              <UserPlus aria-hidden="true" strokeWidth={1.75} />
-              {t.irAInvitar}
-            </Link>
-          </Button>
-        ) : null}
-      </div>
-    </section>
+        <div>
+          {elemento.estado === 'ACTIVO' || invitado ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={mutacion.isPending}
+              aria-busy={mutacion.isPending}
+              onClick={() => {
+                setAviso(null);
+                setConflictos([]);
+                setConfirmar(true);
+              }}
+            >
+              {mutacion.isPending
+                ? invitado
+                  ? t.cancelandoInvitacion
+                  : t.desactivando
+                : invitado
+                  ? t.cancelarInvitacion
+                  : t.desactivar}
+            </Button>
+          ) : null}
+          {elemento.estado === 'INACTIVO' && elemento.barbero !== null ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={mutacion.isPending}
+              aria-busy={mutacion.isPending}
+              onClick={() => cambiarEstado('ACTIVO')}
+            >
+              {mutacion.isPending ? t.reactivando : t.reactivar}
+            </Button>
+          ) : null}
+          {elemento.estado === 'INACTIVO' && elemento.barbero === null ? (
+            <Button asChild variant="outline">
+              <Link to="/equipo/invitar">
+                <UserPlus aria-hidden="true" strokeWidth={1.75} />
+                {t.irAInvitar}
+              </Link>
+            </Button>
+          ) : null}
+        </div>
+      </CardContent>
+      <AlertDialog open={confirmar} onOpenChange={setConfirmar}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {invitado ? t.cancelarInvitacionTitulo : t.desactivarTitulo(nombre)}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {invitado ? t.cancelarInvitacionDescripcion : t.desactivarDescripcion}
+              {!invitado && elemento.citasFuturas > 0
+                ? ` ${t.desactivarCitas(elemento.citasFuturas)}`
+                : ''}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{textos.guardado.cancelar}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => cambiarEstado('INACTIVO')}>
+              {invitado ? t.cancelarInvitacionConfirmar : t.desactivarConfirmar}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </Card>
   );
 }
 
@@ -606,21 +645,15 @@ export function GestionPersonalDetalle() {
 
   const elemento = consultaPersonal.data?.datos.find((item) => item.membresiaId === membresiaId);
   const titulo = elemento ? (elemento.barbero?.nombreVisible ?? elemento.usuario.nombre) : t.titulo;
-  const subtitulo = elemento
-    ? `${tPersonal.roles[elemento.rol]} · ${elemento.usuario.correo}`
-    : t.subtitulo;
 
   return (
-    <div className="grid gap-6">
-      <EncabezadoServicios
-        volverA="/gestion/personal"
-        textoVolver={tPersonal.volver}
-        titulo={titulo}
-        subtitulo={subtitulo}
-      />
-      {guardadoHorario && guardadoHorario.citasAfectadas.length === 0 ? (
-        <AvisoExito mensaje={t.guardadoHorario(guardadoHorario.guardado)} />
-      ) : null}
+    <Pagina
+      titulo={titulo}
+      migas={[
+        { texto: textos.panel.equipo, ruta: '/equipo' },
+        { texto: elemento ? titulo : textos.migas.detalle },
+      ]}
+    >
       {guardadoHorario && guardadoHorario.citasAfectadas.length > 0 ? (
         <CitasAfectadas citas={guardadoHorario.citasAfectadas} />
       ) : null}
@@ -642,10 +675,11 @@ export function GestionPersonalDetalle() {
           {elemento.barbero ? (
             <>
               <FotoBarbero barberiaId={barberiaId} barbero={elemento.barbero} />
-              {consultaServicios.isPending ? <CargaServicios /> : null}
+              {consultaServicios.isPending ? <Skeleton className="h-48 w-full" /> : null}
               {consultaServicios.isError ? (
-                <ErrorServicios
-                  error={consultaServicios.error}
+                <EstadoError
+                  mensaje={`${textos.servicios.errorCarga} ${mensajeDeError(consultaServicios.error)}`}
+                  textoReintentar={textos.servicios.reintentar}
                   alReintentar={() => void consultaServicios.refetch()}
                 />
               ) : null}
@@ -677,6 +711,6 @@ export function GestionPersonalDetalle() {
           <EstadoMembresia barberiaId={barberiaId} elemento={elemento} />
         </div>
       ) : null}
-    </div>
+    </Pagina>
   );
 }

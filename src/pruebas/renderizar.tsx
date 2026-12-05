@@ -4,6 +4,7 @@ import { render } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
 import { crearClienteConsultas } from '@/api/cliente-consultas';
+import { Avisos } from '@/componentes/avisos';
 import { rutas } from '@/rutas';
 import { ProveedorSesion } from '@/sesion/proveedor-sesion';
 
@@ -18,6 +19,7 @@ export function renderizarPanel(ruta = '/') {
     <QueryClientProvider client={clienteConsultas}>
       <ProveedorSesion>
         <RouterProvider router={enrutador} />
+        <Avisos />
       </ProveedorSesion>
     </QueryClientProvider>,
   );

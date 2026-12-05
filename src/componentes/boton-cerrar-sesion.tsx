@@ -9,9 +9,11 @@ import { textos } from '@/textos';
 interface Props {
   variante?: 'default' | 'outline';
   className?: string;
+  // Solo el ícono (menú compacto); el nombre accesible se mantiene.
+  soloIcono?: boolean;
 }
 
-export function BotonCerrarSesion({ variante = 'outline', className }: Props) {
+export function BotonCerrarSesion({ variante = 'outline', className, soloIcono = false }: Props) {
   const { salir } = useSesion();
   const [saliendo, setSaliendo] = useState(false);
 
@@ -22,13 +24,14 @@ export function BotonCerrarSesion({ variante = 'outline', className }: Props) {
       className={className}
       disabled={saliendo}
       aria-busy={saliendo}
+      aria-label={soloIcono ? textos.cerrarSesion : undefined}
       onClick={() => {
         setSaliendo(true);
         void salir();
       }}
     >
       <LogOut aria-hidden="true" strokeWidth={1.75} />
-      {saliendo ? textos.cerrandoSesion : textos.cerrarSesion}
+      {soloIcono ? null : saliendo ? textos.cerrandoSesion : textos.cerrarSesion}
     </Button>
   );
 }

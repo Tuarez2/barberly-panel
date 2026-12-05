@@ -1,12 +1,14 @@
 import { createElement } from 'react';
 import { Navigate, type RouteObject } from 'react-router';
 
+import { Redireccion } from '@/componentes/redireccion';
+import { textos } from '@/textos';
+
 import { MarcoPanel } from '@/componentes/marco-panel';
 import { AceptarTerminos } from '@/pantallas/aceptar-terminos';
 import { CompletarPerfil } from '@/pantallas/completar-perfil';
 import { EditarPerfil } from '@/pantallas/editar-perfil';
 import { ElegirBarberia } from '@/pantallas/elegir-barberia';
-import { Gestion } from '@/pantallas/gestion';
 import { GestionDatos } from '@/pantallas/gestion-datos';
 import { GestionHorarioDia } from '@/pantallas/gestion-horario-dia';
 import { GestionHorarios } from '@/pantallas/gestion-horarios';
@@ -18,9 +20,11 @@ import { GestionResenas } from '@/pantallas/gestion-resenas';
 import { GestionServicioEditar } from '@/pantallas/gestion-servicio-editar';
 import { GestionServicioNuevo } from '@/pantallas/gestion-servicio-nuevo';
 import { GestionServicios } from '@/pantallas/gestion-servicios';
+import { NoEncontrada } from '@/pantallas/no-encontrada';
 import { IniciarSesion } from '@/pantallas/iniciar-sesion';
-import { Inicio } from '@/pantallas/inicio';
+import { Configurar } from '@/pantallas/configurar';
 import { EliminarCuenta, Privacidad, Terminos } from '@/pantallas/paginas-legales';
+import { Resumen } from '@/pantallas/resumen';
 import { RecuperarClave } from '@/pantallas/recuperar-clave';
 import { Registro } from '@/pantallas/registro';
 import { RegistrarBarberia } from '@/pantallas/registrar-barberia';
@@ -39,9 +43,37 @@ import {
 } from '@/sesion/guardias';
 import { RUTA_VERIFICAR_CORREO } from '@/sesion/acceso-firebase';
 
+const m = textos.panel;
+
+// Migas por `handle`: con mas de una, la ultima es la pagina actual (Pagina las pinta).
+function migas(texto: string, ruta?: string, actual?: string) {
+  return { migas: actual ? [{ texto, ruta }, { texto: actual }] : [{ texto }] };
+}
+
+// Rutas viejas /gestion/* y /perfil/editar: redirigen con `replace` y conservan los parametros.
+const REDIRECCIONES: [string, string][] = [
+  ['/gestion', '/configurar'],
+  ['/gestion/datos', '/barberia'],
+  ['/gestion/servicios', '/servicios'],
+  ['/gestion/servicios/nuevo', '/servicios/nuevo'],
+  ['/gestion/servicios/:servicioId', '/servicios/:servicioId'],
+  ['/gestion/horarios', '/horarios'],
+  ['/gestion/horarios/:dia', '/horarios/:dia'],
+  ['/gestion/personal', '/equipo'],
+  ['/gestion/personal/invitar', '/equipo/invitar'],
+  ['/gestion/personal/:membresiaId', '/equipo/:membresiaId'],
+  ['/gestion/personal/:membresiaId/horarios/:dia', '/equipo/:membresiaId/horarios/:dia'],
+  ['/gestion/resenas', '/resenas'],
+  ['/perfil/editar', '/perfil'],
+];
+
 // Rutas del panel (api/docs/pantallas.md, seccion Propietario; acceso con Firebase, D-40; paginas
 // legales publicas sin sesion y aceptar-terminos, D-53). Van dentro de ProveedorSesion.
 export const rutas: RouteObject[] = [
+  ...REDIRECCIONES.map(([path, a]): RouteObject => ({
+    path,
+    element: createElement(Redireccion, { a }),
+  })),
   { path: '/terminos', Component: Terminos },
   { path: '/privacidad', Component: Privacidad },
   { path: '/eliminar-cuenta', Component: EliminarCuenta },
@@ -74,35 +106,56 @@ export const rutas: RouteObject[] = [
     Component: SoloPropietario,
     children: [
       { path: '/elegir-barberia', Component: ElegirBarberia },
-      { path: '/perfil/editar', Component: EditarPerfil },
       {
         Component: ConBarberiaActiva,
         children: [
-          { path: '/', Component: Inicio },
-          // Pantallas de administracion con el menu lateral (Hueco 6 de pantallas.md).
+          { path: '/', element: createElement(Navigate, { to: '/resumen', replace: true }) },
           {
             Component: MarcoPanel,
             children: [
-              { path: '/gestion', Component: Gestion },
-              { path: '/gestion/datos', Component: GestionDatos },
-              { path: '/gestion/servicios', Component: GestionServicios },
-              { path: '/gestion/servicios/nuevo', Component: GestionServicioNuevo },
-              { path: '/gestion/servicios/:servicioId', Component: GestionServicioEditar },
-              { path: '/gestion/horarios', Component: GestionHorarios },
-              { path: '/gestion/horarios/:dia', Component: GestionHorarioDia },
-              { path: '/gestion/personal', Component: GestionPersonal },
-              { path: '/gestion/personal/invitar', Component: GestionPersonalInvitar },
-              { path: '/gestion/personal/:membresiaId', Component: GestionPersonalDetalle },
+              { path: '/resumen', Component: Resumen },
+              { path: '/configurar', Component: Configurar },
+              { path: '/barberia', Component: GestionDatos, handle: migas(m.barberia) },
+              { path: '/servicios', Component: GestionServicios, handle: migas(m.servicios) },
               {
-                path: '/gestion/personal/:membresiaId/horarios/:dia',
-                Component: GestionPersonalHorarioDia,
+                path: '/servicios/nuevo',
+                Component: GestionServicioNuevo,
+                handle: migas(m.servicios, '/servicios', textos.migas.nuevo),
               },
-              { path: '/gestion/resenas', Component: GestionResenas },
+              {
+                path: '/servicios/:servicioId',
+                Component: GestionServicioEditar,
+                handle: migas(m.servicios, '/servicios', textos.migas.editar),
+              },
+              { path: '/horarios', Component: GestionHorarios, handle: migas(m.horarios) },
+              {
+                path: '/horarios/:dia',
+                Component: GestionHorarioDia,
+                handle: migas(m.horarios, '/horarios', textos.migas.dia),
+              },
+              { path: '/equipo', Component: GestionPersonal, handle: migas(m.equipo) },
+              {
+                path: '/equipo/invitar',
+                Component: GestionPersonalInvitar,
+                handle: migas(m.equipo, '/equipo', textos.migas.invitar),
+              },
+              {
+                path: '/equipo/:membresiaId',
+                Component: GestionPersonalDetalle,
+                handle: migas(m.equipo, '/equipo', textos.migas.detalle),
+              },
+              {
+                path: '/equipo/:membresiaId/horarios/:dia',
+                Component: GestionPersonalHorarioDia,
+                handle: migas(m.equipo, '/equipo', textos.migas.horario),
+              },
+              { path: '/resenas', Component: GestionResenas, handle: migas(m.resenas) },
+              { path: '/perfil', Component: EditarPerfil, handle: migas(m.perfil) },
+              { path: '*', Component: NoEncontrada },
             ],
           },
         ],
       },
     ],
   },
-  { path: '*', element: createElement(Navigate, { to: '/', replace: true }) },
 ];

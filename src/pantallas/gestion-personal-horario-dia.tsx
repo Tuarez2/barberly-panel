@@ -1,4 +1,4 @@
-// /gestion/personal/:membresiaId/horarios/:dia (ADM-06, RN-05, RN-24, D-31, D-44, Hueco 9 de
+// /equipo/:membresiaId/horarios/:dia (ADM-06, RN-05, RN-24, D-31, D-44, Hueco 9 de
 // pantallas.md): edita un dia del horario propio de un barbero reutilizando FormularioDia con PUT
 // /barberias/:id/horarios y `barberoId`. Muestra el horario general del dia como referencia.
 import { useParams } from 'react-router';
@@ -6,6 +6,7 @@ import { useParams } from 'react-router';
 import { guardarHorarioBarbero, useHorarios } from '@/api/horarios';
 import { usePersonal } from '@/api/personal';
 import { AvisoError } from '@/componentes/aviso-error';
+import { Pagina } from '@/componentes/pagina';
 import { FormularioDia } from '@/pantallas/gestion-horario-dia';
 import {
   DIAS,
@@ -15,7 +16,6 @@ import {
 } from '@/pantallas/gestion-horario-esquema';
 import { CargaHorarios, ErrorHorarios } from '@/pantallas/gestion-horarios';
 import { CargaPersonal, ErrorPersonal } from '@/pantallas/gestion-personal';
-import { EncabezadoServicios } from '@/pantallas/gestion-servicios';
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
@@ -33,27 +33,30 @@ export function GestionPersonalHorarioDia() {
 
   const elemento = consultaPersonal.data?.datos.find((item) => item.membresiaId === membresiaId);
   const barbero = elemento?.barbero ?? null;
-  const volverA = membresiaId ? `/gestion/personal/${membresiaId}` : '/gestion/personal';
+  const volverA = membresiaId ? `/equipo/${membresiaId}` : '/equipo';
 
   const filaGeneral =
     dia && consultaHorarios.data
       ? horarioGeneral(consultaHorarios.data).find((fila) => fila.diaSemana === dia.numero)
       : undefined;
 
+  const nombre = barbero?.nombreVisible ?? tDetalle.titulo;
+  const titulo =
+    barbero && dia
+      ? t.titulo(barbero.nombreVisible, dia.nombre)
+      : dia
+        ? textos.editarDia.titulo(dia.nombre)
+        : tDetalle.horarioTitulo;
+
   return (
-    <div className="grid gap-6">
-      <EncabezadoServicios
-        volverA={volverA}
-        textoVolver={tDetalle.volver}
-        titulo={
-          barbero && dia
-            ? t.titulo(barbero.nombreVisible, dia.nombre)
-            : dia
-              ? textos.editarDia.titulo(dia.nombre)
-              : tDetalle.horarioTitulo
-        }
-        subtitulo={t.subtitulo}
-      />
+    <Pagina
+      titulo={titulo}
+      migas={[
+        { texto: textos.panel.equipo, ruta: '/equipo' },
+        { texto: nombre, ruta: volverA },
+        { texto: dia?.nombre ?? textos.migas.horario },
+      ]}
+    >
       {!dia ? <AvisoError mensaje={textos.editarDia.noEncontrado} /> : null}
       {dia && consultaPersonal.isPending ? <CargaPersonal /> : null}
       {dia && consultaPersonal.isError ? (
@@ -96,6 +99,6 @@ export function GestionPersonalHorarioDia() {
           }
         />
       ) : null}
-    </div>
+    </Pagina>
   );
 }

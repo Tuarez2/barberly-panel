@@ -1,4 +1,4 @@
-// /gestion/servicios/:servicioId (ADM-02, ADM-14, RN-21, nodo 18:1233): PATCH
+// /servicios/:servicioId (ADM-02, ADM-14, RN-21, nodo 18:1233): PATCH
 // /barberias/:id/servicios/:servicioId solo con lo que cambio, y desactivar o reactivar con `activo`
 // (nunca se elimina). No hay GET de un servicio: sale del listado con inactivos (Hueco 3). `publicada`
 // puede cambiar al desactivar o reactivar (D-07), por eso se vuelve a pedir la barberia.
@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useParams } from 'react-router';
 
+import { invalidarPanel } from '@/api/panel';
 import { claveBarberia } from '@/api/barberias';
 import type { ServicioGestion } from '@/api/contrato';
 import {
@@ -17,8 +18,25 @@ import {
   useServiciosGestion,
 } from '@/api/servicios';
 import { AvisoError } from '@/componentes/aviso-error';
-import { AvisoExito } from '@/componentes/aviso-exito';
+import { avisarExito } from '@/componentes/avisos';
+import { EstadoError } from '@/componentes/estado-error';
+import { GuardadoFormulario } from '@/componentes/guardado-formulario';
+import { Pagina } from '@/componentes/pagina';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/componentes/ui/alert-dialog';
+import { Badge } from '@/componentes/ui/badge';
 import { Button } from '@/componentes/ui/button';
+import { Card, CardContent } from '@/componentes/ui/card';
+import { Skeleton } from '@/componentes/ui/skeleton';
+import { Switch } from '@/componentes/ui/switch';
 import {
   type EntradaFormularioServicio,
   esquemaFormularioServicio,
@@ -27,16 +45,11 @@ import {
   valoresFormulario,
 } from '@/pantallas/gestion-servicio-esquema';
 import { FormularioServicio } from '@/pantallas/gestion-servicio-formulario';
-import { CargaServicios, EncabezadoServicios, ErrorServicios } from '@/pantallas/gestion-servicios';
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
-import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { mensajeDeError } from '@/textos/errores';
-import { cn } from '@/utilidades/cn';
 
 const t = textos.formularioServicio;
-
-type Aviso = { tipo: 'exito' | 'error'; mensaje: string } | null;
 
 // Las etiquetas son un conjunto: el orden no cuenta como cambio.
 function mismasEtiquetas(a: readonly string[], b: readonly string[]): boolean {
@@ -68,66 +81,69 @@ function useActualizarServicio(barberiaId: string) {
       (actuales) => actuales?.map((servicio) => (servicio.id === editado.id ? editado : servicio)),
     );
     if (cambioActivo) {
-      await clienteConsultas.invalidateQueries({
-        queryKey: claveBarberia(barberiaId),
-        exact: true,
-      });
+      await Promise.all([
+        clienteConsultas.invalidateQueries({ queryKey: claveBarberia(barberiaId), exact: true }),
+        invalidarPanel(clienteConsultas, barberiaId),
+      ]);
     }
   };
 }
 
+const ID_FORMULARIO = 'formulario-servicio-editar';
+
+// Activar o desactivar (RN-21): el switch guarda al instante; desactivar pide confirmar y dice el
+// impacto (la API no devuelve citas futuras del servicio, asi que el texto es el general).
 function EstadoServicio({
   servicio,
   barberiaId,
-  alCambiar,
+  alError,
 }: {
   servicio: ServicioGestion;
   barberiaId: string;
-  alCambiar: (aviso: Aviso) => void;
+  alError: (mensaje: string | null) => void;
 }) {
   const actualizar = useActualizarServicio(barberiaId);
+  const [confirmar, setConfirmar] = useState(false);
   const mutacion = useMutation({
     mutationFn: (activo: boolean) => editarServicio(barberiaId, servicio.id, { activo }),
     onSuccess: async (editado) => {
       await actualizar(editado, true);
-      alCambiar({ tipo: 'exito', mensaje: editado.activo ? t.reactivado : t.desactivado });
+      avisarExito(editado.activo ? t.reactivado : t.desactivado);
     },
-    onError: (error) => alCambiar({ tipo: 'error', mensaje: mensajeDeError(error) }),
+    onError: (error) => alError(mensajeDeError(error)),
   });
   const { activo } = servicio;
 
   return (
-    <section
-      aria-label={activo ? t.activo : t.inactivo}
-      className="flex flex-wrap items-center justify-between gap-4 rounded-tarjeta border border-borde bg-superficie px-5 py-4"
-    >
-      <div>
-        <p className={cn(tipografia.cuerpoFuerte, activo ? 'text-exito' : 'text-aviso')}>
-          {activo ? t.activo : t.inactivo}
-        </p>
-        <p className={cn(tipografia.textoChico, 'mt-1 text-texto-secundario')}>
-          {activo ? `${t.activoMensaje} ${t.ayudaDesactivar}` : t.inactivoMensaje}
-        </p>
-      </div>
-      <Button
-        type="button"
-        variant="outline"
+    <div className="flex items-center gap-3">
+      <Badge variant={activo ? 'exito' : 'neutra'}>
+        {activo ? textos.servicios.activo : textos.servicios.inactivo}
+      </Badge>
+      <Switch
+        checked={activo}
         disabled={mutacion.isPending}
-        aria-busy={mutacion.isPending}
-        onClick={() => {
-          alCambiar(null);
-          mutacion.mutate(!activo);
+        aria-label={t.activo}
+        onCheckedChange={(valor) => {
+          alError(null);
+          if (valor) mutacion.mutate(true);
+          else setConfirmar(true);
         }}
-      >
-        {activo
-          ? mutacion.isPending
-            ? t.desactivando
-            : t.desactivar
-          : mutacion.isPending
-            ? t.reactivando
-            : t.reactivar}
-      </Button>
-    </section>
+      />
+      <AlertDialog open={confirmar} onOpenChange={setConfirmar}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t.desactivarTitulo}</AlertDialogTitle>
+            <AlertDialogDescription>{t.desactivarImpacto}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{textos.guardado.cancelar}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => mutacion.mutate(false)}>
+              {t.desactivar}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
   );
 }
 
@@ -138,7 +154,7 @@ function EdicionServicio({
   servicio: ServicioGestion;
   barberiaId: string;
 }) {
-  const [aviso, setAviso] = useState<Aviso>(null);
+  const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
   const actualizar = useActualizarServicio(barberiaId);
   const formulario = useForm<EntradaFormularioServicio, unknown, SalidaFormularioServicio>({
     resolver: zodResolver(esquemaFormularioServicio),
@@ -150,46 +166,63 @@ function EdicionServicio({
     onSuccess: async (editado) => {
       await actualizar(editado, false);
       formulario.reset(valoresFormulario(editado));
-      setAviso({ tipo: 'exito', mensaje: t.guardado });
+      avisarExito(t.guardado);
     },
     onError: (error) => {
       marcarErroresApi(formulario, error);
-      setAviso({ tipo: 'error', mensaje: mensajeDeError(error) });
+      setErrorGeneral(mensajeDeError(error));
     },
   });
 
   const enviar = (datos: SalidaFormularioServicio) => {
     const cambios = cambiosDe(servicio, datos);
+    setErrorGeneral(null);
     if (Object.keys(cambios).length === 0) {
       // Nada que enviar: se muestra el valor como lo guarda la API (p. ej. "25" → "25.00").
       formulario.reset(valoresFormulario(servicio));
-      setAviso({ tipo: 'exito', mensaje: t.guardado });
+      avisarExito(t.guardado);
       return;
     }
-    setAviso(null);
     mutacion.mutate(cambios);
   };
+  const hayCambios = formulario.formState.isDirty;
 
   return (
-    <div className="grid gap-6">
-      <EstadoServicio servicio={servicio} barberiaId={barberiaId} alCambiar={setAviso} />
-      <div className="rounded-tarjeta border border-borde bg-superficie p-6">
-        <FormularioServicio
-          formulario={formulario}
-          etiqueta={t.tituloEditar}
-          alEnviar={enviar}
-          ocupado={mutacion.isPending}
-          textoEnviar={t.guardar}
-          textoEnviando={t.guardando}
-          avisos={
-            <>
-              {aviso?.tipo === 'error' ? <AvisoError mensaje={aviso.mensaje} /> : null}
-              {aviso?.tipo === 'exito' ? <AvisoExito mensaje={aviso.mensaje} /> : null}
-            </>
-          }
-        />
-      </div>
-    </div>
+    <Pagina
+      titulo={t.tituloEditar}
+      migas={[{ texto: textos.panel.servicios, ruta: '/servicios' }, { texto: servicio.nombre }]}
+      acciones={
+        <>
+          <EstadoServicio servicio={servicio} barberiaId={barberiaId} alError={setErrorGeneral} />
+          <Button
+            type="submit"
+            form={ID_FORMULARIO}
+            disabled={!hayCambios || mutacion.isPending}
+            aria-busy={mutacion.isPending}
+          >
+            {mutacion.isPending ? textos.guardado.guardando : textos.guardado.guardar}
+          </Button>
+        </>
+      }
+    >
+      <Card>
+        <CardContent>
+          <FormularioServicio
+            id={ID_FORMULARIO}
+            formulario={formulario}
+            etiqueta={t.tituloEditar}
+            alEnviar={enviar}
+            avisos={errorGeneral ? <AvisoError mensaje={errorGeneral} /> : null}
+          />
+        </CardContent>
+      </Card>
+      <GuardadoFormulario
+        hayCambios={hayCambios}
+        guardando={mutacion.isPending}
+        alDescartar={() => formulario.reset(valoresFormulario(servicio))}
+        alGuardar={() => void formulario.handleSubmit(enviar)()}
+      />
+    </Pagina>
   );
 }
 
@@ -199,26 +232,38 @@ export function GestionServicioEditar() {
   const servicio = consulta.data?.find((elemento) => elemento.id === servicioId);
   const { barberiaId } = useBarberiaActiva();
 
-  return (
-    <div className="grid gap-6">
-      <EncabezadoServicios
-        volverA="/gestion/servicios"
-        textoVolver={textos.servicios.volver}
-        titulo={t.tituloEditar}
-        subtitulo={t.subtituloEditar}
-      />
-      {consulta.isPending ? <CargaServicios /> : null}
-      {consulta.isError ? (
-        <ErrorServicios error={consulta.error} alReintentar={() => void consulta.refetch()} />
-      ) : null}
-      {consulta.data && !servicio ? <AvisoError mensaje={t.noEncontrado} /> : null}
-      {servicio && barberiaId ? (
-        <EdicionServicio
-          key={`${barberiaId}-${servicio.id}`}
-          servicio={servicio}
-          barberiaId={barberiaId}
+  if (consulta.isPending) {
+    return (
+      <Pagina titulo={t.tituloEditar}>
+        <div role="status" aria-label={textos.servicios.cargando} className="grid gap-4">
+          <Skeleton className="h-64 w-full" />
+        </div>
+      </Pagina>
+    );
+  }
+  if (consulta.isError) {
+    return (
+      <Pagina titulo={t.tituloEditar}>
+        <EstadoError
+          mensaje={`${textos.servicios.errorCarga} ${mensajeDeError(consulta.error)}`}
+          textoReintentar={textos.servicios.reintentar}
+          alReintentar={() => void consulta.refetch()}
         />
-      ) : null}
-    </div>
+      </Pagina>
+    );
+  }
+  if (!servicio || !barberiaId) {
+    return (
+      <Pagina titulo={t.tituloEditar}>
+        <AvisoError mensaje={t.noEncontrado} />
+      </Pagina>
+    );
+  }
+  return (
+    <EdicionServicio
+      key={`${barberiaId}-${servicio.id}`}
+      servicio={servicio}
+      barberiaId={barberiaId}
+    />
   );
 }

@@ -1,4 +1,4 @@
-// /gestion/horarios (ADM-05, D-31, D-44, nodos 18:1365 y 18:1424): horario general de la barberia
+// /horarios (ADM-05, D-31, D-44, nodos 18:1365 y 18:1424): horario general de la barberia
 // activa por dia con GET /barberias/:id/horarios, y los barberos con horario propio (solo lectura; su
 // edicion es de T2.11). Al volver de Editar dia muestra las citas que ya no caben (RN-24): el PUT las
 // devuelve y no cancela ninguna.
@@ -8,11 +8,11 @@ import { Link, useLocation } from 'react-router';
 import type { CitaAfectada, HorarioAtencion } from '@/api/contrato';
 import { useBarberiaGestion } from '@/api/gestion';
 import { useHorarios, useNombresBarberos } from '@/api/horarios';
-import { AvisoError } from '@/componentes/aviso-error';
-import { AvisoExito } from '@/componentes/aviso-exito';
-import { Button } from '@/componentes/ui/button';
+import { AyudaInfo } from '@/componentes/ayuda-info';
+import { EstadoError } from '@/componentes/estado-error';
+import { Pagina } from '@/componentes/pagina';
+import { Skeleton } from '@/componentes/ui/skeleton';
 import { DIAS, estadoGuardadoHorario, resumenDia } from '@/pantallas/gestion-horario-esquema';
-import { EncabezadoServicios } from '@/pantallas/gestion-servicios';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { mensajeDeError } from '@/textos/errores';
@@ -22,9 +22,11 @@ const t = textos.horarios;
 
 export function CargaHorarios() {
   return (
-    <p className={cn(tipografia.cuerpo, 'text-texto-secundario')} role="status">
-      {t.cargando}
-    </p>
+    <div role="status" aria-label={t.cargando} className="grid gap-3">
+      {Array.from({ length: 4 }, (_, indice) => (
+        <Skeleton key={indice} className="h-14 w-full" />
+      ))}
+    </div>
   );
 }
 
@@ -36,12 +38,11 @@ export function ErrorHorarios({
   alReintentar: () => void;
 }) {
   return (
-    <div className="grid justify-items-start gap-4">
-      <AvisoError mensaje={`${t.errorCarga} ${mensajeDeError(error)}`} />
-      <Button type="button" variant="outline" onClick={alReintentar}>
-        {t.reintentar}
-      </Button>
-    </div>
+    <EstadoError
+      mensaje={`${t.errorCarga} ${mensajeDeError(error)}`}
+      textoReintentar={t.reintentar}
+      alReintentar={alReintentar}
+    />
   );
 }
 
@@ -58,7 +59,7 @@ function HorarioGeneral({ filas }: { filas: HorarioAtencion[] }) {
           return (
             <li key={dia.slug}>
               <Link
-                to={`/gestion/horarios/${dia.slug}`}
+                to={`/horarios/${dia.slug}`}
                 aria-label={t.editarDia(dia.nombre)}
                 className="flex items-center justify-between gap-4 px-1 py-4 transition-colors hover:bg-superficie"
               >
@@ -100,8 +101,10 @@ function HorariosBarberos({ filas }: { filas: HorarioAtencion[] }) {
 
   return (
     <section aria-label={t.barberos} className="grid gap-2">
-      <h2 className={cn(tipografia.etiqueta, 'text-texto-secundario')}>{t.barberos}</h2>
-      <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{t.barberosAyuda}</p>
+      <h2 className={cn(tipografia.etiqueta, 'flex items-center gap-1 text-texto-secundario')}>
+        {t.barberos}
+        <AyudaInfo aria-label={textos.ayuda(t.barberos)}>{t.barberosAyuda}</AyudaInfo>
+      </h2>
       <ul className="divide-y divide-borde border-y border-borde">
         {[...porBarbero].map(([barberoId, propias]) => (
           <li key={barberoId} className="grid gap-1 px-1 py-4">
@@ -185,16 +188,7 @@ export function GestionHorarios() {
   const guardado = estadoGuardadoHorario(useLocation().state);
 
   return (
-    <div className="grid gap-6">
-      <EncabezadoServicios
-        volverA="/gestion"
-        textoVolver={textos.gestion.volver}
-        titulo={t.titulo}
-        subtitulo={t.subtitulo}
-      />
-      {guardado && guardado.citasAfectadas.length === 0 ? (
-        <AvisoExito mensaje={t.guardado(guardado.guardado)} />
-      ) : null}
+    <Pagina titulo={t.titulo}>
       {guardado && guardado.citasAfectadas.length > 0 ? (
         <CitasAfectadas citas={guardado.citasAfectadas} />
       ) : null}
@@ -208,6 +202,6 @@ export function GestionHorarios() {
           <HorariosBarberos filas={consulta.data} />
         </>
       ) : null}
-    </div>
+    </Pagina>
   );
 }

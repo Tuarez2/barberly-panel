@@ -1,29 +1,29 @@
-// /perfil/editar (AUT-05; nodo 11:667): nombre y telefono con las reglas del registro; el correo no
+// /perfil (AUT-05; nodo 11:667): nombre y telefono con las reglas del registro; el correo no
 // cambia en el MVP. La API valida de nuevo y normaliza el telefono.
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
-import { Link } from 'react-router';
 import type { z } from 'zod';
 
 import { esquemaEdicionPerfil } from '@/api/contrato';
 import { editarPerfil } from '@/api/usuarios';
 import { AvisoError } from '@/componentes/aviso-error';
-import { AvisoExito } from '@/componentes/aviso-exito';
+import { avisarExito } from '@/componentes/avisos';
 import { CampoTexto } from '@/componentes/campo-texto';
-import { MarcoAcceso } from '@/componentes/marco-acceso';
+import { GuardadoFormulario } from '@/componentes/guardado-formulario';
+import { Pagina } from '@/componentes/pagina';
 import { Button } from '@/componentes/ui/button';
+import { Card, CardContent } from '@/componentes/ui/card';
 import { Form } from '@/componentes/ui/form';
 import { useSesion } from '@/sesion/proveedor-sesion';
-import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { erroresPorCampo, mensajeDeError } from '@/textos/errores';
-import { cn } from '@/utilidades/cn';
 
 type Entrada = z.input<typeof esquemaEdicionPerfil>;
 type Salida = z.output<typeof esquemaEdicionPerfil>;
 
 const CAMPOS = ['nombre', 'telefono'] as const;
+const ID_FORMULARIO = 'formulario-perfil';
 
 export function EditarPerfil() {
   const { perfil, recargarPerfil } = useSesion();
@@ -36,6 +36,7 @@ export function EditarPerfil() {
     mutationFn: editarPerfil,
     onSuccess: async (usuario) => {
       formulario.reset({ nombre: usuario.nombre, telefono: usuario.telefono ?? '' });
+      avisarExito(t.guardado);
       // Si falla, el formulario ya muestra los datos guardados.
       await recargarPerfil().catch(() => undefined);
     },
@@ -48,40 +49,60 @@ export function EditarPerfil() {
   });
 
   const t = textos.editarPerfil;
+  const hayCambios = formulario.formState.isDirty;
+  const guardar = formulario.handleSubmit((datos) => mutacion.mutate(datos));
 
   return (
-    <MarcoAcceso titulo={t.titulo} subtitulo={t.subtitulo}>
-      <Form {...formulario}>
-        <form
-          noValidate
-          className="grid gap-4"
-          onSubmit={formulario.handleSubmit((datos) => mutacion.mutate(datos))}
+    <Pagina
+      titulo={t.titulo}
+      acciones={
+        <Button
+          type="submit"
+          form={ID_FORMULARIO}
+          disabled={!hayCambios || mutacion.isPending}
+          aria-busy={mutacion.isPending}
         >
-          {mutacion.isError ? <AvisoError mensaje={mensajeDeError(mutacion.error)} /> : null}
-          {mutacion.isSuccess ? <AvisoExito mensaje={t.guardado} /> : null}
-          <CampoTexto
-            control={formulario.control}
-            nombre="nombre"
-            etiqueta={t.nombre}
-            autoComplete="name"
-          />
-          <CampoTexto
-            control={formulario.control}
-            nombre="telefono"
-            etiqueta={t.telefono}
-            type="tel"
-            autoComplete="tel"
-          />
-          <Button type="submit" disabled={mutacion.isPending} aria-busy={mutacion.isPending}>
-            {mutacion.isPending ? t.guardando : t.guardar}
-          </Button>
-          <p className={cn(tipografia.textoChico, 'text-center')}>
-            <Link to="/" className="font-semibold text-texto-primario hover:underline">
-              {textos.volverInicio}
-            </Link>
-          </p>
-        </form>
-      </Form>
-    </MarcoAcceso>
+          {mutacion.isPending ? textos.guardado.guardando : textos.guardado.guardar}
+        </Button>
+      }
+    >
+      <Card>
+        <CardContent>
+          <Form {...formulario}>
+            <form
+              id={ID_FORMULARIO}
+              noValidate
+              className="grid gap-4 lg:grid-cols-2"
+              onSubmit={(evento) => void guardar(evento)}
+            >
+              {mutacion.isError ? (
+                <div className="lg:col-span-2">
+                  <AvisoError mensaje={mensajeDeError(mutacion.error)} />
+                </div>
+              ) : null}
+              <CampoTexto
+                control={formulario.control}
+                nombre="nombre"
+                etiqueta={t.nombre}
+                autoComplete="name"
+              />
+              <CampoTexto
+                control={formulario.control}
+                nombre="telefono"
+                etiqueta={t.telefono}
+                type="tel"
+                autoComplete="tel"
+              />
+            </form>
+          </Form>
+        </CardContent>
+      </Card>
+      <GuardadoFormulario
+        hayCambios={hayCambios}
+        guardando={mutacion.isPending}
+        alDescartar={() => formulario.reset()}
+        alGuardar={() => void guardar()}
+      />
+    </Pagina>
   );
 }

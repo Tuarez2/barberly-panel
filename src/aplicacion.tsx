@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 
 import { crearClienteConsultas } from '@/api/cliente-consultas';
+import { Avisos } from '@/componentes/avisos';
 import { rutas } from '@/rutas';
 import { ProveedorSesion } from '@/sesion/proveedor-sesion';
 
@@ -14,6 +15,7 @@ export function Aplicacion() {
     <QueryClientProvider client={clienteConsultas}>
       <ProveedorSesion>
         <RouterProvider router={enrutador} />
+        <Avisos />
       </ProveedorSesion>
     </QueryClientProvider>
   );

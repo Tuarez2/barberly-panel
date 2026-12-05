@@ -1,14 +1,14 @@
-// /gestion/datos (ADM-01, nodo 17:1333): nombre, descripcion, direccion y telefono con las reglas de
+// /barberia (ADM-01, nodo 17:1333): nombre, descripcion, direccion y telefono con las reglas de
 // POST /barberias (PATCH /barberias/:id) y la portada (PUT y DELETE /barberias/:id/portada). El panel
 // valida antes de enviar; la API valida de nuevo, tambien el contenido de la imagen.
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ImageOff, ImageUp, Trash2 } from 'lucide-react';
+import { ImageOff, ImageUp, MapPin, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { Link } from 'react-router';
+import { useForm, useWatch } from 'react-hook-form';
 import type { z } from 'zod';
 
+import { invalidarPanel } from '@/api/panel';
 import {
   claveBarberia,
   editarBarberia,
@@ -20,13 +20,27 @@ import { ErrorApi } from '@/api/cliente';
 import { type DetalleBarberia, esquemaRegistroBarberia } from '@/api/contrato';
 import { useBarberiaGestion } from '@/api/gestion';
 import { AvisoError } from '@/componentes/aviso-error';
-import { AvisoExito } from '@/componentes/aviso-exito';
+import { avisarExito } from '@/componentes/avisos';
 import { CampoAreaTexto } from '@/componentes/campo-area-texto';
 import { CampoTexto } from '@/componentes/campo-texto';
+import { EstadoError } from '@/componentes/estado-error';
+import { GuardadoFormulario } from '@/componentes/guardado-formulario';
+import { Pagina } from '@/componentes/pagina';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/componentes/ui/alert-dialog';
 import { Button } from '@/componentes/ui/button';
+import { Card, CardContent } from '@/componentes/ui/card';
+import { Skeleton } from '@/componentes/ui/skeleton';
 import { SelectorUbicacion, type Ubicacion } from '@/componentes/selector-ubicacion';
 import { Form } from '@/componentes/ui/form';
-import { CargaGestion, ErrorGestion } from '@/pantallas/gestion';
 import { useSesion } from '@/sesion/proveedor-sesion';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
@@ -57,8 +71,6 @@ function ubicacionDe({
   return latitud === null || longitud === null ? null : { latitud, longitud };
 }
 
-type Aviso = { tipo: 'exito' | 'error'; mensaje: string } | null;
-
 function mensajePortada(error: unknown): string {
   return error instanceof ErrorApi && error.codigo === 'DATOS_INVALIDOS'
     ? t.portadaInvalida
@@ -68,7 +80,8 @@ function mensajePortada(error: unknown): string {
 function Portada({ barberia }: { barberia: DetalleBarberia }) {
   const clienteConsultas = useQueryClient();
   const entrada = useRef<HTMLInputElement>(null);
-  const [aviso, setAviso] = useState<Aviso>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmarQuitar, setConfirmarQuitar] = useState(false);
 
   const actualizar = (urlPortada: string | null) =>
     clienteConsultas.setQueryData<DetalleBarberia>(claveBarberia(barberia.id), (actual) =>
@@ -79,18 +92,20 @@ function Portada({ barberia }: { barberia: DetalleBarberia }) {
     mutationFn: (imagen: File) => subirPortada(barberia.id, imagen),
     onSuccess: ({ urlPortada }) => {
       actualizar(urlPortada);
-      setAviso({ tipo: 'exito', mensaje: t.portadaSubida });
+      void invalidarPanel(clienteConsultas, barberia.id);
+      avisarExito(t.portadaSubida);
     },
-    onError: (error) => setAviso({ tipo: 'error', mensaje: mensajePortada(error) }),
+    onError: (falla) => setError(mensajePortada(falla)),
   });
 
   const quitada = useMutation({
     mutationFn: () => quitarPortada(barberia.id),
     onSuccess: () => {
       actualizar(null);
-      setAviso({ tipo: 'exito', mensaje: t.portadaQuitada });
+      void invalidarPanel(clienteConsultas, barberia.id);
+      avisarExito(t.portadaQuitada);
     },
-    onError: (error) => setAviso({ tipo: 'error', mensaje: mensajeDeError(error) }),
+    onError: (falla) => setError(mensajeDeError(falla)),
   });
 
   const ocupada = subida.isPending || quitada.isPending;
@@ -98,10 +113,10 @@ function Portada({ barberia }: { barberia: DetalleBarberia }) {
   const elegir = (archivo: File | undefined) => {
     if (!archivo) return;
     if (!portadaValida(archivo)) {
-      setAviso({ tipo: 'error', mensaje: t.portadaInvalida });
+      setError(t.portadaInvalida);
       return;
     }
-    setAviso(null);
+    setError(null);
     subida.mutate(archivo);
   };
 
@@ -122,8 +137,7 @@ function Portada({ barberia }: { barberia: DetalleBarberia }) {
           <p className={tipografia.textoChico}>{t.sinPortada}</p>
         </div>
       )}
-      {aviso?.tipo === 'error' ? <AvisoError mensaje={aviso.mensaje} /> : null}
-      {aviso?.tipo === 'exito' ? <AvisoExito mensaje={aviso.mensaje} /> : null}
+      {error ? <AvisoError mensaje={error} /> : null}
       <input
         ref={entrada}
         type="file"
@@ -158,8 +172,8 @@ function Portada({ barberia }: { barberia: DetalleBarberia }) {
             disabled={ocupada}
             aria-busy={quitada.isPending}
             onClick={() => {
-              setAviso(null);
-              quitada.mutate();
+              setError(null);
+              setConfirmarQuitar(true);
             }}
           >
             <Trash2 aria-hidden="true" strokeWidth={1.75} />
@@ -168,11 +182,70 @@ function Portada({ barberia }: { barberia: DetalleBarberia }) {
         ) : null}
         <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{t.ayudaPortada}</p>
       </div>
+      <AlertDialog open={confirmarQuitar} onOpenChange={setConfirmarQuitar}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t.quitarPortadaTitulo}</AlertDialogTitle>
+            <AlertDialogDescription>{t.quitarPortadaDescripcion}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{textos.guardado.cancelar}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => quitada.mutate()}>
+              {t.quitarPortada}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 }
 
-function FormularioDatos({ barberia }: { barberia: DetalleBarberia }) {
+const ID_FORMULARIO = 'formulario-barberia';
+
+function VistaPrevia({
+  urlPortada,
+  nombre,
+  direccion,
+}: {
+  urlPortada: string | null;
+  nombre: string;
+  direccion: string;
+}) {
+  return (
+    <section aria-labelledby="titulo-vista-previa" className="grid gap-3">
+      <h2 id="titulo-vista-previa" className={cn(tipografia.subtitulo, 'text-tinta')}>
+        {t.vistaPrevia}
+      </h2>
+      <div className="overflow-hidden rounded-tarjeta border border-borde bg-fondo">
+        {urlPortada ? (
+          <img src={urlPortada} alt="" className="aspect-[3/1] w-full object-cover" />
+        ) : (
+          <div className="flex aspect-[3/1] w-full items-center justify-center bg-borde/40">
+            <ImageOff
+              aria-hidden="true"
+              strokeWidth={1.75}
+              className="size-8 text-texto-secundario"
+            />
+          </div>
+        )}
+        <div className="grid gap-1 p-4">
+          <p className={cn(tipografia.cuerpoFuerte, 'text-tinta')} data-testid="vista-nombre">
+            {nombre}
+          </p>
+          <p
+            className={cn(tipografia.textoChico, 'flex items-center gap-1 text-texto-secundario')}
+            data-testid="vista-direccion"
+          >
+            <MapPin aria-hidden="true" strokeWidth={1.75} className="size-4 shrink-0" />
+            {direccion}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ContenidoBarberia({ barberia }: { barberia: DetalleBarberia }) {
   const clienteConsultas = useQueryClient();
   const { recargarPerfil } = useSesion();
   const [ubicacion, setUbicacion] = useState<Ubicacion | null>(ubicacionDe(barberia));
@@ -216,9 +289,11 @@ function FormularioDatos({ barberia }: { barberia: DetalleBarberia }) {
           ? { ...actual, nombre, descripcion, direccion, telefono, urlPortada, latitud, longitud }
           : actual,
       );
+      void invalidarPanel(clienteConsultas, barberia.id);
       setUbicacion(ubicacionDe({ latitud, longitud }));
       formulario.reset({ nombre, descripcion: descripcion ?? '', direccion, telefono });
-      // El nombre tambien sale en GET /usuarios/yo (menu y Elegir barberia); si falla, el
+      avisarExito(t.guardado);
+      // El nombre tambien sale en GET /usuarios/yo (menu y conmutador); si falla, el
       // formulario ya muestra los datos guardados.
       await recargarPerfil().catch(() => undefined);
     },
@@ -230,77 +305,125 @@ function FormularioDatos({ barberia }: { barberia: DetalleBarberia }) {
     },
   });
 
+  const original = ubicacionDe(barberia);
+  const ubicacionCambio =
+    ubicacion?.latitud !== original?.latitud || ubicacion?.longitud !== original?.longitud;
+  const hayCambios = formulario.formState.isDirty || ubicacionCambio;
+  const guardar = formulario.handleSubmit((datos) => mutacion.mutate(datos));
+  const [nombre, direccion] = useWatch({
+    control: formulario.control,
+    name: ['nombre', 'direccion'],
+  });
+
   return (
-    <Form {...formulario}>
-      <form
-        noValidate
-        aria-label={t.titulo}
-        className="grid gap-4"
-        onSubmit={formulario.handleSubmit((datos) => mutacion.mutate(datos))}
-      >
-        {mutacion.isError ? <AvisoError mensaje={mensajeDeError(mutacion.error)} /> : null}
-        {mutacion.isSuccess ? <AvisoExito mensaje={t.guardado} /> : null}
-        <CampoTexto control={formulario.control} nombre="nombre" etiqueta={t.nombre} />
-        <CampoAreaTexto
-          control={formulario.control}
-          nombre="descripcion"
-          etiqueta={t.descripcion}
-          ayuda={t.ayudaDescripcion}
-        />
-        <CampoTexto
-          control={formulario.control}
-          nombre="direccion"
-          etiqueta={t.direccion}
-          autoComplete="street-address"
-        />
-        <CampoTexto
-          control={formulario.control}
-          nombre="telefono"
-          etiqueta={t.telefono}
-          type="tel"
-          autoComplete="tel"
-        />
-        <SelectorUbicacion valor={ubicacion} alCambiar={setUbicacion} />
-        <div>
-          <Button type="submit" disabled={mutacion.isPending} aria-busy={mutacion.isPending}>
-            {mutacion.isPending ? t.guardando : t.guardar}
-          </Button>
-        </div>
-      </form>
-    </Form>
+    <Pagina
+      titulo={t.titulo}
+      acciones={
+        <Button
+          type="submit"
+          form={ID_FORMULARIO}
+          disabled={!hayCambios || mutacion.isPending}
+          aria-busy={mutacion.isPending}
+        >
+          {mutacion.isPending ? textos.guardado.guardando : textos.guardado.guardar}
+        </Button>
+      }
+    >
+      <Form {...formulario}>
+        <form
+          id={ID_FORMULARIO}
+          noValidate
+          aria-label={t.titulo}
+          className="grid items-start gap-6 lg:grid-cols-2"
+          onSubmit={(evento) => void guardar(evento)}
+        >
+          <Card>
+            <CardContent className="grid gap-4">
+              {mutacion.isError ? <AvisoError mensaje={mensajeDeError(mutacion.error)} /> : null}
+              <CampoTexto control={formulario.control} nombre="nombre" etiqueta={t.nombre} />
+              <CampoAreaTexto
+                control={formulario.control}
+                nombre="descripcion"
+                etiqueta={t.descripcion}
+                info={t.ayudaDescripcion}
+              />
+              <CampoTexto
+                control={formulario.control}
+                nombre="direccion"
+                etiqueta={t.direccion}
+                autoComplete="street-address"
+              />
+              <CampoTexto
+                control={formulario.control}
+                nombre="telefono"
+                etiqueta={t.telefono}
+                type="tel"
+                autoComplete="tel"
+              />
+            </CardContent>
+          </Card>
+          <div className="grid gap-6">
+            <Card>
+              <CardContent>
+                <VistaPrevia
+                  urlPortada={barberia.urlPortada}
+                  nombre={nombre ?? ''}
+                  direccion={direccion ?? ''}
+                />
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent>
+                <Portada barberia={barberia} />
+              </CardContent>
+            </Card>
+          </div>
+          <Card className="lg:col-span-2">
+            <CardContent>
+              <SelectorUbicacion valor={ubicacion} alCambiar={setUbicacion} />
+            </CardContent>
+          </Card>
+        </form>
+      </Form>
+      <GuardadoFormulario
+        hayCambios={hayCambios}
+        guardando={mutacion.isPending}
+        alDescartar={() => {
+          formulario.reset(valoresIniciales(barberia));
+          setUbicacion(ubicacionDe(barberia));
+        }}
+        alGuardar={() => void guardar()}
+      />
+    </Pagina>
+  );
+}
+
+function CargaBarberia() {
+  return (
+    <Pagina titulo={t.titulo}>
+      <div role="status" aria-label={textos.gestion.cargando} className="grid gap-6 lg:grid-cols-2">
+        <Skeleton className="h-80 w-full" />
+        <Skeleton className="h-80 w-full" />
+        <Skeleton className="h-72 w-full lg:col-span-2" />
+      </div>
+    </Pagina>
   );
 }
 
 export function GestionDatos() {
   const consulta = useBarberiaGestion();
 
-  return (
-    <div className="grid gap-6">
-      <div>
-        <Link
-          to="/gestion"
-          className={cn(
-            tipografia.textoChico,
-            'inline-flex items-center gap-1 font-semibold text-texto-primario hover:underline',
-          )}
-        >
-          <ChevronLeft aria-hidden="true" strokeWidth={1.75} className="size-4" />
-          {textos.gestion.volver}
-        </Link>
-        <h1 className={cn(tipografia.tituloGrande, 'mt-3 text-tinta')}>{t.titulo}</h1>
-        <p className={cn(tipografia.cuerpo, 'mt-1 text-texto-secundario')}>{t.subtitulo}</p>
-      </div>
-      {consulta.isPending ? <CargaGestion /> : null}
-      {consulta.isError ? (
-        <ErrorGestion error={consulta.error} alReintentar={() => void consulta.refetch()} />
-      ) : null}
-      {consulta.data ? (
-        <div className="grid gap-8 rounded-tarjeta border border-borde bg-superficie p-6">
-          <Portada key={consulta.data.id} barberia={consulta.data} />
-          <div aria-hidden="true" className="h-px bg-borde" />
-          <FormularioDatos key={consulta.data.id} barberia={consulta.data} />
-        </div>
-      ) : null}
-    </div>
-  );
+  if (consulta.isPending) return <CargaBarberia />;
+  if (consulta.isError) {
+    return (
+      <Pagina titulo={t.titulo}>
+        <EstadoError
+          mensaje={`${textos.gestion.errorCarga} ${mensajeDeError(consulta.error)}`}
+          textoReintentar={textos.gestion.reintentar}
+          alReintentar={() => void consulta.refetch()}
+        />
+      </Pagina>
+    );
+  }
+  return <ContenidoBarberia key={consulta.data.id} barberia={consulta.data} />;
 }
