@@ -1,15 +1,19 @@
 // Ruta /resumen (PNL-02, PNL-03, ADM-13): tarjeta "Configura tu barbería", métricas del día, avisos
 // y próximas citas. Sin citas hoy no se muestran métricas en cero (estado vacío con acción).
 import {
+  Calendar,
   CalendarClock,
   CalendarX,
   ChevronRight,
   Clock,
+  DollarSign,
   Eye,
+  Gauge,
   type LucideIcon,
   Rocket,
   UserPlus,
 } from 'lucide-react';
+import { DateTime } from 'luxon';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -29,6 +33,7 @@ import { useSesion } from '@/sesion/proveedor-sesion';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { cn } from '@/utilidades/cn';
+import { aFechaHoraLocal } from '@/utilidades/zona-horaria';
 
 import { DESTINO_PASO } from './configuracion-pasos';
 
@@ -133,13 +138,15 @@ function TarjetaConfiguracion({
   );
 }
 
-function hora(iso: string, zonaHoraria: string): string {
-  return new Intl.DateTimeFormat('es-EC', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-    timeZone: zonaHoraria,
-  }).format(new Date(iso));
+const DIAS_CORTOS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'] as const;
+
+// Si la cita es hoy muestra solo la hora ("15:30"); otro día agrega el día corto ("Dom 6 · 09:15").
+function etiquetaProxima(iso: string, fechaHoy: string, zonaHoraria: string): string {
+  const local = aFechaHoraLocal(iso, zonaHoraria);
+  if (local.fecha === fechaHoy) return local.hora;
+  const dia = DateTime.fromISO(local.fecha, { zone: zonaHoraria });
+  const nombre = DIAS_CORTOS[dia.weekday - 1] ?? '';
+  return `${nombre} ${dia.day} · ${local.hora}`;
 }
 
 const ICONO_AVISO: Record<AvisoResumen['tipo'], LucideIcon> = {
@@ -202,11 +209,26 @@ function FilaAviso({ aviso }: { aviso: AvisoResumen }) {
   );
 }
 
-function Metrica({ etiqueta, valor }: { etiqueta: string; valor: string }) {
+function Metrica({
+  etiqueta,
+  valor,
+  icono: Icono,
+}: {
+  etiqueta: string;
+  valor: string;
+  icono: LucideIcon;
+}) {
   return (
-    <Card className="gap-1 py-4">
-      <CardContent>
-        <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{etiqueta}</p>
+    <Card data-testid={`metrica-${etiqueta}`} className="gap-1 py-4">
+      <CardContent className="grid gap-1">
+        <div className="flex items-center justify-between gap-2">
+          <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{etiqueta}</p>
+          <Icono
+            aria-hidden="true"
+            strokeWidth={1.75}
+            className="size-4 shrink-0 text-texto-secundario"
+          />
+        </div>
         <p className={cn(tipografia.cifra, 'text-tinta')}>{valor}</p>
       </CardContent>
     </Card>
@@ -224,14 +246,29 @@ function Seccion({ titulo, children }: { titulo: string; children: React.ReactNo
 
 function Metricas({ resumen, zonaHoraria }: { resumen: ResumenDia; zonaHoraria?: string }) {
   return (
-    <>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Metrica etiqueta={r.metricas.citas} valor={String(resumen.citas.total)} />
-        <Metrica etiqueta={r.metricas.ingresos} valor={`$${resumen.ingresos}`} />
-        <Metrica etiqueta={r.metricas.ocupacion} valor={`${resumen.ocupacion}%`} />
-        <Metrica etiqueta={r.metricas.porAtender} valor={String(resumen.citas.porAtender)} />
-      </div>
-      <div className="grid gap-6 lg:grid-cols-2">
+    <div
+      data-testid="resumen-disposicion"
+      className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]"
+    >
+      <div className="grid gap-6">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-2">
+          <Metrica
+            icono={Calendar}
+            etiqueta={r.metricas.citas}
+            valor={String(resumen.citas.total)}
+          />
+          <Metrica
+            icono={DollarSign}
+            etiqueta={r.metricas.ingresos}
+            valor={`$${resumen.ingresos}`}
+          />
+          <Metrica icono={Gauge} etiqueta={r.metricas.ocupacion} valor={`${resumen.ocupacion}%`} />
+          <Metrica
+            icono={Clock}
+            etiqueta={r.metricas.porAtender}
+            valor={String(resumen.citas.porAtender)}
+          />
+        </div>
         <Seccion titulo={r.avisos}>
           {resumen.avisos.length === 0 ? (
             <p className={cn(tipografia.cuerpo, 'px-4 py-3 text-texto-secundario')}>
@@ -248,38 +285,43 @@ function Metricas({ resumen, zonaHoraria }: { resumen: ResumenDia; zonaHoraria?:
             </ul>
           )}
         </Seccion>
-        <Seccion titulo={r.proximas}>
-          {resumen.proximas.length === 0 ? (
-            <p className={cn(tipografia.cuerpo, 'px-4 py-3 text-texto-secundario')}>
-              {r.sinProximas}
-            </p>
-          ) : (
-            <ul>
-              {resumen.proximas.slice(0, 5).map((cita) => (
-                <li
-                  key={cita.id}
-                  className="flex items-center gap-3 border-b border-borde px-4 py-3 last:border-b-0"
-                >
-                  <span className={cn(tipografia.cuerpoFuerte, 'w-14 shrink-0 text-tinta')}>
-                    {zonaHoraria ? hora(cita.iniciaEn, zonaHoraria) : ''}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className={cn(tipografia.cuerpo, 'block truncate text-tinta')}>
-                      {cita.cliente.nombre ?? r.sinNombre}
-                    </span>
-                    <span
-                      className={cn(tipografia.textoChico, 'block truncate text-texto-secundario')}
-                    >
-                      {cita.servicio.nombre} · {cita.barbero.nombreVisible}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Seccion>
       </div>
-    </>
+      <Seccion titulo={r.proximas}>
+        {resumen.proximas.length === 0 ? (
+          <p className={cn(tipografia.cuerpo, 'px-4 py-3 text-texto-secundario')}>
+            {r.sinProximas}
+          </p>
+        ) : (
+          <ul>
+            {resumen.proximas.slice(0, 5).map((cita) => (
+              <li
+                key={cita.id}
+                className="flex items-center gap-3 border-b border-borde px-4 py-3 last:border-b-0"
+              >
+                <span
+                  className={cn(
+                    tipografia.cuerpoFuerte,
+                    'min-w-14 shrink-0 whitespace-nowrap tabular-nums text-tinta',
+                  )}
+                >
+                  {zonaHoraria ? etiquetaProxima(cita.iniciaEn, resumen.fecha, zonaHoraria) : ''}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className={cn(tipografia.cuerpo, 'block truncate text-tinta')}>
+                    {cita.cliente.nombre ?? r.sinNombre}
+                  </span>
+                  <span
+                    className={cn(tipografia.textoChico, 'block truncate text-texto-secundario')}
+                  >
+                    {cita.servicio.nombre} · {cita.barbero.nombreVisible}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Seccion>
+    </div>
   );
 }
 
