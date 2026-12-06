@@ -109,6 +109,8 @@ type PropsBarra = {
   alDescartar: () => void;
   alGuardar: () => void;
   guardando?: boolean;
+  /** Bloquea Guardar (por ejemplo, con errores de validación visibles). */
+  guardarDeshabilitado?: boolean;
 };
 
 export function BarraCambios({
@@ -119,6 +121,7 @@ export function BarraCambios({
   alDescartar,
   alGuardar,
   guardando = false,
+  guardarDeshabilitado = false,
 }: PropsBarra) {
   if (!hayCambios) return null;
 
@@ -133,7 +136,7 @@ export function BarraCambios({
         <Button type="button" variant="outline" onClick={alDescartar} disabled={guardando}>
           {textoDescartar}
         </Button>
-        <Button type="button" onClick={alGuardar} disabled={guardando}>
+        <Button type="button" onClick={alGuardar} disabled={guardando || guardarDeshabilitado}>
           {textoGuardar}
         </Button>
       </div>

@@ -8,16 +8,17 @@ import { MarcoPanel } from '@/componentes/marco-panel';
 import { Agenda } from '@/pantallas/agenda';
 import { CitaPanel } from '@/pantallas/cita-panel';
 import { AceptarTerminos } from '@/pantallas/aceptar-terminos';
+import { Cierres } from '@/pantallas/cierres';
+import { CierresNuevo } from '@/pantallas/cierres-nuevo';
 import { CompletarPerfil } from '@/pantallas/completar-perfil';
 import { EditarPerfil } from '@/pantallas/editar-perfil';
 import { ElegirBarberia } from '@/pantallas/elegir-barberia';
 import { GestionDatos } from '@/pantallas/gestion-datos';
-import { GestionHorarioDia } from '@/pantallas/gestion-horario-dia';
-import { GestionHorarios } from '@/pantallas/gestion-horarios';
+import { Horarios } from '@/pantallas/horarios';
+import { RedireccionHorarioBarbero } from '@/pantallas/horarios-redireccion';
 import { GestionPersonalCitas } from '@/pantallas/gestion-personal-citas';
 import { GestionPersonal } from '@/pantallas/gestion-personal';
 import { GestionPersonalDetalle } from '@/pantallas/gestion-personal-detalle';
-import { GestionPersonalHorarioDia } from '@/pantallas/gestion-personal-horario-dia';
 import { GestionPersonalInvitar } from '@/pantallas/gestion-personal-invitar';
 import { GestionResenas } from '@/pantallas/gestion-resenas';
 import { GestionServicioEditar } from '@/pantallas/gestion-servicio-editar';
@@ -62,7 +63,8 @@ const REDIRECCIONES: [string, string][] = [
   ['/gestion/servicios/nuevo', '/servicios/nuevo'],
   ['/gestion/servicios/:servicioId', '/servicios/:servicioId'],
   ['/gestion/horarios', '/horarios'],
-  ['/gestion/horarios/:dia', '/horarios/:dia'],
+  ['/gestion/horarios/:dia', '/horarios'],
+  ['/horarios/:dia', '/horarios'],
   ['/gestion/personal', '/equipo'],
   ['/gestion/personal/invitar', '/equipo/invitar'],
   ['/gestion/personal/:membresiaId', '/equipo/:membresiaId'],
@@ -147,11 +149,16 @@ export const rutas: RouteObject[] = [
                 Component: GestionServicioEditar,
                 handle: migas(m.servicios, '/servicios', textos.migas.editar),
               },
-              { path: '/horarios', Component: GestionHorarios, handle: migas(m.horarios) },
+              { path: '/horarios', Component: Horarios, handle: migas(m.horarios) },
               {
-                path: '/horarios/:dia',
-                Component: GestionHorarioDia,
-                handle: migas(m.horarios, '/horarios', textos.migas.dia),
+                path: '/horarios/cierres',
+                Component: Cierres,
+                handle: migas(m.horarios, '/horarios', textos.cierres.titulo),
+              },
+              {
+                path: '/horarios/cierres/nuevo',
+                Component: CierresNuevo,
+                handle: migas(m.horarios, '/horarios', textos.cierres.migaAgregar),
               },
               { path: '/equipo', Component: GestionPersonal, handle: migas(m.equipo) },
               {
@@ -171,8 +178,7 @@ export const rutas: RouteObject[] = [
               },
               {
                 path: '/equipo/:membresiaId/horarios/:dia',
-                Component: GestionPersonalHorarioDia,
-                handle: migas(m.equipo, '/equipo', textos.migas.horario),
+                Component: RedireccionHorarioBarbero,
               },
               { path: '/resenas', Component: GestionResenas, handle: migas(m.resenas) },
               { path: '/perfil', Component: EditarPerfil, handle: migas(m.perfil) },

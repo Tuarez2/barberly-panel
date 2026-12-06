@@ -22,7 +22,6 @@ const GET_PERSONAL = `GET /barberias/${ID}/personal`;
 const POST_INVITAR = `POST /barberias/${ID}/personal/invitaciones`;
 const GET_SERVICIOS = `GET /barberias/${ID}/servicios`;
 const GET_HORARIOS = `GET /barberias/${ID}/horarios`;
-const PUT_HORARIOS = `PUT /barberias/${ID}/horarios`;
 
 const MEMBRESIA_PROP = '6f1c2a40-0000-4000-8000-000000000701';
 const MEMBRESIA_CARLOS = '6f1c2a40-0000-4000-8000-000000000702';
@@ -118,13 +117,6 @@ const horarioGeneralLunes: HorarioAtencion = {
   inicioPausa: '13:00',
   finPausa: '14:00',
 };
-
-// SelectorHora: se escribe la hora y se confirma al salir del campo.
-function cambiarHora(etiqueta: string, valor: string) {
-  const campo = screen.getByLabelText(etiqueta);
-  fireEvent.change(campo, { target: { value: valor } });
-  fireEvent.blur(campo);
-}
 
 function configurarBase(
   personal: ElementoPersonal[] = personalBase,
@@ -421,78 +413,24 @@ describe('Detalle de personal, servicios, foto y estado (ADM-03, ADM-04, ADM-12,
 });
 
 describe('Horario propio del barbero en el panel (ADM-06, D-31, D-44, Hueco 9)', () => {
-  it('D-31, D-44: avisa sin horario propio, edita un dia con barberoId y muestra citas afectadas', async () => {
-    const api = configurarBase(personalBase, [horarioGeneralLunes]);
-    api.responder(PUT_HORARIOS, () =>
-      json({
-        datos: {
-          horarios: [
-            {
-              barberoId: BARBERO_CARLOS,
-              diaSemana: 1,
-              horaApertura: '09:00',
-              horaCierre: '17:00',
-              inicioPausa: null,
-              finPausa: null,
-            },
-          ],
-          citasAfectadas: [
-            {
-              id: '6f1c2a40-0000-4000-8000-000000000901',
-              iniciaEn: '2026-12-07T22:30:00.000Z',
-              terminaEn: '2026-12-07T23:00:00.000Z',
-              barbero: { id: BARBERO_CARLOS, nombreVisible: 'Carlos' },
-              servicio: { id: SERVICIO_CORTE, nombre: 'Corte clásico' },
-            },
-          ],
-        },
-      }),
-    );
+  it('D-31, D-44: avisa sin horario propio y enlaza a la pestaña del barbero en Horarios', async () => {
+    configurarBase(personalBase, [horarioGeneralLunes]);
     const { enrutador } = renderizarPanel(`/equipo/${MEMBRESIA_CARLOS}`);
 
     expect(await screen.findByText(/Aún no tiene horario propio/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('link', { name: 'Editar Lunes del barbero' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Editar horario' }));
 
-    await screen.findByRole('heading', { name: 'Carlos · Lunes' });
-    expect(rutaActual(enrutador)).toBe(`/equipo/${MEMBRESIA_CARLOS}/horarios/lunes`);
-    expect(
-      screen.getByText(/Horario de la barbería este día: 09:00 – 18:00 · Pausa 13:00 – 14:00/),
-    ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('switch', { name: 'Trabaja este día' }));
-    cambiarHora('Cierre', '17:00');
-    fireEvent.click(screen.getByRole('switch', { name: 'Con pausa' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
-
-    await screen.findByRole('heading', { name: 'Carlos' });
-    expect(rutaActual(enrutador)).toBe(`/equipo/${MEMBRESIA_CARLOS}`);
-    expect(api.solicitudes(PUT_HORARIOS)[0]?.cuerpo).toEqual({
-      barberoId: BARBERO_CARLOS,
-      horarios: [
-        {
-          diaSemana: 1,
-          horaApertura: '09:00',
-          horaCierre: '17:00',
-          inicioPausa: '13:00',
-          finPausa: '14:00',
-        },
-      ],
-    });
-    expect(screen.getByText('Citas fuera del nuevo horario')).toBeInTheDocument();
-    expect(await screen.findByText('Corte clásico con Carlos')).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Horarios' });
+    expect(rutaActual(enrutador)).toBe('/horarios');
+    expect(enrutador.state.location.search).toBe(`?barbero=${BARBERO_CARLOS}`);
   });
 
-  it('RN-05: muestra FUERA_DE_HORARIO cuando el horario del barbero excede el de la barberia', async () => {
-    const api = configurarBase(personalBase, [horarioGeneralLunes]);
-    api.responder(PUT_HORARIOS, () => errorApi('FUERA_DE_HORARIO', 422));
-    renderizarPanel(`/equipo/${MEMBRESIA_CARLOS}/horarios/lunes`);
+  it('las rutas viejas de un día del barbero llevan a su pestaña de Horarios', async () => {
+    configurarBase(personalBase, [horarioGeneralLunes]);
+    const { enrutador } = renderizarPanel(`/equipo/${MEMBRESIA_CARLOS}/horarios/lunes`);
 
-    fireEvent.click(await screen.findByRole('switch', { name: 'Trabaja este día' }));
-    cambiarHora('Cierre', '20:00');
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      /fuera del horario de atención de la barbería/,
-    );
+    await screen.findByRole('heading', { name: 'Horarios' });
+    expect(rutaActual(enrutador)).toBe('/horarios');
+    expect(enrutador.state.location.search).toBe(`?barbero=${BARBERO_CARLOS}`);
   });
 });

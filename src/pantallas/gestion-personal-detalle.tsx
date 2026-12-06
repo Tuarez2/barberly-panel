@@ -5,7 +5,7 @@
 // pantalla de citas futuras, que depende de T4.5).
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronRight, ImageOff, ImageUp, Trash2, UserPlus } from 'lucide-react';
+import { Check, ImageOff, ImageUp, Trash2, UserPlus } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation, useParams } from 'react-router';
@@ -61,8 +61,8 @@ import {
   FormLabel,
   FormMessage,
 } from '@/componentes/ui/form';
-import { DIAS, estadoGuardadoHorario, resumenDia } from '@/pantallas/gestion-horario-esquema';
-import { CargaHorarios, CitasAfectadas, ErrorHorarios } from '@/pantallas/gestion-horarios';
+import { DIAS, resumenDia } from '@/pantallas/gestion-horario-esquema';
+import { CargaHorarios, ErrorHorarios } from '@/pantallas/horarios-estados';
 import { CargaPersonal, ErrorPersonal } from '@/pantallas/gestion-personal';
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
 import { tipografia } from '@/tema';
@@ -414,11 +414,9 @@ function FormularioPerfilBarbero({
 }
 
 function HorarioPropio({
-  membresiaId,
   barberoId,
   horarios,
 }: {
-  membresiaId: string;
   barberoId: string;
   horarios: HorarioAtencion[];
 }) {
@@ -437,38 +435,18 @@ function HorarioPropio({
         <p className={cn(tipografia.cuerpo, 'text-aviso')}>{t.sinHorarioPropio}</p>
       ) : null}
       <ul className="divide-y divide-borde border-y border-borde">
-        {DIAS.map((dia) => {
-          const fila = propias.find((otra) => otra.diaSemana === dia.numero);
-          return (
-            <li key={dia.slug}>
-              <Link
-                to={`/equipo/${membresiaId}/horarios/${dia.slug}`}
-                aria-label={t.editarDia(dia.nombre)}
-                className="flex items-center justify-between gap-4 px-1 py-4 transition-colors hover:bg-superficie"
-              >
-                <span className="grid gap-1 sm:flex sm:items-baseline sm:gap-6">
-                  <span className={cn(tipografia.cuerpoFuerte, 'text-tinta sm:w-28')}>
-                    {dia.nombre}
-                  </span>
-                  <span
-                    className={cn(
-                      tipografia.textoChico,
-                      fila ? 'cifra text-tinta' : 'text-texto-secundario',
-                    )}
-                  >
-                    {resumenDia(fila)}
-                  </span>
-                </span>
-                <ChevronRight
-                  aria-hidden="true"
-                  strokeWidth={1.75}
-                  className="size-5 shrink-0 text-texto-secundario"
-                />
-              </Link>
-            </li>
-          );
-        })}
+        {DIAS.map((dia) => (
+          <li key={dia.slug} className="flex items-baseline gap-6 px-1 py-3">
+            <span className={cn(tipografia.cuerpoFuerte, 'w-28 text-tinta')}>{dia.nombre}</span>
+            <span className={cn(tipografia.textoChico, 'cifra text-tinta')}>
+              {resumenDia(propias.find((otra) => otra.diaSemana === dia.numero))}
+            </span>
+          </li>
+        ))}
       </ul>
+      <Button asChild variant="outline" className="justify-self-start">
+        <Link to={`/horarios?barbero=${barberoId}`}>{t.editarHorario}</Link>
+      </Button>
     </section>
   );
 }
@@ -641,7 +619,6 @@ export function GestionPersonalDetalle() {
   const consultaPersonal = usePersonal(paginaInicial(state));
   const consultaServicios = useServiciosGestion();
   const consultaHorarios = useHorarios();
-  const guardadoHorario = estadoGuardadoHorario(state);
 
   const elemento = consultaPersonal.data?.datos.find((item) => item.membresiaId === membresiaId);
   const titulo = elemento ? (elemento.barbero?.nombreVisible ?? elemento.usuario.nombre) : t.titulo;
@@ -654,9 +631,6 @@ export function GestionPersonalDetalle() {
         { texto: elemento ? titulo : textos.migas.detalle },
       ]}
     >
-      {guardadoHorario && guardadoHorario.citasAfectadas.length > 0 ? (
-        <CitasAfectadas citas={guardadoHorario.citasAfectadas} />
-      ) : null}
       {consultaPersonal.isPending ? <CargaPersonal /> : null}
       {consultaPersonal.isError ? (
         <ErrorPersonal
@@ -707,11 +681,7 @@ export function GestionPersonalDetalle() {
                 />
               ) : null}
               {consultaHorarios.data ? (
-                <HorarioPropio
-                  membresiaId={elemento.membresiaId}
-                  barberoId={elemento.barbero.id}
-                  horarios={consultaHorarios.data}
-                />
+                <HorarioPropio barberoId={elemento.barbero.id} horarios={consultaHorarios.data} />
               ) : null}
             </>
           ) : null}
