@@ -199,6 +199,7 @@ export function CierresNuevo() {
                 value={datos.horaInicio}
                 onChange={(hora) => cambiar({ horaInicio: hora })}
                 aria-invalid={Boolean(errores.horaInicio)}
+                aria-describedby={errores.horaInicio ? 'cierre-inicio-error' : undefined}
               />
             </Campo>
             <Campo id="cierre-fin" etiqueta={t.horaFin} error={errores.horaFin}>
@@ -207,6 +208,7 @@ export function CierresNuevo() {
                 value={datos.horaFin}
                 onChange={(hora) => cambiar({ horaFin: hora })}
                 aria-invalid={Boolean(errores.horaFin)}
+                aria-describedby={errores.horaFin ? 'cierre-fin-error' : undefined}
               />
             </Campo>
           </div>

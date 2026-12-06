@@ -68,7 +68,7 @@ export async function guardarHorarios(
   { barberoId, simular = false }: OpcionesGuardarHorarios = {},
 ): Promise<HorariosActualizados> {
   const { datos } = await pedir<HorariosActualizados>(
-    `/barberias/${barberiaId}/horarios${simular ? '?simular=true' : ''}`,
+    `/barberias/${encodeURIComponent(barberiaId)}/horarios${simular ? '?simular=true' : ''}`,
     {
       metodo: 'PUT',
       cuerpo: barberoId ? { barberoId, horarios } : { horarios },

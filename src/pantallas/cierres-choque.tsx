@@ -3,7 +3,7 @@
 // confirmación; cancela una por una con PATCH /citas/:id/cancelar (los clientes reciben su aviso) y,
 // si todas se cancelaron, avisa al padre para reintentar el cierre. Con un fallo no reintenta.
 import { useQueries, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { cancelarCita, claveDetalleCita, invalidarAgenda, obtenerCita } from '@/api/citas';
@@ -59,6 +59,8 @@ export function DialogoChoque({ barberiaId, zona, citas, alCanceladas, alCerrar 
   const [hechas, setHechas] = useState<number | null>(null);
   const [resultado, setResultado] = useState<{ ok: number; fallidas: Fallida[] } | null>(null);
   const trabajando = hechas !== null;
+  // Un doble clic o un Enter mantenido no deben lanzar la cancelación dos veces.
+  const enCurso = useRef(false);
 
   const detalles = useQueries({
     queries: citas.map((cita) => ({
@@ -73,11 +75,13 @@ export function DialogoChoque({ barberiaId, zona, citas, alCanceladas, alCerrar 
     : citas;
 
   async function cancelarTodas() {
+    if (enCurso.current) return;
     const limpio = motivo.trim();
     if (limpio === '') {
       setVacio(true);
       return;
     }
+    enCurso.current = true;
     setConfirmando(false);
     setHechas(0);
     const fallidas: Fallida[] = [];
@@ -94,7 +98,13 @@ export function DialogoChoque({ barberiaId, zona, citas, alCanceladas, alCerrar 
     await invalidarAgenda(clienteConsultas, barberiaId);
     setResultado({ ok, fallidas });
     setHechas(null);
-    if (fallidas.length === 0) await alCanceladas(ok);
+    if (fallidas.length === 0) {
+      await alCanceladas(ok);
+      // Si el reintento vuelve a chocar, el diálogo muestra las citas nuevas con su acción.
+      setResultado(null);
+      setMotivo('');
+    }
+    enCurso.current = false;
   }
 
   return (
@@ -218,6 +228,7 @@ export function DialogoChoque({ barberiaId, zona, citas, alCanceladas, alCerrar 
             <AlertDialogCancel>{t.volver}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
+              disabled={trabajando}
               onClick={(evento) => {
                 evento.preventDefault();
                 void cancelarTodas();
