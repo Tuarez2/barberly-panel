@@ -14,11 +14,16 @@ import { cerrarSesion, consultarPerfil } from '@/api/autenticacion';
 import { configurarCliente, renovarSesion } from '@/api/cliente';
 import type { DatosRenovacion, PerfilUsuario } from '@/api/contrato';
 
-import { almacenSesion, renovarTokens } from './almacen-sesion';
+import { almacenSesion, type MetodoAcceso, renovarTokens } from './almacen-sesion';
 import { almacenBarberiaActiva } from './almacen-barberia-activa';
 
 // 'error': la renovacion al abrir fallo por red o servidor; la sesion sigue guardada.
 export type EstadoSesion = 'cargando' | 'error' | 'sin-sesion' | 'con-sesion';
+
+export type EntradaSesion = DatosRenovacion & {
+  usuario?: { id: string };
+  metodoAcceso?: MetodoAcceso | null;
+};
 
 export interface Sesion {
   estado: EstadoSesion;
@@ -28,7 +33,7 @@ export interface Sesion {
   // HU-AUT-02: solo una membresia PROPIETARIO (ACTIVO, D-18) entra a la administracion.
   esPropietario: boolean;
   // D-40: recibe los tokens del canje de Firebase.
-  entrar: (datos: DatosRenovacion) => void;
+  entrar: (datos: EntradaSesion) => void;
   salir: () => Promise<void>;
   reintentar: () => void;
   // Vuelve a pedir GET /usuarios/yo (p. ej., tras registrar una barberia, AUT-10).
@@ -124,8 +129,13 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
   const perfil = estado === 'con-sesion' ? consultaPerfil.data : undefined;
 
   const entrar = useCallback(
-    (datos: DatosRenovacion) => {
+    (datos: EntradaSesion) => {
       almacenSesion.guardar(datos);
+      if (datos.usuario?.id && datos.metodoAcceso) {
+        almacenSesion.guardarMetodoAcceso(datos.usuario.id, datos.metodoAcceso);
+      } else {
+        almacenSesion.limpiarMetodoAcceso();
+      }
       olvidarBarberia();
       clienteConsultas.removeQueries({ queryKey: CLAVE_PERFIL });
       setErrorInicio(null);

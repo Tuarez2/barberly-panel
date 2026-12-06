@@ -10,6 +10,7 @@ import { ErrorApi } from '@/api/cliente';
 import type { DatosSesionFirebase } from '@/api/contrato';
 import { cerrarFirebase, enviarVerificacion } from '@/firebase/acceso';
 
+import type { MetodoAcceso } from './almacen-sesion';
 import { DISPOSITIVO, useSesion } from './proveedor-sesion';
 
 export const RUTA_VERIFICAR_CORREO = '/verificar-correo';
@@ -18,15 +19,31 @@ export function esCorreoNoVerificado(error: unknown): boolean {
   return error instanceof ErrorApi && error.codigo === 'CORREO_NO_VERIFICADO';
 }
 
+export function metodoDeUsuarioFirebase(usuario: Pick<User, 'providerData'>): MetodoAcceso | null {
+  if (!Array.isArray(usuario.providerData) || usuario.providerData.length === 0) return null;
+  if (usuario.providerData.some((proveedor) => proveedor.providerId === 'password')) {
+    return 'correo';
+  }
+  if (usuario.providerData.some((proveedor) => proveedor.providerId === 'google.com')) {
+    return 'google';
+  }
+  return null;
+}
+
+export type ResultadoCanjeFirebase = DatosSesionFirebase & {
+  metodoAcceso: MetodoAcceso | null;
+};
+
 // verificado: la persona dice que ya abrio el enlace; se recarga el usuario y se pide un token nuevo,
 // porque el anterior todavia dice email_verified falso.
 export async function canjear(
   usuario: User,
   verificado = false,
   aceptarTerminos?: boolean,
-): Promise<DatosSesionFirebase> {
+): Promise<ResultadoCanjeFirebase> {
   try {
     if (verificado) await usuario.reload();
+    const metodoAcceso = metodoDeUsuarioFirebase(usuario);
     const idToken = await usuario.getIdToken(verificado);
     const datos = await canjearFirebase({
       idToken,
@@ -34,7 +51,7 @@ export async function canjear(
       ...(aceptarTerminos ? { aceptarTerminos: true } : {}),
     });
     await cerrarFirebase();
-    return datos;
+    return { ...datos, metodoAcceso };
   } catch (error) {
     // La API respondio que no: la de Firebase ya no sirve. Sin red (de Firebase o de la API) se
     // conserva para reintentar.
