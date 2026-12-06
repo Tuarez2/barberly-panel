@@ -19,7 +19,17 @@ export function MarcoAcceso({ titulo, subtitulo, children }: Props) {
       <div className="w-full max-w-md">
         <header className="mb-6 px-2">
           <p className={cn(tipografia.etiqueta, 'text-acento-texto')}>{textos.marca.etiqueta}</p>
-          <p className={cn(tipografia.tituloGrande, 'mt-1 text-tinta')}>{textos.marca.nombre}</p>
+          <div className="mt-1 flex items-center gap-2.5">
+            <img
+              src="/icono-web-192.png"
+              alt=""
+              aria-hidden="true"
+              width={32}
+              height={32}
+              className="size-8 shrink-0 rounded-chico"
+            />
+            <p className={cn(tipografia.tituloGrande, 'text-tinta')}>{textos.marca.nombre}</p>
+          </div>
           <div aria-hidden="true" className="mt-3 h-px w-12 bg-acento" />
         </header>
         <Card>
