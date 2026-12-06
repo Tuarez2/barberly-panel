@@ -35,34 +35,6 @@ function ErrorCampo({ id, mensaje }: { id: string; mensaje: string }) {
   );
 }
 
-interface CampoHoraProps {
-  visible: string;
-  etiqueta: string;
-  valor: string;
-  error?: string;
-  alCambiar: (hora: string) => void;
-}
-
-function CampoHora({ visible, etiqueta, valor, error, alCambiar }: CampoHoraProps) {
-  const id = useId();
-  return (
-    <div className="grid gap-1">
-      <label htmlFor={id} className={cn(tipografia.textoChico, 'text-texto-secundario')}>
-        {visible}
-      </label>
-      <SelectorHora
-        id={id}
-        aria-label={etiqueta}
-        aria-invalid={error !== undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-        value={valor}
-        onChange={alCambiar}
-      />
-      {error ? <ErrorCampo id={`${id}-error`} mensaje={error} /> : null}
-    </div>
-  );
-}
-
 function CopiarA({
   origen,
   alCopiar,
@@ -144,49 +116,67 @@ interface Props {
 export function FilaDia({ dia, errores, alCambiar, alCopiar, referencia, salida }: Props) {
   const idAbierto = useId();
   const idPausa = useId();
+  const idApertura = useId();
+  const idCierre = useId();
+  const idInicioPausa = useId();
+  const idFinPausa = useId();
   const nombre = DIAS.find((otro) => otro.numero === dia.diaSemana)?.nombre ?? '';
   const n = dia.diaSemana;
 
+  const listaErrores = [
+    errores.apertura ? { id: `${idApertura}-error`, mensaje: errores.apertura } : null,
+    errores.cierre ? { id: `${idCierre}-error`, mensaje: errores.cierre } : null,
+    errores.inicioPausa ? { id: `${idInicioPausa}-error`, mensaje: errores.inicioPausa } : null,
+    errores.finPausa ? { id: `${idFinPausa}-error`, mensaje: errores.finPausa } : null,
+  ].filter((item): item is { id: string; mensaje: string } => item !== null);
+
   return (
-    <div
-      role="group"
-      aria-label={nombre}
-      className="grid gap-3 py-4 lg:grid-cols-[11rem_1fr_auto] lg:items-start"
-    >
-      <div className="grid gap-2">
-        <span className={cn(tipografia.cuerpoFuerte, 'text-tinta')}>{nombre}</span>
-        <div className="flex items-center gap-3">
+    <div role="group" aria-label={nombre} className="grid gap-2 py-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex w-44 shrink-0 items-center gap-3">
           <Switch
             id={idAbierto}
             aria-label={t.abiertoDe(nombre)}
             checked={dia.abierto}
             onCheckedChange={(valor) => alCambiar((semana) => abrirOCerrarDia(semana, n, valor))}
           />
-          <label htmlFor={idAbierto} className={cn(tipografia.cuerpo, 'cursor-pointer')}>
-            {dia.abierto ? t.abierto : t.cerradoDia}
+          <label
+            htmlFor={idAbierto}
+            className="flex min-w-0 flex-1 cursor-pointer items-baseline gap-2"
+          >
+            <span className={cn(tipografia.cuerpoFuerte, 'text-tinta')}>{nombre}</span>
+            <span className={cn(tipografia.textoChico, 'text-texto-secundario')}>
+              {dia.abierto ? t.abierto : t.cerradoDia}
+            </span>
           </label>
         </div>
-      </div>
 
-      <div className="grid gap-3">
         {dia.abierto ? (
-          <>
-            <div className="flex flex-wrap items-start gap-4">
-              <CampoHora
-                visible="Apertura"
-                etiqueta={t.aperturaDe(nombre)}
-                valor={dia.apertura}
-                error={errores.apertura}
-                alCambiar={(hora) => alCambiar((s) => cambiarHora(s, n, 'apertura', hora))}
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+            <div className="flex items-center gap-1.5">
+              <SelectorHora
+                id={idApertura}
+                aria-label={t.aperturaDe(nombre)}
+                aria-invalid={errores.apertura !== undefined}
+                aria-describedby={errores.apertura ? `${idApertura}-error` : undefined}
+                value={dia.apertura}
+                onChange={(hora) => alCambiar((s) => cambiarHora(s, n, 'apertura', hora))}
               />
-              <CampoHora
-                visible="Cierre"
-                etiqueta={t.cierreDe(nombre)}
-                valor={dia.cierre}
-                error={errores.cierre}
-                alCambiar={(hora) => alCambiar((s) => cambiarHora(s, n, 'cierre', hora))}
+              <span aria-hidden="true" className="text-texto-secundario">
+                –
+              </span>
+              <SelectorHora
+                id={idCierre}
+                aria-label={t.cierreDe(nombre)}
+                aria-invalid={errores.cierre !== undefined}
+                aria-describedby={errores.cierre ? `${idCierre}-error` : undefined}
+                value={dia.cierre}
+                onChange={(hora) => alCambiar((s) => cambiarHora(s, n, 'cierre', hora))}
               />
-              <div className="flex min-h-11 items-center gap-3 self-start pt-6">
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex min-h-11 items-center gap-2">
                 <Switch
                   id={idPausa}
                   aria-label={t.pausaDe(nombre)}
@@ -195,43 +185,61 @@ export function FilaDia({ dia, errores, alCambiar, alCopiar, referencia, salida 
                     alCambiar((s) => (valor ? ponerPausa(s, n) : quitarPausa(s, n)))
                   }
                 />
-                <label htmlFor={idPausa} className={cn(tipografia.cuerpo, 'cursor-pointer')}>
+                <label
+                  htmlFor={idPausa}
+                  className={cn(tipografia.textoChico, 'cursor-pointer text-texto-secundario')}
+                >
                   {t.pausaLabel}
                 </label>
               </div>
               {dia.pausa ? (
-                <>
-                  <CampoHora
-                    visible="Inicio"
-                    etiqueta={t.inicioPausaDe(nombre)}
-                    valor={dia.pausa.inicio}
-                    error={errores.inicioPausa}
-                    alCambiar={(hora) => alCambiar((s) => cambiarPausa(s, n, 'inicio', hora))}
+                <div className="flex items-center gap-1.5">
+                  <SelectorHora
+                    id={idInicioPausa}
+                    aria-label={t.inicioPausaDe(nombre)}
+                    aria-invalid={errores.inicioPausa !== undefined}
+                    aria-describedby={errores.inicioPausa ? `${idInicioPausa}-error` : undefined}
+                    value={dia.pausa.inicio}
+                    onChange={(hora) => alCambiar((s) => cambiarPausa(s, n, 'inicio', hora))}
                   />
-                  <CampoHora
-                    visible="Fin"
-                    etiqueta={t.finPausaDe(nombre)}
-                    valor={dia.pausa.fin}
-                    error={errores.finPausa}
-                    alCambiar={(hora) => alCambiar((s) => cambiarPausa(s, n, 'fin', hora))}
+                  <span aria-hidden="true" className="text-texto-secundario">
+                    –
+                  </span>
+                  <SelectorHora
+                    id={idFinPausa}
+                    aria-label={t.finPausaDe(nombre)}
+                    aria-invalid={errores.finPausa !== undefined}
+                    aria-describedby={errores.finPausa ? `${idFinPausa}-error` : undefined}
+                    value={dia.pausa.fin}
+                    onChange={(hora) => alCambiar((s) => cambiarPausa(s, n, 'fin', hora))}
                   />
-                </>
+                </div>
               ) : null}
             </div>
-          </>
+          </div>
         ) : null}
-        {referencia !== undefined ? (
-          <p className={cn(tipografia.textoChico, 'cifra text-texto-secundario')}>{referencia}</p>
-        ) : null}
-        {salida ? (
-          <p className={cn(tipografia.textoChico, 'flex items-center gap-1 text-aviso')}>
-            <TriangleAlert aria-hidden="true" strokeWidth={1.75} className="size-4 shrink-0" />
-            {salida.mensaje}
-          </p>
-        ) : null}
+
+        <div className="ml-auto shrink-0">
+          <CopiarA origen={n} alCopiar={(destinos) => alCopiar(n, destinos)} />
+        </div>
       </div>
 
-      <CopiarA origen={n} alCopiar={(destinos) => alCopiar(n, destinos)} />
+      {listaErrores.length > 0 || referencia !== undefined || salida ? (
+        <div className="grid gap-1 lg:pl-[11.75rem]">
+          {listaErrores.map((error) => (
+            <ErrorCampo key={error.id} id={error.id} mensaje={error.mensaje} />
+          ))}
+          {referencia !== undefined ? (
+            <p className={cn(tipografia.textoChico, 'cifra text-texto-secundario')}>{referencia}</p>
+          ) : null}
+          {salida ? (
+            <p className={cn(tipografia.textoChico, 'flex items-center gap-1 text-aviso')}>
+              <TriangleAlert aria-hidden="true" strokeWidth={1.75} className="size-4 shrink-0" />
+              {salida.mensaje}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

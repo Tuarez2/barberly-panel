@@ -1,12 +1,21 @@
 // Editor de la grilla semanal de una pestaña de Horarios (ADM-05, RN-05, D-31, D-44): estado de la
 // semana, validación junto al campo, acciones masivas, barra de cambios y guardado con simulación.
-import { CalendarOff } from 'lucide-react';
+import { CalendarOff, Copy } from 'lucide-react';
 import { useId, useState } from 'react';
 
 import { AvisoError } from '@/componentes/aviso-error';
 import { EstadoVacio } from '@/componentes/estado-vacio';
 import { GuardadoFormulario } from '@/componentes/guardado-formulario';
 import { Button } from '@/componentes/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/componentes/ui/dialog';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { cn } from '@/utilidades/cn';
@@ -15,7 +24,6 @@ import { DIAS } from './gestion-horario-esquema';
 import { ListaCitasAfectadas } from './horarios-citas';
 import { type CambioSemana, FilaDia } from './horarios-fila';
 import {
-  aplicarLunesAViernes,
   copiarDia,
   type DiaGrilla,
   filasDesdeSemana,
@@ -28,11 +36,126 @@ import {
 import { DialogoCitasAfectadas, useGuardadoGrilla } from './horarios-guardado';
 
 const t = textos.horarios;
+const LUNES_A_VIERNES = [1, 2, 3, 4, 5];
 
 function resumenGrilla(dia: DiaGrilla | undefined): string {
   if (!dia?.abierto) return t.cerrado;
   const rango = t.rango(dia.apertura, dia.cierre);
   return dia.pausa ? `${rango} · ${t.pausa(dia.pausa.inicio, dia.pausa.fin)}` : rango;
+}
+
+function DialogoCopiarHorario({
+  alAplicar,
+}: {
+  alAplicar: (origen: number, destinos: number[]) => void;
+}) {
+  const idOrigen = useId();
+  const [abierto, setAbierto] = useState(false);
+  const [origen, setOrigen] = useState(1);
+  const [destinos, setDestinos] = useState<number[]>([]);
+
+  function abrirOCerrar(valor: boolean) {
+    setAbierto(valor);
+    if (valor) {
+      setOrigen(1);
+      setDestinos([]);
+    }
+  }
+
+  function cambiarOrigen(nuevo: number) {
+    setOrigen(nuevo);
+    setDestinos((actuales) => actuales.filter((dia) => dia !== nuevo));
+  }
+
+  function alternarDestino(dia: number) {
+    setDestinos((actuales) =>
+      actuales.includes(dia) ? actuales.filter((otro) => otro !== dia) : [...actuales, dia],
+    );
+  }
+
+  return (
+    <Dialog open={abierto} onOpenChange={abrirOCerrar}>
+      <DialogTrigger asChild>
+        <Button type="button" variant="outline">
+          <Copy aria-hidden="true" strokeWidth={1.75} />
+          {t.copiarHorario}
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t.copiarHorarioTitulo}</DialogTitle>
+          <DialogDescription>{t.copiarHorarioDescripcion}</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-4">
+          <div className="grid gap-1">
+            <label htmlFor={idOrigen} className={cn(tipografia.cuerpoFuerte, 'text-tinta')}>
+              {t.diaOrigen}
+            </label>
+            <select
+              id={idOrigen}
+              value={String(origen)}
+              onChange={(evento) => cambiarOrigen(Number(evento.target.value))}
+              className="cuerpo h-11 rounded-chico border border-borde bg-superficie px-3 text-tinta outline-none focus-visible:border-primario focus-visible:ring-[3px] focus-visible:ring-ring/30"
+            >
+              {DIAS.map((dia) => (
+                <option key={dia.numero} value={dia.numero}>
+                  {dia.nombre}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <fieldset className="grid gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <legend className={cn(tipografia.cuerpoFuerte, 'text-tinta')}>{t.diasDestino}</legend>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setDestinos(LUNES_A_VIERNES.filter((dia) => dia !== origen))}
+              >
+                {t.atajoLunesViernes}
+              </Button>
+            </div>
+            <div className="grid grid-cols-2 gap-1">
+              {DIAS.filter((dia) => dia.numero !== origen).map((dia) => (
+                <label
+                  key={dia.numero}
+                  className={cn(
+                    tipografia.cuerpo,
+                    'flex min-h-11 cursor-pointer items-center gap-3',
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    className="size-5 accent-primario"
+                    checked={destinos.includes(dia.numero)}
+                    onChange={() => alternarDestino(dia.numero)}
+                  />
+                  {dia.nombre}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => setAbierto(false)}>
+            {t.cancelarCopia}
+          </Button>
+          <Button
+            type="button"
+            disabled={destinos.length === 0}
+            onClick={() => {
+              alAplicar(origen, destinos);
+              setAbierto(false);
+            }}
+          >
+            {t.aplicarCopia}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 interface Props {
@@ -43,10 +166,8 @@ interface Props {
 }
 
 export function EditorHorario({ inicial, referencia, barberoId }: Props) {
-  const idOrigen = useId();
   const [base, setBase] = useState(inicial);
   const [semana, setSemana] = useState(inicial);
-  const [origen, setOrigen] = useState('1');
   const sinHorarioBase = barberoId !== undefined && filasDesdeSemana(base).length === 0;
   const [iniciado, setIniciado] = useState(false);
 
@@ -108,31 +229,8 @@ export function EditorHorario({ inicial, referencia, barberoId }: Props) {
         </section>
       ) : null}
 
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="grid gap-1">
-          <label htmlFor={idOrigen} className={cn(tipografia.textoChico, 'text-texto-secundario')}>
-            {t.diaOrigen}
-          </label>
-          <select
-            id={idOrigen}
-            value={origen}
-            onChange={(evento) => setOrigen(evento.target.value)}
-            className="cuerpo h-11 rounded-chico border border-borde bg-superficie px-3 text-tinta outline-none focus-visible:border-primario focus-visible:ring-[3px] focus-visible:ring-ring/30"
-          >
-            {DIAS.map((dia) => (
-              <option key={dia.numero} value={dia.numero}>
-                {dia.nombre}
-              </option>
-            ))}
-          </select>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => setSemana((actual) => aplicarLunesAViernes(actual, Number(origen)))}
-        >
-          {t.aplicarLunesViernes}
-        </Button>
+      <div className="flex flex-wrap items-center gap-3">
+        <DialogoCopiarHorario alAplicar={copiar} />
       </div>
 
       <ul aria-label={t.semana} className="divide-y divide-borde border-y border-borde">
