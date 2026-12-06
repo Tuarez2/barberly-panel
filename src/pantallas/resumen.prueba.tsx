@@ -269,4 +269,17 @@ describe('Configura tu barbería (PNL-03, ADM-13)', () => {
     expect(await screen.findByLabelText('2 pasos pendientes')).toBeInTheDocument();
     expect(api.solicitudes(claveConfig)).toHaveLength(2);
   });
+
+  it('E4D.B (T10.8): muestra el aviso de clientes que no vuelven con contador incluso sin citas hoy y enlaza a /clientes-inactivos', async () => {
+    const todos = ['DATOS', 'SERVICIOS', 'HORARIO', 'EQUIPO'];
+    const { enrutador } = abrir('/resumen', configuracion(todos, true), {
+      ...sinCitas,
+      avisos: [{ tipo: 'CLIENTES_INACTIVOS', cantidad: 4 }],
+    });
+
+    const enlace = await screen.findByRole('link', { name: '4 clientes no vuelven hace tiempo' });
+    expect(enlace).toHaveAttribute('href', '/clientes-inactivos');
+    fireEvent.click(enlace);
+    expect(rutaActual(enrutador)).toBe('/clientes-inactivos');
+  });
 });

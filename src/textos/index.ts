@@ -270,6 +270,10 @@ export const textos = {
         `${cantidad === 1 ? '1 cita sin cerrar' : `${cantidad} citas sin cerrar`}${nombre ? ` de ${nombre}` : ''}`,
       CITAS_FUERA_DE_HORARIO: (cantidad: number) =>
         cantidad === 1 ? '1 cita fuera de horario' : `${cantidad} citas fuera de horario`,
+      CLIENTES_INACTIVOS: (cantidad: number) =>
+        cantidad === 1
+          ? '1 cliente no vuelve hace tiempo'
+          : `${cantidad} clientes no vuelven hace tiempo`,
     },
   },
   // Marco 2.0 del panel (panel-2.md, Arquitectura de información).
@@ -283,6 +287,7 @@ export const textos = {
     resumen: 'Resumen',
     agenda: 'Agenda',
     resenas: 'Reseñas',
+    clientesInactivos: 'Clientes que no vuelven',
     barberia: 'Barbería',
     servicios: 'Servicios',
     horarios: 'Horarios y cierres',
@@ -1050,6 +1055,43 @@ export const textos = {
     leyendaCitas: 'Día con citas',
     unaCita: '1 cita',
     variasCitas: (cantidad: number) => `${cantidad} citas`,
+  },
+  // Clientes que no vuelven (E4D.B, T10.8, ADM-11, PNL-02, D-69).
+  clientesInactivos: {
+    titulo: 'Clientes que no vuelven',
+    subtitulo:
+      'Clientes sin cita reciente ni turno próximo según su frecuencia habitual en tu barbería.',
+    ordenEtiqueta: 'Ordenar por',
+    ordenes: {
+      recientes: 'Recién vencidos',
+      mas_dias: 'Más días sin venir',
+    },
+    columnas: {
+      cliente: 'Cliente',
+      ultimoCorte: 'Último corte',
+      diasSinVenir: 'Días sin venir',
+      barberoHabitual: 'Barbero habitual',
+      accion: 'Contacto',
+    },
+    diasSinVenir: (dias: number) => `${dias} días`,
+    intervaloHabitual: (dias: number) => `Cada ~${dias} días`,
+    whatsapp: 'WhatsApp',
+    sinTelefono: 'Sin teléfono',
+    vacio: 'Todos tus clientes habituales están al día.',
+    error: 'No pudimos cargar los clientes que no vuelven.',
+    reintentar: 'Reintentar',
+    anterior: 'Anterior',
+    siguiente: 'Siguiente',
+    pagina: (actual: number, total: number) => `Página ${actual} de ${total}`,
+    dialogoWhatsapp: {
+      titulo: (nombre: string) => `Escribir a ${nombre}`,
+      descripcion: 'Puedes editar el mensaje antes de abrir WhatsApp.',
+      mensajeEtiqueta: 'Mensaje',
+      mensajeInicial: (nombre: string, barberia: string) =>
+        `Hola ${nombre}, te extrañamos en ${barberia}. ¿Te reservamos un turno?`,
+      abrir: 'Abrir WhatsApp',
+      cancelar: 'Cancelar',
+    },
   },
   carga: 'Preparando tu panel',
   error: {
