@@ -114,7 +114,10 @@ function ListaCitas({
   const [pagina, setPagina] = useState(1);
   const [reasignando, setReasignando] = useState<string | null>(null);
   const desde = hoyEnBarberia(zona);
-  const hasta = DateTime.fromISO(desde).plus({ years: ANIOS_DE_HORIZONTE }).toFormat('yyyy-MM-dd');
+  // Aritmética de calendario sobre una fecha local (AAAA-MM-DD): UTC evita desfases de zona.
+  const hasta = DateTime.fromISO(desde, { zone: 'UTC' })
+    .plus({ years: ANIOS_DE_HORIZONTE })
+    .toFormat('yyyy-MM-dd');
   const consulta = useCitas(barberiaId, {
     desde,
     hasta,
