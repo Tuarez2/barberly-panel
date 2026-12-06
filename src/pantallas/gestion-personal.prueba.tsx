@@ -42,6 +42,7 @@ const serviciosCatalogo: ServicioGestion[] = [
     precio: '10.00',
     duracionMinutos: 30,
     activo: true,
+    sinAnticipo: false,
   },
   {
     id: SERVICIO_BARBA,
@@ -51,6 +52,7 @@ const serviciosCatalogo: ServicioGestion[] = [
     precio: '6.00',
     duracionMinutos: 15,
     activo: false,
+    sinAnticipo: false,
   },
 ];
 
