@@ -29,6 +29,7 @@ import { IniciarSesion } from '@/pantallas/iniciar-sesion';
 import { Configurar } from '@/pantallas/configurar';
 import { EliminarCuenta, Privacidad, Terminos } from '@/pantallas/paginas-legales';
 import { RegistrarCita } from '@/pantallas/registrar-cita';
+import { Reglas } from '@/pantallas/reglas';
 import { Resumen } from '@/pantallas/resumen';
 import { RecuperarClave } from '@/pantallas/recuperar-clave';
 import { Registro } from '@/pantallas/registro';
@@ -181,6 +182,7 @@ export const rutas: RouteObject[] = [
                 Component: RedireccionHorarioBarbero,
               },
               { path: '/resenas', Component: GestionResenas, handle: migas(m.resenas) },
+              { path: '/reglas', Component: Reglas, handle: migas(m.reglas) },
               { path: '/perfil', Component: EditarPerfil, handle: migas(m.perfil) },
               { path: '*', Component: NoEncontrada },
             ],

@@ -70,20 +70,27 @@ function cambiosDe(servicio: ServicioGestion, datos: SalidaFormularioServicio): 
   if (!mismasEtiquetas(datos.etiquetasEstilo, servicio.etiquetasEstilo)) {
     cambios.etiquetasEstilo = datos.etiquetasEstilo;
   }
+  if (datos.sinAnticipo !== servicio.sinAnticipo) {
+    cambios.sinAnticipo = datos.sinAnticipo;
+  }
   return cambios;
 }
 
 function useActualizarServicio(barberiaId: string) {
   const clienteConsultas = useQueryClient();
-  return async (editado: ServicioGestion, cambioActivo: boolean) => {
+  return async (
+    editado: ServicioGestion,
+    cambioBarberia: boolean,
+    cambioPanel = cambioBarberia,
+  ) => {
     clienteConsultas.setQueryData<ServicioGestion[]>(
       claveServiciosGestion(barberiaId),
       (actuales) => actuales?.map((servicio) => (servicio.id === editado.id ? editado : servicio)),
     );
-    if (cambioActivo) {
+    if (cambioBarberia) {
       await Promise.all([
         clienteConsultas.invalidateQueries({ queryKey: claveBarberia(barberiaId), exact: true }),
-        invalidarPanel(clienteConsultas, barberiaId),
+        ...(cambioPanel ? [invalidarPanel(clienteConsultas, barberiaId)] : []),
       ]);
     }
   };
@@ -163,8 +170,8 @@ function EdicionServicio({
 
   const mutacion = useMutation({
     mutationFn: (cambios: CambiosServicio) => editarServicio(barberiaId, servicio.id, cambios),
-    onSuccess: async (editado) => {
-      await actualizar(editado, false);
+    onSuccess: async (editado, cambios) => {
+      await actualizar(editado, cambios.sinAnticipo !== undefined, false);
       formulario.reset(valoresFormulario(editado));
       avisarExito(t.guardado);
     },
@@ -213,6 +220,7 @@ function EdicionServicio({
             etiqueta={t.tituloEditar}
             alEnviar={enviar}
             avisos={errorGeneral ? <AvisoError mensaje={errorGeneral} /> : null}
+            mostrarSinAnticipo
           />
         </CardContent>
       </Card>

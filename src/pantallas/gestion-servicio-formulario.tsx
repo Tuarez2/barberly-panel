@@ -10,6 +10,7 @@ import { CampoAreaTexto } from '@/componentes/campo-area-texto';
 import { CampoNumero } from '@/componentes/campo-numero';
 import { CampoTexto } from '@/componentes/campo-texto';
 import { Input } from '@/componentes/ui/input';
+import { Switch } from '@/componentes/ui/switch';
 import {
   Form,
   FormControl,
@@ -105,9 +106,18 @@ interface Props {
   alEnviar: (datos: SalidaFormularioServicio) => void;
   // Avisos de error sobre los campos.
   avisos?: ReactNode;
+  // D-62: solo en Editar servicio (un servicio nuevo nace incluido).
+  mostrarSinAnticipo?: boolean;
 }
 
-export function FormularioServicio({ formulario, id, etiqueta, alEnviar, avisos }: Props) {
+export function FormularioServicio({
+  formulario,
+  id,
+  etiqueta,
+  alEnviar,
+  avisos,
+  mostrarSinAnticipo = false,
+}: Props) {
   return (
     <Form {...formulario}>
       <form
@@ -192,6 +202,33 @@ export function FormularioServicio({ formulario, id, etiqueta, alEnviar, avisos 
         <div className="lg:col-span-2">
           <CampoEstilos formulario={formulario} />
         </div>
+        {mostrarSinAnticipo ? (
+          <div className="lg:col-span-2">
+            <FormField
+              control={formulario.control}
+              name="sinAnticipo"
+              render={({ field }) => (
+                <FormItem className="flex flex-row items-center justify-between gap-4 rounded-chico border border-borde bg-fondo/50 p-4">
+                  <div className="flex items-center gap-1">
+                    <FormLabel>{t.sinAnticipo}</FormLabel>
+                    <AyudaInfo aria-label={textos.ayuda(t.sinAnticipo)}>
+                      {t.ayudaSinAnticipo}
+                    </AyudaInfo>
+                  </div>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                      onBlur={field.onBlur}
+                      name={field.name}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
+        ) : null}
       </form>
     </Form>
   );

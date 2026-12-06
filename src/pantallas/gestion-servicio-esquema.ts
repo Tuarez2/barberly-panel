@@ -34,6 +34,7 @@ export const esquemaFormularioServicio = z.object({
     .pipe(campos.precio),
   duracionMinutos: campos.duracionMinutos,
   etiquetasEstilo: campos.etiquetasEstilo.unwrap(),
+  sinAnticipo: z.boolean(),
 });
 
 export type EntradaFormularioServicio = z.input<typeof esquemaFormularioServicio>;
@@ -44,7 +45,14 @@ export type FormularioServicioRhf = UseFormReturn<
   SalidaFormularioServicio
 >;
 
-const CAMPOS = ['nombre', 'descripcion', 'precio', 'duracionMinutos', 'etiquetasEstilo'] as const;
+const CAMPOS = [
+  'nombre',
+  'descripcion',
+  'precio',
+  'duracionMinutos',
+  'etiquetasEstilo',
+  'sinAnticipo',
+] as const;
 
 export function valoresFormulario(servicio?: ServicioGestion): EntradaFormularioServicio {
   return {
@@ -53,6 +61,7 @@ export function valoresFormulario(servicio?: ServicioGestion): EntradaFormulario
     precio: servicio?.precio ?? '',
     duracionMinutos: servicio?.duracionMinutos ?? 30,
     etiquetasEstilo: servicio?.etiquetasEstilo ?? [],
+    sinAnticipo: servicio?.sinAnticipo ?? false,
   };
 }
 
