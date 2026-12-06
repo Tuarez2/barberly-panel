@@ -1,0 +1,250 @@
+// /horarios/cierres/nuevo (ADM-07, AGE-08, AGE-09, RN-10, RN-26, D-42; nodo 23:2085): agregar un
+// cierre de toda la barbería o, con ?barbero=<id>, un bloqueo o día libre de un barbero (Hueco 7).
+// POST /bloqueos directo: si hay citas, HORARIO_OCUPADO abre el diálogo de choque.
+import { UserX } from 'lucide-react';
+import { type FormEvent, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+
+import { useCrearBloqueo } from '@/api/bloqueos';
+import { useBarberiaGestion } from '@/api/gestion';
+import { usePersonal } from '@/api/personal';
+import type { CrearBloqueo } from '@/api/contrato';
+import { AvisoError } from '@/componentes/aviso-error';
+import { avisarExito } from '@/componentes/avisos';
+import { EstadoError } from '@/componentes/estado-error';
+import { EstadoVacio } from '@/componentes/estado-vacio';
+import { Pagina } from '@/componentes/pagina';
+import { SelectorHora } from '@/componentes/selector-hora';
+import { Button } from '@/componentes/ui/button';
+import { Input } from '@/componentes/ui/input';
+import { Skeleton } from '@/componentes/ui/skeleton';
+import { Switch } from '@/componentes/ui/switch';
+import { Textarea } from '@/componentes/ui/textarea';
+import { useBarberiaActiva } from '@/sesion/barberia-activa';
+import { tipografia } from '@/tema';
+import { textos } from '@/textos';
+import { mensajeDeError } from '@/textos/errores';
+import { cn } from '@/utilidades/cn';
+import { hoyEnBarberia } from '@/utilidades/zona-horaria';
+
+import { Campo } from './cierres-campo';
+import { DialogoChoque } from './cierres-choque';
+import {
+  type CitaChoque,
+  citasDeChoque,
+  type ErroresCierre,
+  resolverCierre,
+  textoErrorCierre,
+  type ValoresCierre,
+} from './cierres-utilidades';
+
+const t = textos.cierres;
+const RUTA_LISTA = '/horarios/cierres';
+
+export function CierresNuevo() {
+  const { barberiaId } = useBarberiaActiva();
+  const navegar = useNavigate();
+  const [parametros] = useSearchParams();
+  const barberia = useBarberiaGestion();
+  const personal = usePersonal();
+  const crear = useCrearBloqueo(barberiaId ?? '');
+  const zona = barberia.data?.zonaHoraria ?? null;
+
+  const pedido = parametros.get('barbero');
+  const barbero = (personal.data?.datos ?? []).find(
+    (elemento) => elemento.estado === 'ACTIVO' && elemento.barbero?.id === pedido,
+  )?.barbero;
+
+  const [valores, setValores] = useState<ValoresCierre | null>(null);
+  const [intento, setIntento] = useState(false);
+  const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
+  const [choque, setChoque] = useState<CitaChoque[] | null>(null);
+  const [pendiente, setPendiente] = useState<CrearBloqueo | null>(null);
+
+  const error = barberia.isError ? barberia : personal.isError ? personal : null;
+  const datos: ValoresCierre | null =
+    valores ??
+    (zona
+      ? {
+          todoElDia: true,
+          desde: hoyEnBarberia(zona),
+          hasta: hoyEnBarberia(zona),
+          horaInicio: '',
+          horaFin: '',
+          motivo: '',
+        }
+      : null);
+
+  if (error) {
+    return (
+      <Pagina titulo={t.agregar}>
+        <EstadoError
+          mensaje={`${t.errorCarga} ${mensajeDeError(error.error)}`}
+          textoReintentar={t.reintentar}
+          alReintentar={() => void error.refetch()}
+        />
+      </Pagina>
+    );
+  }
+  if (!datos || !zona || !barberiaId || personal.isPending) {
+    return (
+      <Pagina titulo={t.agregar}>
+        <div role="status" aria-label={t.cargandoFormulario} className="grid gap-3">
+          <Skeleton className="h-11 w-full" />
+          <Skeleton className="h-11 w-full" />
+        </div>
+      </Pagina>
+    );
+  }
+  if (pedido && !barbero) {
+    return (
+      <Pagina titulo={t.agregar}>
+        <EstadoVacio
+          icono={UserX}
+          texto={t.barberoNoEncontrado}
+          textoAccion={t.verCierres}
+          alAccion={() => void navegar(RUTA_LISTA)}
+        />
+      </Pagina>
+    );
+  }
+
+  const errores: ErroresCierre = intento ? resolverCierre(datos, zona).errores : {};
+  const cambiar = (cambio: Partial<ValoresCierre>) => setValores({ ...datos, ...cambio });
+
+  function enviar(entrada: CrearBloqueo, trasCancelar = 0) {
+    setErrorGeneral(null);
+    return crear
+      .mutateAsync(entrada)
+      .then(() => {
+        setChoque(null);
+        avisarExito(trasCancelar > 0 ? t.creadoTrasCancelar(trasCancelar) : t.creado);
+        void navegar(RUTA_LISTA);
+      })
+      .catch((e: unknown) => {
+        const citas = citasDeChoque(e);
+        setChoque(citas);
+        if (!citas) setErrorGeneral(textoErrorCierre(e, t.erroresApi));
+      });
+  }
+
+  function alEnviar(evento: FormEvent) {
+    evento.preventDefault();
+    setIntento(true);
+    const { rango } = resolverCierre(datos as ValoresCierre, zona as string);
+    if (!rango) return;
+    const motivo = (datos as ValoresCierre).motivo.trim();
+    const entrada: CrearBloqueo = {
+      ...(barbero ? { barberoId: barbero.id } : {}),
+      iniciaEn: rango.iniciaEn,
+      terminaEn: rango.terminaEn,
+      ...(motivo ? { motivo } : {}),
+    };
+    setPendiente(entrada);
+    void enviar(entrada);
+  }
+
+  return (
+    <Pagina titulo={barbero ? t.tituloBarbero(barbero.nombreVisible) : t.agregar}>
+      <form onSubmit={alEnviar} noValidate className="grid max-w-xl gap-5">
+        {errorGeneral ? <AvisoError mensaje={errorGeneral} /> : null}
+
+        <div className="flex items-center justify-between gap-4">
+          <div className="grid">
+            <label htmlFor="cierre-todo" className={cn(tipografia.cuerpoFuerte, 'text-tinta')}>
+              {t.todoElDiaEtiqueta}
+            </label>
+            <span className={cn(tipografia.textoChico, 'text-texto-secundario')}>
+              {t.ayudaTodoElDia}
+            </span>
+          </div>
+          <Switch
+            id="cierre-todo"
+            checked={datos.todoElDia}
+            onCheckedChange={(valor) => cambiar({ todoElDia: valor })}
+          />
+        </div>
+
+        <Campo
+          id="cierre-desde"
+          etiqueta={datos.todoElDia ? t.desde : t.fecha}
+          error={errores.desde}
+        >
+          <Input
+            id="cierre-desde"
+            type="date"
+            value={datos.desde}
+            aria-invalid={Boolean(errores.desde)}
+            aria-describedby={errores.desde ? 'cierre-desde-error' : undefined}
+            onChange={(e) => cambiar({ desde: e.target.value })}
+          />
+        </Campo>
+
+        {datos.todoElDia ? (
+          <Campo id="cierre-hasta" etiqueta={t.hasta} error={errores.hasta}>
+            <Input
+              id="cierre-hasta"
+              type="date"
+              value={datos.hasta}
+              aria-invalid={Boolean(errores.hasta)}
+              aria-describedby={errores.hasta ? 'cierre-hasta-error' : undefined}
+              onChange={(e) => cambiar({ hasta: e.target.value })}
+            />
+          </Campo>
+        ) : (
+          <div className="flex flex-wrap gap-4">
+            <Campo id="cierre-inicio" etiqueta={t.horaInicio} error={errores.horaInicio}>
+              <SelectorHora
+                id="cierre-inicio"
+                value={datos.horaInicio}
+                onChange={(hora) => cambiar({ horaInicio: hora })}
+                aria-invalid={Boolean(errores.horaInicio)}
+              />
+            </Campo>
+            <Campo id="cierre-fin" etiqueta={t.horaFin} error={errores.horaFin}>
+              <SelectorHora
+                id="cierre-fin"
+                value={datos.horaFin}
+                onChange={(hora) => cambiar({ horaFin: hora })}
+                aria-invalid={Boolean(errores.horaFin)}
+              />
+            </Campo>
+          </div>
+        )}
+
+        <Campo id="cierre-motivo" etiqueta={t.motivo} error={errores.motivo}>
+          <Textarea
+            id="cierre-motivo"
+            value={datos.motivo}
+            aria-invalid={Boolean(errores.motivo)}
+            aria-describedby={errores.motivo ? 'cierre-motivo-error' : undefined}
+            onChange={(e) => cambiar({ motivo: e.target.value })}
+          />
+          <span className={cn(tipografia.textoChico, 'text-texto-secundario')}>
+            {t.motivoAyuda}
+          </span>
+        </Campo>
+
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit" disabled={crear.isPending}>
+            {crear.isPending ? t.guardando : t.guardar}
+          </Button>
+          <Button asChild variant="outline">
+            <Link to={RUTA_LISTA}>{t.cancelar}</Link>
+          </Button>
+        </div>
+      </form>
+
+      {choque && pendiente ? (
+        <DialogoChoque
+          key={choque.map((cita) => cita.id).join(',')}
+          barberiaId={barberiaId}
+          zona={zona}
+          citas={choque}
+          alCanceladas={(cantidad) => enviar(pendiente, cantidad)}
+          alCerrar={() => setChoque(null)}
+        />
+      ) : null}
+    </Pagina>
+  );
+}
