@@ -22,6 +22,12 @@ const MENSAJES: Record<string, string> = {
   ANTICIPO_NO_DISPONIBLE:
     'El anticipo aún no está disponible. Se habilitará cuando activemos los pagos en línea.',
   RESENA_YA_REPORTADA: 'Ya reportaste esta reseña.',
+  REAUTENTICACION_REQUERIDA:
+    'Tu confirmación venció. Vuelve a confirmar tu identidad e intenta de nuevo.',
+  PROPIETARIO_CON_BARBERIA_ACTIVA:
+    'Eres propietario de una barbería activa. No puedes eliminar tu cuenta mientras la barbería siga activa.',
+  CUENTA_BARBERO_CON_CITAS:
+    'Tienes citas futuras como barbero. Cancélalas o coordina con tu barbería antes de eliminar tu cuenta.',
   CORREO_REGISTRADO: CORREO_EN_USO,
   CORREO_NO_VERIFICADO: 'Verifica tu correo para continuar.',
   DEMASIADAS_SOLICITUDES: DEMASIADOS_INTENTOS,
@@ -56,6 +62,10 @@ const MENSAJES_FIREBASE: Record<string, string> = {
   'auth/user-cancelled': 'Cerraste la ventana de Google antes de terminar. Intenta de nuevo.',
   'auth/popup-blocked':
     'Tu navegador bloqueó la ventana de Google. Permite las ventanas emergentes e intenta de nuevo.',
+  'auth/solo-google':
+    'Esta cuenta usa inicio de sesión con Google. Administra tu contraseña desde tu cuenta de Google.',
+  'auth/requires-recent-login':
+    'Tu confirmación venció. Vuelve a confirmar tu identidad e intenta de nuevo.',
 };
 
 const GENERICO = 'No pudimos completar la acción. Intenta de nuevo.';

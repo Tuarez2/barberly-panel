@@ -14,6 +14,7 @@ export interface UsuarioFalso {
   email: string;
   emailVerified: boolean;
   displayName: string | null;
+  providerData: { providerId: string }[];
   getIdToken: ReturnType<typeof vi.fn<(forzar?: boolean) => Promise<string>>>;
   reload: ReturnType<typeof vi.fn<() => Promise<void>>>;
 }
@@ -22,12 +23,14 @@ export interface UsuarioFalso {
 export function crearUsuarioFalso({
   correo = 'ana@correo.com',
   tokens = ['id-token-firebase'],
-}: { correo?: string; tokens?: string[] } = {}): UsuarioFalso {
+  proveedores = ['password'],
+}: { correo?: string; tokens?: string[]; proveedores?: string[] } = {}): UsuarioFalso {
   const cola = [...tokens];
   return {
     email: correo,
     emailVerified: true,
     displayName: null,
+    providerData: proveedores.map((providerId) => ({ providerId })),
     getIdToken: vi.fn(async () => (cola.length > 1 ? cola.shift()! : cola[0]!)),
     reload: vi.fn(async () => undefined),
   };
@@ -36,10 +39,12 @@ export function crearUsuarioFalso({
 const auth = { currentUser: null as UsuarioFalso | null, languageCode: null as string | null };
 
 let alIniciar: () => Promise<UsuarioFalso> = async () => crearUsuarioFalso();
+let personalizado = false;
 const fallos = new Map<string, string>();
 
-async function iniciar() {
+async function iniciar(proveedorPorDefecto: 'password' | 'google.com' = 'password') {
   const usuario = await alIniciar();
+  if (!personalizado) usuario.providerData = [{ providerId: proveedorPorDefecto }];
   auth.currentUser = usuario;
   return { user: usuario };
 }
@@ -53,14 +58,23 @@ export const firebaseFalso = {
   auth,
   // El proximo inicio entrega este usuario.
   entregar(usuario: UsuarioFalso) {
+    personalizado = true;
     alIniciar = async () => usuario;
   },
   // Inicio, registro o envio que falla con este code de Firebase.
   fallar(
-    funcion: 'iniciar' | 'updateProfile' | 'sendEmailVerification' | 'sendPasswordResetEmail',
+    funcion:
+      | 'iniciar'
+      | 'updateProfile'
+      | 'updatePassword'
+      | 'deleteUser'
+      | 'reauthenticateWithCredential'
+      | 'sendEmailVerification'
+      | 'sendPasswordResetEmail',
     codigo: string,
   ) {
     if (funcion === 'iniciar') {
+      personalizado = false;
       alIniciar = async () => {
         throw new ErrorFirebaseFalso(codigo);
       };
@@ -68,6 +82,7 @@ export const firebaseFalso = {
   },
   reiniciar() {
     auth.currentUser = null;
+    personalizado = false;
     alIniciar = async () => crearUsuarioFalso();
     fallos.clear();
     for (const funcion of FUNCIONES) funcion.mockClear();
@@ -90,18 +105,37 @@ export class GoogleAuthProvider {
   }
 }
 
-export const signInWithPopup = vi.fn((_auth: unknown, _proveedor: GoogleAuthProvider) => iniciar());
+export const EmailAuthProvider = {
+  credential: vi.fn((correo: string, clave: string) => ({ correo, clave })),
+};
+
+export const signInWithPopup = vi.fn((_auth: unknown, _proveedor: GoogleAuthProvider) =>
+  iniciar('google.com'),
+);
 export const signInWithEmailAndPassword = vi.fn((_auth: unknown, _correo: string, _clave: string) =>
-  iniciar(),
+  iniciar('password'),
 );
 export const createUserWithEmailAndPassword = vi.fn(
   async (_auth: unknown, correo: string, _clave: string) => {
-    const resultado = await iniciar();
+    const resultado = await iniciar('password');
     resultado.user.email = correo;
     resultado.user.emailVerified = false;
     return resultado;
   },
 );
+export const reauthenticateWithCredential = vi.fn(
+  async (usuario: UsuarioFalso, _credencial: unknown) => {
+    await quizaFalla('reauthenticateWithCredential');
+    return { user: usuario };
+  },
+);
+export const updatePassword = vi.fn(async (_usuario: UsuarioFalso, _claveNueva: string) =>
+  quizaFalla('updatePassword'),
+);
+export const deleteUser = vi.fn(async (_usuario: UsuarioFalso) => {
+  await quizaFalla('deleteUser');
+  auth.currentUser = null;
+});
 export const updateProfile = vi.fn(
   async (usuario: UsuarioFalso, { displayName }: { displayName: string }) => {
     await quizaFalla('updateProfile');
@@ -121,9 +155,13 @@ export const signOut = vi.fn(async () => {
 const FUNCIONES = [
   initializeApp,
   initializeAuth,
+  EmailAuthProvider.credential,
   signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  reauthenticateWithCredential,
+  updatePassword,
+  deleteUser,
   updateProfile,
   sendEmailVerification,
   sendPasswordResetEmail,

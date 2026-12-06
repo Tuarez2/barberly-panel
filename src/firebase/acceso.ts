@@ -2,12 +2,16 @@
 // salen tal cual (FirebaseError con code 'auth/...'); los traduce textos/errores.ts.
 import {
   createUserWithEmailAndPassword,
+  deleteUser,
+  EmailAuthProvider,
   GoogleAuthProvider,
+  reauthenticateWithCredential,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updatePassword,
   updateProfile,
   type User,
 } from 'firebase/auth';
@@ -53,4 +57,80 @@ export function enviarRecuperacion(correo: string): Promise<void> {
 // en memoria).
 export async function cerrarFirebase(): Promise<void> {
   await signOut(autenticacionFirebase()).catch(() => undefined);
+}
+
+// D-56: cambia la contraseña en Firebase tras reautenticar con la contraseña actual y vuelve a
+// cerrar la sesión de Firebase (como tras el canje). Nunca guarda contraseñas.
+export async function cambiarClaveConCorreo(entrada: {
+  correo: string;
+  claveActual: string;
+  claveNueva: string;
+}): Promise<void> {
+  const instancia = autenticacionFirebase();
+  try {
+    const usuario = instancia.currentUser
+      ? (
+          await reauthenticateWithCredential(
+            instancia.currentUser,
+            EmailAuthProvider.credential(entrada.correo, entrada.claveActual),
+          )
+        ).user
+      : (await signInWithEmailAndPassword(instancia, entrada.correo, entrada.claveActual)).user;
+    if (
+      Array.isArray(usuario.providerData) &&
+      usuario.providerData.length > 0 &&
+      !usuario.providerData.some((proveedor) => proveedor.providerId === 'password')
+    ) {
+      throw Object.assign(new Error('auth/solo-google'), { code: 'auth/solo-google' });
+    }
+    await updatePassword(usuario, entrada.claveNueva);
+  } finally {
+    await cerrarFirebase();
+  }
+}
+
+export interface ReautenticacionEliminar {
+  idToken: string;
+  eliminarEnFirebase: () => Promise<void>;
+  cerrarSesionFirebase: () => Promise<void>;
+}
+
+function prepararEliminacion(usuario: User, idToken: string): ReautenticacionEliminar {
+  return {
+    idToken,
+    eliminarEnFirebase: async () => {
+      try {
+        await deleteUser(usuario);
+      } finally {
+        await cerrarFirebase();
+      }
+    },
+    cerrarSesionFirebase: cerrarFirebase,
+  };
+}
+
+// D-56: reautentica con correo y contraseña para obtener un ID token reciente (<= 5 min)
+// antes de llamar a DELETE /usuarios/yo.
+export async function reautenticarConCorreoParaEliminar(entrada: {
+  correo: string;
+  clave: string;
+}): Promise<ReautenticacionEliminar> {
+  const instancia = autenticacionFirebase();
+  const usuario = instancia.currentUser
+    ? (
+        await reauthenticateWithCredential(
+          instancia.currentUser,
+          EmailAuthProvider.credential(entrada.correo, entrada.clave),
+        )
+      ).user
+    : (await signInWithEmailAndPassword(instancia, entrada.correo, entrada.clave)).user;
+  const idToken = await usuario.getIdToken(true);
+  return prepararEliminacion(usuario, idToken);
+}
+
+// D-56: reautentica con Google para obtener un ID token reciente (<= 5 min) antes de DELETE /usuarios/yo.
+export async function reautenticarConGoogleParaEliminar(): Promise<ReautenticacionEliminar> {
+  const usuario = await entrarConGoogle();
+  const idToken = await usuario.getIdToken(true);
+  return prepararEliminacion(usuario, idToken);
 }
