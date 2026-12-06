@@ -224,6 +224,7 @@ export const textos = {
     servicios: 'Servicios',
     horarios: 'Horarios y cierres',
     equipo: 'Equipo',
+    reglas: 'Reglas y anticipo',
     perfil: 'Perfil',
     migas: 'Migas de pan',
   },
@@ -615,6 +616,9 @@ export const textos = {
     ayudaDesactivar: 'No se elimina: las citas ya agendadas se mantienen.',
     desactivado: 'El servicio quedó inactivo.',
     reactivado: 'El servicio volvió a estar activo.',
+    sinAnticipo: 'No pedir anticipo',
+    ayudaSinAnticipo:
+      'Aunque actives el anticipo en tu barbería, este servicio se podrá reservar sin pagarlo.',
   },
   // Horarios (ADM-05, D-31, D-44, RN-05, RN-24; nodos 18:1365, 18:1424 y 23:2025).
   horarios: {
@@ -889,6 +893,81 @@ export const textos = {
     invitacionCancelada: 'Cancelamos la invitación.',
     reactivado: 'La membresía volvió a estar activa.',
     citasConflictoTitulo: 'Citas futuras que impiden desactivar',
+  },
+  // Reglas de reserva y anticipo (ADM-10, ADM-15, D-61 a D-65, RN-PNL-A; nodos 18:1450 y 19:1459).
+  reglas: {
+    titulo: 'Reglas y anticipo',
+    cargando: 'Cargando las reglas de tu barbería…',
+    errorCarga: 'No pudimos cargar las reglas.',
+    reintentar: 'Reintentar',
+    guardado: 'Guardamos las reglas y el anticipo.',
+    // Bloque Reservas.
+    seccionReservas: 'Reglas de reserva',
+    cancelacion: 'Cancelar hasta',
+    ayudaCancelacion: (plazo: string | null) =>
+      plazo
+        ? `El cliente puede cancelar desde la app hasta ${plazo} antes de la cita. Después de esto, debe llamar.`
+        : 'El cliente puede cancelar desde la app hasta la hora de la cita.',
+    anticipacionMinima: 'Anticipación mínima',
+    ayudaAnticipacionMinima: 'Tiempo mínimo antes de la cita para poder reservar.',
+    anticipacionMaxima: 'Reservar hasta',
+    ayudaAnticipacionMaxima: 'Hasta cuántos días adelante se pueden agendar citas.',
+    maxCitasActivas: 'Citas activas',
+    ayudaMaxCitasActivas:
+      'Cantidad máxima de citas futuras activas que un cliente puede tener a la vez en tu barbería.',
+    unidadCitas: 'citas',
+    menosCitas: 'Quitar 1 cita activa',
+    masCitas: 'Sumar 1 cita activa',
+    sinMinimo: 'Sin mínimo',
+    resumenTitulo: 'Resumen en vivo',
+    avisoHaciaAdelante:
+      'Los cambios rigen solo hacia adelante: las citas existentes no se modifican ni se cancelan.',
+    // Bloque Anticipo.
+    seccionAnticipo: 'Anticipo',
+    pedirAnticipo: 'Pedir anticipo',
+    insigniaBloqueado: 'Con pagos en línea',
+    mensajeBloqueado: 'Disponible cuando activemos los pagos en línea',
+    ayudaAnticipoBloqueado:
+      'Mientras tanto puedes configurar el monto, el plazo, el alcance y las exclusiones y guardarlos para dejarlos listos.',
+    ayudaAnticipo: 'Pide un adelanto al reservar para reducir las ausencias.',
+    tipoAnticipo: 'Tipo de anticipo',
+    tipoFijo: 'Monto fijo',
+    tipoPorcentaje: 'Porcentaje',
+    montoFijo: 'Monto fijo (USD)',
+    ejemploMonto: '2.00',
+    ayudaMontoFijo: 'Entre $1,00 y $999,99. Nunca superará el precio del servicio.',
+    montoObligatorio: 'Ingresa un monto entre 1.00 y 999.99',
+    porcentaje: 'Porcentaje',
+    unidadPorcentaje: '%',
+    ayudaPorcentaje: 'Entre 1% y 100% del precio del servicio (mínimo $1,00).',
+    menosPorcentaje: 'Quitar 1 por ciento',
+    masPorcentaje: 'Sumar 1 por ciento',
+    plazoPago: 'Plazo para pagar',
+    ayudaPlazoPago:
+      'Tiempo que tiene el cliente para pagar el anticipo antes de liberar el horario.',
+    minutosCorto: (min: number) => `${min} min`,
+    alcance: 'A quién se pide',
+    alcanceTodos: 'Todos',
+    alcanceConAusencias: 'Solo quienes faltaron',
+    ayudaAlcance:
+      'Con «Solo quienes faltaron», únicamente se pide a clientes con al menos una ausencia en tu barbería en los últimos 180 días.',
+    serviciosExcluidos: 'Servicios sin anticipo',
+    ayudaServiciosExcluidos: 'Marca los servicios que no pedirán anticipo aunque lo actives.',
+    sinServicios: 'Aún no tienes servicios',
+    agregarServicio: 'Agregar servicio',
+    servicioInactivo: 'Inactivo',
+    // Vista previa del anticipo.
+    vistaPreviaTitulo: 'Así lo verá el cliente',
+    ejemploAnticipo: (nombre: string, precio: string, anticipo: string) =>
+      `${nombre} ${precio} → anticipo ${anticipo}`,
+    etiquetaMasBarato: 'Servicio más barato',
+    etiquetaMasCaro: 'Servicio más caro',
+    excluidoInsignia: 'Sin anticipo',
+    sinServiciosActivos: 'Agrega al menos un servicio activo para ver ejemplos de anticipo.',
+    configuracionIncompleta: 'Completa un monto o porcentaje válido para ver el cálculo.',
+    detallePlazo: (min: number) =>
+      `El cliente tendrá ${min} minutos para pagar. Si no paga, el horario se libera.`,
+    modoPrueba: 'Modo de prueba: no se hace ningún cobro real.',
   },
   volverInicio: 'Volver al inicio',
   carga: 'Preparando tu panel',

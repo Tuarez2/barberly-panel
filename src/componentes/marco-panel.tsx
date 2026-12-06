@@ -12,6 +12,7 @@ import {
   type LucideIcon,
   Menu as IconoMenu,
   Scissors,
+  SlidersHorizontal,
   Star,
   Store,
   Users,
@@ -56,6 +57,7 @@ const GRUPOS: { titulo: string; enlaces: Enlace[] }[] = [
       { ruta: '/servicios', texto: t.servicios, Icono: Scissors },
       { ruta: '/horarios', texto: t.horarios, Icono: Clock },
       { ruta: '/equipo', texto: t.equipo, Icono: Users },
+      { ruta: '/reglas', texto: t.reglas, Icono: SlidersHorizontal },
     ],
   },
 ];

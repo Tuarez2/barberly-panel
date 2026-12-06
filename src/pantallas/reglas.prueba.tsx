@@ -1,0 +1,339 @@
+// Reglas y anticipo (/reglas, ADM-10, ADM-15, D-61 a D-65, RN-PNL-A; nodos 18:1450 y 19:1459).
+import { fireEvent, screen, within } from '@testing-library/react';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+import type { ReglasBarberia, ServicioGestion } from '@/api/contrato';
+import { conSesionGuardada, errorApi, json, membresia, perfilCon } from '@/pruebas/api-falsa';
+import { renderizarPanel, rutaActual } from '@/pruebas/renderizar';
+
+const corteFino = membresia('PROPIETARIO', 'Corte Fino', 1);
+const propietario = perfilCon([corteFino]);
+const ID = corteFino.barberia.id;
+const GET_BARBERIA = `GET /barberias/${ID}`;
+const GET_SERVICIOS = `GET /barberias/${ID}/servicios`;
+const PATCH_REGLAS = `PATCH /barberias/${ID}/reglas`;
+
+const ID_BARBA = '6f1c2a40-0000-4000-8000-000000000601';
+const ID_CORTE = '6f1c2a40-0000-4000-8000-000000000602';
+const ID_COMBO = '6f1c2a40-0000-4000-8000-000000000603';
+const ID_INACTIVO = '6f1c2a40-0000-4000-8000-000000000604';
+
+beforeAll(() => {
+  // jsdom no implementa estos metodos que usa Radix Select al abrirse por teclado/clic.
+  if (!Element.prototype.hasPointerCapture) {
+    Element.prototype.hasPointerCapture = () => false;
+  }
+  if (!Element.prototype.scrollIntoView) {
+    Element.prototype.scrollIntoView = () => undefined;
+  }
+});
+
+function reglasBase(cambios: Partial<ReglasBarberia> = {}): ReglasBarberia {
+  return {
+    minutosMinCancelacion: 120,
+    minutosMinAnticipacion: 30,
+    diasMaxAnticipacion: 30,
+    maxCitasActivas: 3,
+    anticipoActivo: false,
+    tipoAnticipo: 'FIJO',
+    montoAnticipo: '2.00',
+    porcentajeAnticipo: null,
+    minutosPagoAnticipo: 30,
+    alcanceAnticipo: 'TODOS',
+    serviciosSinAnticipo: [],
+    anticipoDisponible: false,
+    ...cambios,
+  };
+}
+
+function barberiaCon(reglas = reglasBase()) {
+  return {
+    id: ID,
+    nombre: 'Corte Fino',
+    descripcion: null,
+    direccion: 'Av. 9 de Octubre 100',
+    telefono: '+593991234567',
+    urlPortada: null,
+    abierta: true,
+    calificacionPromedio: '0.00',
+    totalResenas: 0,
+    cierraA: null,
+    esFavorita: false,
+    precioDesde: '6.00',
+    latitud: null,
+    longitud: null,
+    horarios: [],
+    cierres: [],
+    zonaHoraria: 'America/Guayaquil',
+    reglas,
+    publicada: true,
+    activo: true,
+  };
+}
+
+const SERVICIOS: ServicioGestion[] = [
+  {
+    id: ID_CORTE,
+    nombre: 'Corte clásico',
+    descripcion: null,
+    etiquetasEstilo: ['fade'],
+    precio: '10.00',
+    duracionMinutos: 30,
+    activo: true,
+    sinAnticipo: false,
+  },
+  {
+    id: ID_BARBA,
+    nombre: 'Barba',
+    descripcion: null,
+    etiquetasEstilo: [],
+    precio: '6.00',
+    duracionMinutos: 15,
+    activo: true,
+    sinAnticipo: false,
+  },
+  {
+    id: ID_COMBO,
+    nombre: 'Corte y barba',
+    descripcion: null,
+    etiquetasEstilo: [],
+    precio: '18.00',
+    duracionMinutos: 45,
+    activo: true,
+    sinAnticipo: false,
+  },
+  {
+    id: ID_INACTIVO,
+    nombre: 'Servicio viejo',
+    descripcion: null,
+    etiquetasEstilo: [],
+    precio: '2.00',
+    duracionMinutos: 15,
+    activo: false,
+    sinAnticipo: false,
+  },
+];
+
+const guardar = () => fireEvent.click(screen.getAllByRole('button', { name: 'Guardar' })[0]!);
+
+function elegirEnSelect(etiqueta: string, opcion: string) {
+  const trigger = screen.getByRole('combobox', { name: etiqueta });
+  fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+  fireEvent.click(screen.getByRole('option', { name: opcion }));
+}
+
+async function abrir(reglas = reglasBase(), servicios: ServicioGestion[] = SERVICIOS) {
+  const api = conSesionGuardada(propietario);
+  api.responder(GET_BARBERIA, () => json({ datos: barberiaCon(reglas) }));
+  api.responder(GET_SERVICIOS, () => json({ datos: servicios, meta: { total: servicios.length } }));
+  const resultado = renderizarPanel('/reglas');
+  await screen.findByRole('heading', { name: 'Reglas y anticipo' });
+  await screen.findByText('Reglas de reserva');
+  return { api, ...resultado };
+}
+
+describe('Reglas y anticipo (/reglas, ADM-10, ADM-15, D-61 a D-65)', () => {
+  it('desde el menu Configuracion abre /reglas con valores en palabras, resumen en vivo y aviso hacia adelante', async () => {
+    const api = conSesionGuardada(propietario);
+    api.responder(GET_BARBERIA, () => json({ datos: barberiaCon() }));
+    api.responder(GET_SERVICIOS, () =>
+      json({ datos: SERVICIOS, meta: { total: SERVICIOS.length } }),
+    );
+    const { enrutador } = renderizarPanel('/servicios');
+
+    const menu = await screen.findByRole('navigation', { name: 'Menú del panel' });
+    fireEvent.click(within(menu).getByRole('link', { name: 'Reglas y anticipo' }));
+    await screen.findByText('Reglas de reserva');
+
+    expect(rutaActual(enrutador)).toBe('/reglas');
+    expect(within(menu).getByRole('link', { name: 'Reglas y anticipo' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.getByRole('combobox', { name: 'Cancelar hasta' })).toHaveTextContent('2 horas');
+    expect(screen.getByRole('combobox', { name: 'Anticipación mínima' })).toHaveTextContent(
+      '30 minutos',
+    );
+    expect(screen.getByRole('combobox', { name: 'Reservar hasta' })).toHaveTextContent('30 días');
+    expect(screen.getByRole('spinbutton', { name: 'Citas activas' })).toHaveValue('3');
+
+    expect(
+      screen.getByText(
+        'Tus clientes pueden reservar desde 30 minutos hasta 30 días antes, tener hasta 3 citas activas y cancelar desde la app hasta 2 horas antes.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/gratis/i)).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Los cambios rigen solo hacia adelante: las citas existentes no se modifican ni se cancelan.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+  });
+
+  it('agrega un valor guardado que no esta en la lista de plazos para no perderlo', async () => {
+    await abrir(
+      reglasBase({
+        minutosMinCancelacion: 45,
+        minutosMinAnticipacion: 90,
+        diasMaxAnticipacion: 21,
+      }),
+    );
+
+    expect(screen.getByRole('combobox', { name: 'Cancelar hasta' })).toHaveTextContent(
+      '45 minutos',
+    );
+    expect(screen.getByRole('combobox', { name: 'Anticipación mínima' })).toHaveTextContent(
+      '1 hora y 30 min',
+    );
+    expect(screen.getByRole('combobox', { name: 'Reservar hasta' })).toHaveTextContent('21 días');
+  });
+
+  it('RN-PNL-A, D-65: muestra el interruptor bloqueado y permite guardar los demas campos del anticipo y reservas', async () => {
+    const { api } = await abrir();
+    const respuesta = reglasBase({
+      minutosMinCancelacion: 180,
+      maxCitasActivas: 4,
+      tipoAnticipo: 'PORCENTAJE',
+      porcentajeAnticipo: 20,
+      minutosPagoAnticipo: 60,
+      alcanceAnticipo: 'CON_AUSENCIAS',
+      serviciosSinAnticipo: [ID_BARBA],
+    });
+    api.responder(PATCH_REGLAS, () => json({ datos: respuesta }));
+
+    const interruptor = screen.getByRole('switch', { name: 'Pedir anticipo' });
+    expect(interruptor).toBeDisabled();
+    expect(interruptor).not.toBeChecked();
+    expect(screen.getByText('Con pagos en línea')).toBeInTheDocument();
+    expect(screen.getByText('Disponible cuando activemos los pagos en línea')).toBeInTheDocument();
+
+    elegirEnSelect('Cancelar hasta', '3 horas');
+    fireEvent.click(screen.getByRole('button', { name: 'Sumar 1 cita activa' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Porcentaje' }));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Porcentaje' }), {
+      target: { value: '20' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '60 min' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Solo quienes faltaron' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Barba/ }));
+
+    expect(
+      screen.getByText(
+        'Tus clientes pueden reservar desde 30 minutos hasta 30 días antes, tener hasta 4 citas activas y cancelar desde la app hasta 3 horas antes.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+
+    guardar();
+
+    expect(await screen.findByText('Guardamos las reglas y el anticipo.')).toBeInTheDocument();
+    const [solicitud] = api.solicitudes(PATCH_REGLAS);
+    expect(solicitud?.cuerpo).toEqual({
+      minutosMinCancelacion: 180,
+      maxCitasActivas: 4,
+      tipoAnticipo: 'PORCENTAJE',
+      porcentajeAnticipo: 20,
+      minutosPagoAnticipo: 60,
+      alcanceAnticipo: 'CON_AUSENCIAS',
+      serviciosSinAnticipo: [ID_BARBA],
+    });
+    expect(solicitud?.cuerpo).not.toHaveProperty('anticipoActivo');
+  });
+
+  it('D-61: la vista previa usa calcularMontoAnticipo sobre el servicio activo mas barato y el mas caro', async () => {
+    await abrir();
+
+    // Con FIJO $2.00: ignora Servicio viejo ($2.00, inactivo); usa Barba ($6.00) y Corte y barba ($18.00).
+    expect(screen.getByText('Barba $6,00 → anticipo $2,00')).toBeInTheDocument();
+    expect(screen.getByText('Corte y barba $18,00 → anticipo $2,00')).toBeInTheDocument();
+    expect(screen.queryByText(/Servicio viejo \$2,00 →/)).not.toBeInTheDocument();
+
+    // Fijo mayor que el precio del servicio mas barato: tope en el precio ($6,00).
+    fireEvent.change(screen.getByLabelText('Monto fijo (USD)'), { target: { value: '8.00' } });
+    expect(screen.getByText('Barba $6,00 → anticipo $6,00')).toBeInTheDocument();
+    expect(screen.getByText('Corte y barba $18,00 → anticipo $8,00')).toBeInTheDocument();
+
+    // Porcentaje 15%: 15% de $6.00 = $0.90 -> minimo $1,00; 15% de $18.00 = $2,70.
+    fireEvent.click(screen.getByRole('button', { name: 'Porcentaje' }));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Porcentaje' }), {
+      target: { value: '15' },
+    });
+    expect(screen.getByText('Barba $6,00 → anticipo $1,00')).toBeInTheDocument();
+    expect(screen.getByText('Corte y barba $18,00 → anticipo $2,70')).toBeInTheDocument();
+    expect(screen.getByText('Modo de prueba: no se hace ningún cobro real.')).toBeInTheDocument();
+  });
+
+  it('sin servicios muestra estado vacio en exclusiones y en la vista previa', async () => {
+    await abrir(reglasBase(), []);
+
+    expect(screen.getByText('Aún no tienes servicios')).toBeInTheDocument();
+    expect(
+      screen.getByText('Agrega al menos un servicio activo para ver ejemplos de anticipo.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Agregar servicio' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Agregar servicio' })).toHaveAttribute(
+      'href',
+      '/servicios/nuevo',
+    );
+  });
+
+  it('funciona con teclado en ayuda ⓘ y en maxCitasActivas', async () => {
+    await abrir();
+
+    const ayuda = screen.getByRole('button', { name: 'Ayuda: Cancelar hasta' });
+    fireEvent.keyDown(ayuda, { key: 'Enter' });
+    expect(
+      await screen.findByText(
+        'El cliente puede cancelar desde la app hasta 2 horas antes de la cita. Después de esto, debe llamar.',
+      ),
+    ).toBeInTheDocument();
+
+    const campoCitas = screen.getByRole('spinbutton', { name: 'Citas activas' });
+    fireEvent.keyDown(campoCitas, { key: 'ArrowUp' });
+    expect(campoCitas).toHaveValue('4');
+  });
+
+  it('muestra errores de validacion de la API junto al campo y ANTICIPO_NO_DISPONIBLE como alerta', async () => {
+    const { api } = await abrir(reglasBase({ anticipoDisponible: true }));
+    api.responder(
+      PATCH_REGLAS,
+      () =>
+        errorApi('DATOS_INVALIDOS', 422, [
+          { campo: 'montoAnticipo', mensaje: 'El monto debe estar entre 1.00 y 999.99' },
+        ]),
+      () => errorApi('ANTICIPO_NO_DISPONIBLE', 409),
+    );
+
+    fireEvent.change(screen.getByLabelText('Monto fijo (USD)'), { target: { value: '5.00' } });
+    guardar();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Revisa los datos marcados.');
+    expect(screen.getByText('El monto debe estar entre 1.00 y 999.99')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Pedir anticipo' }));
+    guardar();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'El anticipo aún no está disponible. Se habilitará cuando activemos los pagos en línea.',
+    );
+  });
+
+  it('muestra estado de carga y estado de error con Reintentar', async () => {
+    const api = conSesionGuardada(propietario);
+    api.responder(
+      GET_BARBERIA,
+      () => errorApi('INTERNO', 500),
+      () => json({ datos: barberiaCon() }),
+    );
+    api.responder(GET_SERVICIOS, () =>
+      json({ datos: SERVICIOS, meta: { total: SERVICIOS.length } }),
+    );
+
+    renderizarPanel('/reglas');
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar las reglas.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByText('Reglas de reserva')).toBeInTheDocument();
+  });
+});

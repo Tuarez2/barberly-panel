@@ -48,9 +48,18 @@ export function GestionServicioNuevo() {
   });
 
   const mutacion = useMutation({
-    // La descripcion vacia sale null del esquema; en POST se omite.
-    mutationFn: ({ id, datos: { descripcion, ...datos } }: Envio) =>
-      crearServicio(id, descripcion === null ? datos : { ...datos, descripcion }),
+    // La descripcion vacia sale null del esquema; en POST se omite (sinAnticipo solo es de PATCH).
+    mutationFn: ({
+      id,
+      datos: { nombre, descripcion, precio, duracionMinutos, etiquetasEstilo },
+    }: Envio) =>
+      crearServicio(id, {
+        nombre,
+        precio,
+        duracionMinutos,
+        etiquetasEstilo,
+        ...(descripcion === null ? {} : { descripcion }),
+      }),
     onSuccess: async (nuevo, { id }) => {
       await Promise.all([
         clienteConsultas.invalidateQueries({ queryKey: claveServiciosGestion(id) }),
