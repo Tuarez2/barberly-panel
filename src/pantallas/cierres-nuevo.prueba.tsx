@@ -293,6 +293,54 @@ describe('Choque con citas (HORARIO_OCUPADO, D-42)', () => {
     expect(rutaActual(enrutador)).toBe('/horarios/cierres/nuevo');
   });
 
+  it('un doble clic en «Sí, cancelar» envía un solo PATCH por cita y no inventa un fallo parcial', async () => {
+    const { api, enrutador, dialogo } = await conChoque();
+    const lento = () => new Promise<Response>((r) => setTimeout(() => r(json({ datos: {} })), 20));
+    api.responder(`PATCH /citas/${CITA_A}/cancelar`, lento);
+    api.responder(`PATCH /citas/${CITA_B}/cancelar`, lento);
+
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar estas 2 citas' }));
+    const confirmar = await screen.findByRole('alertdialog');
+    fireEvent.change(within(confirmar).getByLabelText('Motivo de la cancelación'), {
+      target: { value: 'Cierre por Navidad' },
+    });
+    const boton = within(confirmar).getByRole('button', { name: 'Sí, cancelar' });
+    fireEvent.click(boton);
+    fireEvent.click(boton);
+
+    await waitFor(() => expect(rutaActual(enrutador)).toBe('/horarios/cierres'));
+    expect(api.solicitudes(`PATCH /citas/${CITA_A}/cancelar`)).toHaveLength(1);
+    expect(api.solicitudes(`PATCH /citas/${CITA_B}/cancelar`)).toHaveLength(1);
+    expect(cuerpos(api)).toHaveLength(2);
+    expect(screen.queryByText(/No se pudieron cancelar/)).not.toBeInTheDocument();
+  });
+
+  it('si el reintento vuelve a chocar, el diálogo se reinicia con las citas nuevas y su acción', async () => {
+    const { api, dialogo } = await conChoque();
+    const CITA_C = '6f1c2a40-0000-4000-8000-000000000b03';
+    api.responder(POST_BLOQUEOS, () =>
+      errorApi('HORARIO_OCUPADO', 409, [
+        { id: CITA_C, iniciaEn: '2026-12-25T17:00:00Z', terminaEn: '2026-12-25T17:30:00Z' },
+      ]),
+    );
+    api.responder(`GET /citas/${CITA_C}`, () => detalleCita(CITA_C, 'Carla Ruiz', 'Corte'));
+    api.responder(`PATCH /citas/${CITA_A}/cancelar`, () => json({ datos: {} }));
+    api.responder(`PATCH /citas/${CITA_B}/cancelar`, () => json({ datos: {} }));
+
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar estas 2 citas' }));
+    const confirmar = await screen.findByRole('alertdialog');
+    fireEvent.change(within(confirmar).getByLabelText('Motivo de la cancelación'), {
+      target: { value: 'Cierre por Navidad' },
+    });
+    fireEvent.click(within(confirmar).getByRole('button', { name: 'Sí, cancelar' }));
+
+    const nuevo = await screen.findByRole('link', { name: 'Ver la cita de Carla Ruiz' });
+    expect(nuevo).toHaveAttribute('href', `/agenda/citas/${CITA_C}`);
+    expect(screen.getByRole('button', { name: 'Cancelar esta cita' })).toBeEnabled();
+    expect(screen.queryByText(/No se pudieron cancelar/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Ver la cita de Ana Paz' })).not.toBeInTheDocument();
+  });
+
   it('cerrar el diálogo no cancela nada', async () => {
     const { api, dialogo } = await conChoque();
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Volver' }));
