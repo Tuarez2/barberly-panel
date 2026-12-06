@@ -1,7 +1,7 @@
 // Horarios de la barberia en Gestion (ADM-05, RN-10, RN-24, D-31, D-44): rol P. GET trae el horario
 // general (barberoId nulo) y el de cada barbero; PUT reemplaza todo el horario general y devuelve las
 // citas que ya no caben, sin cancelarlas (RN-24).
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
 
@@ -53,6 +53,44 @@ export async function guardarHorarioBarbero(
     autenticado: true,
   });
   return datos;
+}
+
+export interface OpcionesGuardarHorarios {
+  barberoId?: string;
+  // PUT ?simular=true (T9.15): calcula las citasAfectadas sin guardar nada.
+  simular?: boolean;
+}
+
+// PUT del horario general o, con barberoId, el de un barbero. Con simular no escribe en la API.
+export async function guardarHorarios(
+  barberiaId: string,
+  horarios: DiaHorario[],
+  { barberoId, simular = false }: OpcionesGuardarHorarios = {},
+): Promise<HorariosActualizados> {
+  const { datos } = await pedir<HorariosActualizados>(
+    `/barberias/${encodeURIComponent(barberiaId)}/horarios${simular ? '?simular=true' : ''}`,
+    {
+      metodo: 'PUT',
+      cuerpo: barberoId ? { barberoId, horarios } : { horarios },
+      autenticado: true,
+    },
+  );
+  return datos;
+}
+
+// Mutacion de guardarHorarios: solo el guardado real invalida la cache de horarios.
+export function useGuardarHorarios() {
+  const { barberiaId } = useBarberiaActiva();
+  const cliente = useQueryClient();
+  const id = barberiaId ?? '';
+  return useMutation({
+    mutationFn: ({ horarios, ...opciones }: OpcionesGuardarHorarios & { horarios: DiaHorario[] }) =>
+      guardarHorarios(id, horarios, opciones),
+    onSuccess: async (_datos, { simular }) => {
+      if (simular) return;
+      await cliente.invalidateQueries({ queryKey: claveHorarios(id) });
+    },
+  });
 }
 
 export function useHorarios() {

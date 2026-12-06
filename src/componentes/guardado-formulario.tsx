@@ -10,9 +10,16 @@ interface Props {
   guardando: boolean;
   alDescartar: () => void;
   alGuardar: () => void;
+  guardarDeshabilitado?: boolean;
 }
 
-export function GuardadoFormulario({ hayCambios, guardando, alDescartar, alGuardar }: Props) {
+export function GuardadoFormulario({
+  hayCambios,
+  guardando,
+  alDescartar,
+  alGuardar,
+  guardarDeshabilitado,
+}: Props) {
   const bloqueador = useCambiosSinGuardar(hayCambios);
   return (
     <>
@@ -24,6 +31,7 @@ export function GuardadoFormulario({ hayCambios, guardando, alDescartar, alGuard
         alDescartar={alDescartar}
         alGuardar={alGuardar}
         guardando={guardando}
+        guardarDeshabilitado={guardarDeshabilitado}
       />
       <ConfirmarSalida
         bloqueador={bloqueador}

@@ -17,6 +17,7 @@ type Props = {
   paso?: number;
   'aria-label'?: string;
   'aria-invalid'?: boolean;
+  'aria-describedby'?: string;
   id?: string;
   name?: string;
   disabled?: boolean;
