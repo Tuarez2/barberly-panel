@@ -15,6 +15,7 @@ import {
   SlidersHorizontal,
   Star,
   Store,
+  UserRoundX,
   Users,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -48,6 +49,7 @@ const GRUPOS: { titulo: string; enlaces: Enlace[] }[] = [
       { ruta: '/resumen', texto: t.resumen, Icono: LayoutDashboard },
       { ruta: '/agenda', texto: t.agenda, Icono: CalendarDays },
       { ruta: '/resenas', texto: t.resenas, Icono: Star },
+      { ruta: '/clientes-inactivos', texto: t.clientesInactivos, Icono: UserRoundX },
     ],
   },
   {

@@ -12,6 +12,7 @@ import {
   type LucideIcon,
   Rocket,
   UserPlus,
+  UserRoundX,
 } from 'lucide-react';
 import { DateTime } from 'luxon';
 import { useState } from 'react';
@@ -154,6 +155,7 @@ const ICONO_AVISO: Record<AvisoResumen['tipo'], LucideIcon> = {
   BARBERO_SIN_HORARIO: CalendarClock,
   CITAS_SIN_CERRAR: Clock,
   CITAS_FUERA_DE_HORARIO: CalendarX,
+  CLIENTES_INACTIVOS: UserRoundX,
 };
 
 function textoAviso(aviso: AvisoResumen): string {
@@ -166,13 +168,18 @@ function textoAviso(aviso: AvisoResumen): string {
       return r.aviso.CITAS_SIN_CERRAR(aviso.cantidad, aviso.nombre);
     case 'CITAS_FUERA_DE_HORARIO':
       return r.aviso.CITAS_FUERA_DE_HORARIO(aviso.cantidad);
+    case 'CLIENTES_INACTIVOS':
+      return r.aviso.CLIENTES_INACTIVOS(aviso.cantidad);
   }
 }
 
-// Equipo para invitaciones y barberos sin horario; la Agenda llega en E4C.C (sin enlace todavía).
+// Equipo para invitaciones y barberos sin horario; /clientes-inactivos para retencion (E4D.B).
 function destinoAviso(aviso: AvisoResumen): string | null {
   if (aviso.tipo === 'INVITACION_PENDIENTE' || aviso.tipo === 'BARBERO_SIN_HORARIO') {
     return aviso.membresiaId ? `/equipo/${aviso.membresiaId}` : '/equipo';
+  }
+  if (aviso.tipo === 'CLIENTES_INACTIVOS') {
+    return '/clientes-inactivos';
   }
   return null;
 }
@@ -362,12 +369,26 @@ export function Resumen() {
       <>
         <TarjetaConfiguracion configuracion={configuracion.data} barberiaId={barberiaId} />
         {resumen.data.citas.total === 0 ? (
-          <EstadoVacio
-            icono={CalendarX}
-            texto={r.vacio}
-            textoAccion={publicada ? r.verHorarios : r.completarConfiguracion}
-            alAccion={() => void navegar(publicada ? '/horarios' : '/configurar')}
-          />
+          <>
+            <EstadoVacio
+              icono={CalendarX}
+              texto={r.vacio}
+              textoAccion={publicada ? r.verHorarios : r.completarConfiguracion}
+              alAccion={() => void navegar(publicada ? '/horarios' : '/configurar')}
+            />
+            {resumen.data.avisos.length > 0 ? (
+              <Seccion titulo={r.avisos}>
+                <ul>
+                  {resumen.data.avisos.map((aviso, i) => (
+                    <FilaAviso
+                      key={`${aviso.tipo}-${aviso.membresiaId ?? aviso.barberoId ?? i}`}
+                      aviso={aviso}
+                    />
+                  ))}
+                </ul>
+              </Seccion>
+            ) : null}
+          </>
         ) : (
           <Metricas resumen={resumen.data} zonaHoraria={zonaHoraria} />
         )}

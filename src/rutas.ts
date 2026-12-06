@@ -10,6 +10,7 @@ import { CitaPanel } from '@/pantallas/cita-panel';
 import { AceptarTerminos } from '@/pantallas/aceptar-terminos';
 import { Cierres } from '@/pantallas/cierres';
 import { CierresNuevo } from '@/pantallas/cierres-nuevo';
+import { ClientesInactivos } from '@/pantallas/clientes-inactivos';
 import { CompletarPerfil } from '@/pantallas/completar-perfil';
 import { EditarPerfil } from '@/pantallas/editar-perfil';
 import { ElegirBarberia } from '@/pantallas/elegir-barberia';
@@ -182,6 +183,11 @@ export const rutas: RouteObject[] = [
                 Component: RedireccionHorarioBarbero,
               },
               { path: '/resenas', Component: GestionResenas, handle: migas(m.resenas) },
+              {
+                path: '/clientes-inactivos',
+                Component: ClientesInactivos,
+                handle: migas(m.clientesInactivos),
+              },
               { path: '/reglas', Component: Reglas, handle: migas(m.reglas) },
               { path: '/perfil', Component: EditarPerfil, handle: migas(m.perfil) },
               { path: '*', Component: NoEncontrada },
