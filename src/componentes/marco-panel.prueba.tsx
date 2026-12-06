@@ -133,4 +133,18 @@ describe('Marco del panel', () => {
       'false',
     );
   });
+
+  it('muestra el icono decorativo de marca a 32 px junto a Barberly en la cabecera del menu', async () => {
+    simularAncho(1280);
+    conSesionGuardada(propietario);
+    const { container } = renderizarPanel('/resumen');
+    await screen.findByRole('navigation', { name: 'Menú del panel' });
+
+    const icono = container.querySelector('aside img[src="/icono-web-192.png"]');
+    expect(icono).toBeInTheDocument();
+    expect(icono).toHaveAttribute('alt', '');
+    expect(icono).toHaveAttribute('aria-hidden', 'true');
+    expect(icono).toHaveAttribute('width', '32');
+    expect(icono).toHaveAttribute('height', '32');
+  });
 });

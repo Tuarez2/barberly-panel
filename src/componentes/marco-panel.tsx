@@ -67,15 +67,32 @@ const PERFIL: Enlace = { ruta: '/perfil', texto: t.perfil, Icono: CircleUser };
 function Marca({ compacta }: { compacta: boolean }) {
   if (compacta) {
     return (
-      <p className={cn(tipografia.titulo, 'text-center text-tinta')} aria-hidden="true">
-        B
-      </p>
+      <div className="flex justify-center">
+        <img
+          src="/icono-web-192.png"
+          alt=""
+          aria-hidden="true"
+          width={32}
+          height={32}
+          className="size-8 shrink-0 rounded-chico"
+        />
+      </div>
     );
   }
   return (
     <div>
       <p className={cn(tipografia.etiqueta, 'text-acento-texto')}>{textos.marca.etiqueta}</p>
-      <p className={cn(tipografia.titulo, 'text-tinta')}>{textos.marca.nombre}</p>
+      <div className="mt-1 flex items-center gap-2">
+        <img
+          src="/icono-web-192.png"
+          alt=""
+          aria-hidden="true"
+          width={32}
+          height={32}
+          className="size-8 shrink-0 rounded-chico"
+        />
+        <p className={cn(tipografia.titulo, 'text-tinta')}>{textos.marca.nombre}</p>
+      </div>
       <div aria-hidden="true" className="mt-2 h-px w-12 bg-acento" />
     </div>
   );
@@ -295,12 +312,32 @@ export function MarcoPanel() {
             </SheetTrigger>
             <SheetContent aria-describedby={undefined}>
               <SheetHeader>
-                <SheetTitle>{textos.marca.nombre}</SheetTitle>
+                <SheetTitle className="flex items-center gap-2">
+                  <img
+                    src="/icono-web-192.png"
+                    alt=""
+                    aria-hidden="true"
+                    width={32}
+                    height={32}
+                    className="size-8 shrink-0 rounded-chico"
+                  />
+                  {textos.marca.nombre}
+                </SheetTitle>
               </SheetHeader>
               <Menu compacto={false} alNavegar={() => setHojaAbierta(false)} />
             </SheetContent>
           </Sheet>
-          <p className={cn(tipografia.subtitulo, 'text-tinta')}>{textos.marca.nombre}</p>
+          <div className="flex items-center gap-2">
+            <img
+              src="/icono-web-192.png"
+              alt=""
+              aria-hidden="true"
+              width={32}
+              height={32}
+              className="size-8 shrink-0 rounded-chico"
+            />
+            <p className={cn(tipografia.subtitulo, 'text-tinta')}>{textos.marca.nombre}</p>
+          </div>
         </header>
       ) : (
         <aside

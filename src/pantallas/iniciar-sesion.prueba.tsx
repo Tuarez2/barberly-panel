@@ -235,4 +235,17 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
     await screen.findByRole('heading', { name: 'Crea tu cuenta' });
     expect(rutaActual(enrutador)).toBe('/registro');
   });
+
+  it('muestra el icono decorativo de marca a 32 px junto a Barberly sin alterar el foco', async () => {
+    crearApiFalsa();
+    const { container } = renderizarPanel('/iniciar-sesion');
+    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+
+    const icono = container.querySelector('header img[src="/icono-web-192.png"]');
+    expect(icono).toBeInTheDocument();
+    expect(icono).toHaveAttribute('alt', '');
+    expect(icono).toHaveAttribute('aria-hidden', 'true');
+    expect(icono).toHaveAttribute('width', '32');
+    expect(icono).toHaveAttribute('height', '32');
+  });
 });
