@@ -3,6 +3,7 @@
 // barbería activa (AUT-09) se cambia desde el conmutador. El ítem activo lleva fondo, barra y
 // aria-current (no solo color).
 import {
+  CalendarDays,
   Check,
   ChevronsUpDown,
   CircleUser,
@@ -44,6 +45,7 @@ const GRUPOS: { titulo: string; enlaces: Enlace[] }[] = [
     titulo: t.negocio,
     enlaces: [
       { ruta: '/resumen', texto: t.resumen, Icono: LayoutDashboard },
+      { ruta: '/agenda', texto: t.agenda, Icono: CalendarDays },
       { ruta: '/resenas', texto: t.resenas, Icono: Star },
     ],
   },

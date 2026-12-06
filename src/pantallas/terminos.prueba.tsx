@@ -47,6 +47,13 @@ describe('Paginas legales publicas (/terminos y /privacidad, D-53)', () => {
       'href',
       '/eliminar-cuenta',
     );
+    expect(
+      screen.getByRole('heading', { name: /Clientes registrados por una barbería sin cuenta/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/solo el nombre y el teléfono/)).toBeInTheDocument();
+    expect(screen.getByText(/como encargado del tratamiento/)).toBeInTheDocument();
+    expect(screen.getByText(/Cómo pedir su eliminación/)).toBeInTheDocument();
+    expect(screen.getAllByText('Pendiente de revisión legal').length).toBeGreaterThan(0);
     expect(rutaActual(enrutador)).toBe('/privacidad');
   });
 

@@ -668,9 +668,16 @@ export function GestionPersonalDetalle() {
       {elemento && barberiaId ? (
         <div className="grid gap-6">
           {elemento.rol === 'BARBERO' && elemento.estado !== 'INVITADO' ? (
-            <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
-              {t.citasFuturas(elemento.citasFuturas)}
-            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
+                {t.citasFuturas(elemento.citasFuturas)}
+              </p>
+              <Button asChild variant="outline">
+                <Link to={`/equipo/${elemento.membresiaId}/citas`} state={state}>
+                  {textos.citasBarbero.verCitas}
+                </Link>
+              </Button>
+            </div>
           ) : null}
           {elemento.barbero ? (
             <>

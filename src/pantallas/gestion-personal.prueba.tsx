@@ -275,7 +275,10 @@ describe('Detalle de personal, servicios, foto y estado (ADM-03, ADM-04, ADM-12,
     renderizarPanel(`/equipo/${MEMBRESIA_CARLOS}`);
 
     expect(await screen.findByText('Tiene 2 citas futuras agendadas.')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /citas/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver citas futuras' })).toHaveAttribute(
+      'href',
+      `/equipo/${MEMBRESIA_CARLOS}/citas`,
+    );
 
     expect(
       screen.getByRole('switch', { name: 'Puede editar su horario desde la app' }),
