@@ -1,15 +1,18 @@
-// Controles de la Agenda (AGE-01 a AGE-05): vista, fecha, filtros por barbero y estado, y búsqueda.
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
+// Controles de la Agenda (AGE-01 a AGE-05): vista, fecha, popover de filtros con leyenda y búsqueda.
+import { ChevronLeft, ChevronRight, Search, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { urlArchivo } from '@/api/cliente';
 import { ESTADOS_CITA, type EstadoCita } from '@/api/contrato';
+import { Badge } from '@/componentes/ui/badge';
 import { Button } from '@/componentes/ui/button';
 import { Input } from '@/componentes/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/componentes/ui/popover';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { cn } from '@/utilidades/cn';
 
+import { Leyenda } from './agenda-estado';
 import { etiquetaFecha, type VistaAgenda } from './agenda-utilidades';
 
 const t = textos.agenda;
@@ -171,6 +174,72 @@ export function FiltroEstado({
         ...ESTADOS_CITA.map((e) => ({ valor: e as string, texto: t.estados[e] })),
       ]}
     />
+  );
+}
+
+export function BotonFiltros({
+  barberos,
+  barberoId,
+  estado,
+  alCambiarBarbero,
+  alCambiarEstado,
+  alLimpiar,
+}: {
+  barberos: BarberoColumna[];
+  barberoId: string | null;
+  estado: EstadoCita | null;
+  alCambiarBarbero: (id: string | null) => void;
+  alCambiarEstado: (estado: EstadoCita | null) => void;
+  alLimpiar: () => void;
+}) {
+  const activos = (barberoId ? 1 : 0) + (estado ? 1 : 0);
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="outline" data-testid="boton-filtros">
+          <SlidersHorizontal aria-hidden="true" strokeWidth={1.75} />
+          {t.filtros.boton}
+          {activos > 0 ? (
+            <Badge variant="acento" data-testid="contador-filtros">
+              {activos}
+            </Badge>
+          ) : null}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        data-testid="panel-filtros"
+        className="grid w-80 max-w-[calc(100vw-2rem)] gap-4 sm:w-96"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <p className={cn(tipografia.cuerpoFuerte, 'text-tinta')}>{t.filtros.boton}</p>
+          {activos > 0 ? (
+            <Button type="button" variant="ghost" size="sm" onClick={alLimpiar}>
+              {t.filtros.limpiar}
+            </Button>
+          ) : null}
+        </div>
+        <div className="grid gap-1.5">
+          <p className={cn(tipografia.textoChico, 'font-semibold text-texto-secundario')}>
+            {t.filtros.barbero}
+          </p>
+          <FiltroBarberos barberos={barberos} valor={barberoId} alCambiar={alCambiarBarbero} />
+        </div>
+        <div className="grid gap-1.5">
+          <p className={cn(tipografia.textoChico, 'font-semibold text-texto-secundario')}>
+            {t.filtros.estado}
+          </p>
+          <FiltroEstado valor={estado} alCambiar={alCambiarEstado} />
+        </div>
+        <div className="grid gap-1.5 border-t border-borde pt-3">
+          <p className={cn(tipografia.textoChico, 'font-semibold text-texto-secundario')}>
+            {t.leyenda}
+          </p>
+          <Leyenda />
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 

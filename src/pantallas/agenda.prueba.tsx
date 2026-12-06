@@ -81,10 +81,15 @@ const dia = (fecha: string, citas: unknown[] = [], bloqueos: unknown[] = []) => 
   huecos: null,
 });
 
-function abrir(ruta: string, agenda: () => Response | Promise<Response>, citas?: () => Response) {
+function abrir(
+  ruta: string,
+  agenda: () => Response | Promise<Response>,
+  citas?: () => Response,
+  horarios: { diaSemana: number; horaApertura: string; horaCierre: string }[] = [],
+) {
   const api = conSesionGuardada(propietario);
   api.responder(`GET /barberias/${ID}`, () =>
-    json({ datos: { id: ID, zonaHoraria: 'America/Guayaquil', publicada: true } }),
+    json({ datos: { id: ID, zonaHoraria: 'America/Guayaquil', publicada: true, horarios } }),
   );
   api.responder(`GET /barberias/${ID}/personal`, () =>
     json({ datos: personal, meta: { pagina: 1, limite: 50, total: personal.length } }),
@@ -135,7 +140,61 @@ describe('Agenda, vista Día (AGE-01, AGE-02, AGE-11)', () => {
     expect(
       screen.queryByRole('button', { name: 'Registrar cita con Luis a las 09:00' }),
     ).toBeNull();
-    expect(screen.getByRole('list', { name: 'Leyenda' })).toHaveTextContent('Ausente');
+    // La leyenda y los filtros ya no van sueltos: viven dentro del popover "Filtros".
+    expect(screen.queryByRole('list', { name: 'Leyenda' })).toBeNull();
+    fireEvent.click(screen.getByTestId('boton-filtros'));
+    expect(await screen.findByRole('list', { name: 'Leyenda' })).toHaveTextContent('Ausente');
+  });
+
+  it('el botón Filtros cuenta los filtros activos y abre barbero, estado y leyenda en un popover', async () => {
+    abrir(`/agenda?vista=dia&fecha=${FECHA}`, respuestaDia());
+    await screen.findByTestId('agenda-dia');
+
+    expect(screen.queryByTestId('contador-filtros')).toBeNull();
+    fireEvent.click(screen.getByTestId('boton-filtros'));
+
+    const panel = await screen.findByTestId('panel-filtros');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Luis' }));
+    expect(await screen.findByTestId('contador-filtros')).toHaveTextContent('1');
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Confirmada' }));
+    expect(await screen.findByTestId('contador-filtros')).toHaveTextContent('2');
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Limpiar filtros' }));
+    await waitFor(() => expect(screen.queryByTestId('contador-filtros')).toBeNull());
+  });
+
+  it('empieza en la hora de apertura del horario general del día y se desplaza a la hora actual', async () => {
+    const scrollTo = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollTo', {
+      configurable: true,
+      writable: true,
+      value: scrollTo,
+    });
+    try {
+      // 2026-12-05 es sábado (diaSemana = 6); horario general 10:00-21:00; ahora = 15:30.
+      abrir(`/agenda?vista=dia&fecha=${FECHA}`, respuestaDia([], []), undefined, [
+        { diaSemana: 6, horaApertura: '10:00', horaCierre: '21:00' },
+      ]);
+      await screen.findByTestId('agenda-dia');
+
+      expect(
+        screen.queryByRole('button', { name: 'Registrar cita con Luis a las 08:00' }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Registrar cita con Luis a las 09:00' }),
+      ).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Registrar cita con Luis a las 10:00' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Registrar cita con Luis a las 20:45' }),
+      ).toBeInTheDocument();
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: expect.any(Number) }));
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, 'scrollTo');
+    }
   });
 
   it('la línea de ahora solo aparece si la fecha es hoy en la zona de la barbería', async () => {
@@ -258,9 +317,11 @@ describe('Agenda, vista Lista (ADM-08)', () => {
     await waitFor(() => expect(urlsDe(api, '/citas').some((u) => u.includes('q=Ana'))).toBe(true));
   });
 
-  it('filtra por estado con el parámetro estado', async () => {
+  it('filtra por estado con el parámetro estado desde el popover Filtros', async () => {
     const { api } = abrir(`/agenda?vista=lista&fecha=${FECHA}`, respuestaDia(), lista([]));
-    fireEvent.click(await screen.findByRole('button', { name: 'Completada' }));
+    fireEvent.click(await screen.findByTestId('boton-filtros'));
+    const panel = await screen.findByTestId('panel-filtros');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Completada' }));
     await waitFor(() =>
       expect(urlsDe(api, '/citas').some((u) => u.includes('estado=COMPLETADA'))).toBe(true),
     );
