@@ -53,5 +53,8 @@ export function preparar() {
     json({ datos: personal, meta: { pagina: 1, limite: 50, total: 1 } }),
   );
   api.responder(GET_BLOQUEOS, () => pagina([NAVIDAD, PAUSA_LUIS]));
+  api.responder(`GET /barberias/${ID}/agenda`, () =>
+    json({ datos: { desde: '2026-12-01', hasta: '2026-12-31', dias: [] } }),
+  );
   return api;
 }

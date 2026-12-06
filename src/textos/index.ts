@@ -980,6 +980,14 @@ export const textos = {
     modoPrueba: 'Modo de prueba: no se hace ningún cobro real.',
   },
   volverInicio: 'Volver al inicio',
+  selectorFecha: {
+    sinFecha: 'Elegir fecha',
+    mesAnterior: 'Mes anterior',
+    mesSiguiente: 'Mes siguiente',
+    leyendaCitas: 'Día con citas',
+    unaCita: '1 cita',
+    variasCitas: (cantidad: number) => `${cantidad} citas`,
+  },
   carga: 'Preparando tu panel',
   error: {
     titulo: 'No pudimos abrir tu panel',

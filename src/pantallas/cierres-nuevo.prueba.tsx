@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { Settings } from 'luxon';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { etiquetaAriaDia } from '@/componentes/selector-fecha';
 import { errorApi, json } from '@/pruebas/api-falsa';
 import { renderizarPanel, rutaActual } from '@/pruebas/renderizar';
 
@@ -50,6 +51,13 @@ async function abrir(ruta = '/horarios/cierres/nuevo') {
 
 const escribir = (etiqueta: string, valor: string) =>
   fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: valor } });
+// SelectorFecha: abre el calendario propio y elige el día por su etiqueta accesible.
+function elegirFecha(etiqueta: string, fechaIso: string) {
+  fireEvent.click(screen.getByLabelText(etiqueta));
+  const prefijo = etiquetaAriaDia(fechaIso, 'America/Guayaquil', 0);
+  const botonDia = screen.getByRole('button', { name: new RegExp(`^${prefijo}(,|$)`) });
+  fireEvent.click(botonDia);
+}
 // SelectorHora: se escribe la hora y se confirma al salir del campo.
 function elegirHora(etiqueta: string, valor: string) {
   const campo = screen.getByLabelText(etiqueta);
@@ -67,8 +75,8 @@ describe('Agregar cierre (ADM-07, D-42)', () => {
   it('un día completo envía medianoche local a medianoche local en UTC con el navegador en Asia/Tokyo', async () => {
     Settings.defaultZone = 'Asia/Tokyo';
     const { api, enrutador } = await abrir();
-    escribir('Desde', '2026-12-25');
-    escribir('Hasta', '2026-12-25');
+    elegirFecha('Desde', '2026-12-25');
+    elegirFecha('Hasta', '2026-12-25');
     escribir('Motivo (opcional)', ' Navidad ');
     guardar();
 
@@ -83,8 +91,8 @@ describe('Agregar cierre (ADM-07, D-42)', () => {
 
   it('un rango de fechas termina a la medianoche del día siguiente al último', async () => {
     const { api } = await abrir();
-    escribir('Desde', '2026-12-24');
-    escribir('Hasta', '2026-12-26');
+    elegirFecha('Desde', '2026-12-24');
+    elegirFecha('Hasta', '2026-12-26');
     guardar();
 
     await waitFor(() => expect(cuerpos(api)).toHaveLength(1));
@@ -98,7 +106,7 @@ describe('Agregar cierre (ADM-07, D-42)', () => {
     Settings.defaultZone = 'Asia/Tokyo';
     const { api } = await abrir();
     await pasarAHoras();
-    escribir('Fecha', '2026-12-12');
+    elegirFecha('Fecha', '2026-12-12');
     elegirHora('Hora de inicio', '13:00');
     elegirHora('Hora de fin', '14:15');
     guardar();
@@ -110,15 +118,54 @@ describe('Agregar cierre (ADM-07, D-42)', () => {
     });
   });
 
-  it('el bloqueo de un barbero envía su barberoId', async () => {
-    const { api } = await abrir(`/horarios/cierres/nuevo?barbero=${LUIS}`);
+  it('el bloqueo de un barbero envía su barberoId y consulta su agenda para marcar días con citas', async () => {
+    const api = preparado();
+    api.responder(`GET /barberias/${ID}/agenda`, () =>
+      json({
+        datos: {
+          desde: '2026-12-01',
+          hasta: '2026-12-31',
+          dias: [
+            {
+              fecha: '2026-12-10',
+              totalCitas: 2,
+              citas: [],
+              bloqueos: [],
+              huecos: null,
+              jornada: null,
+            },
+          ],
+        },
+      }),
+    );
+    renderizarPanel(`/horarios/cierres/nuevo?barbero=${LUIS}`);
+    await screen.findByLabelText('Desde');
     expect(screen.getByRole('heading', { level: 1, name: 'Bloquear a Luis' })).toBeInTheDocument();
-    escribir('Desde', '2026-12-10');
-    escribir('Hasta', '2026-12-10');
+
+    fireEvent.click(screen.getByLabelText('Desde'));
+    const diaConCitas = await screen.findByRole('button', {
+      name: 'Jueves 10 de diciembre, 2 citas',
+    });
+    expect(diaConCitas.querySelector('[data-tiene-citas="true"]')).toBeInTheDocument();
+    fireEvent.click(diaConCitas);
     guardar();
 
     await waitFor(() => expect(cuerpos(api)).toHaveLength(1));
     expect(cuerpos(api)[0]).toMatchObject({ barberoId: LUIS, iniciaEn: '2026-12-10T05:00:00Z' });
+    const urlsAgenda = api.fetch.mock.calls
+      .map(([entrada]) => String(entrada))
+      .filter((url) => url.includes(`/barberias/${ID}/agenda`));
+    expect(urlsAgenda.some((url) => url.includes(`barberoId=${LUIS}`))).toBe(true);
+  });
+
+  it('Hasta impide elegir días anteriores a Desde y avanza si Desde lo supera', async () => {
+    await abrir();
+    elegirFecha('Desde', '2026-12-15');
+    expect(screen.getByLabelText('Hasta')).toHaveTextContent('15 de diciembre de 2026');
+
+    fireEvent.click(screen.getByLabelText('Hasta'));
+    expect(screen.getByRole('button', { name: 'Lunes 14 de diciembre' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Martes 15 de diciembre' })).toBeEnabled();
   });
 
   it('un barbero desconocido no crea un cierre de toda la barbería', async () => {
@@ -132,31 +179,39 @@ describe('Agregar cierre (ADM-07, D-42)', () => {
 
   it('valida en el panel: fecha pasada, fin anterior al inicio y hora pasada, sin llamar a la API', async () => {
     const { api } = await abrir();
-    escribir('Desde', '2026-12-01');
-    escribir('Hasta', '2026-12-01');
+    elegirFecha('Desde', '2026-12-01');
+    elegirFecha('Hasta', '2026-12-01');
     guardar();
     expect(await screen.findByText('La fecha ya pasó')).toBeInTheDocument();
     expect(screen.getByLabelText('Desde')).toBeInvalid();
 
-    escribir('Hasta', '2026-11-30');
-    expect(
-      screen.getByText('La fecha final no puede ser anterior a la inicial'),
-    ).toBeInTheDocument();
+    const { errores } = resolverCierre(
+      {
+        todoElDia: true,
+        desde: '2026-12-10',
+        hasta: '2026-12-09',
+        horaInicio: '',
+        horaFin: '',
+        motivo: '',
+      },
+      'America/Guayaquil',
+    );
+    expect(errores.hasta).toBe('La fecha final no puede ser anterior a la inicial');
 
     await pasarAHoras();
-    escribir('Fecha', '2026-12-12');
+    elegirFecha('Fecha', '2026-12-12');
     elegirHora('Hora de inicio', '14:00');
     elegirHora('Hora de fin', '13:00');
     expect(
       screen.getByText('La hora de fin debe ser posterior a la de inicio'),
     ).toBeInTheDocument();
 
-    escribir('Fecha', '2026-12-05');
+    elegirFecha('Fecha', '2026-12-05');
     elegirHora('Hora de inicio', '09:00');
     elegirHora('Hora de fin', '09:45');
     expect(screen.getByText('Ese horario ya pasó')).toBeInTheDocument();
 
-    escribir('Fecha', '2026-12-12');
+    elegirFecha('Fecha', '2026-12-12');
     escribir('Motivo (opcional)', 'x'.repeat(201));
     expect(screen.getByText('El motivo no puede pasar de 200 caracteres')).toBeInTheDocument();
     guardar();
@@ -180,8 +235,8 @@ describe('Agregar cierre (ADM-07, D-42)', () => {
   it('deshabilita Guardar mientras envía y muestra el error de la API', async () => {
     const { api } = await abrir();
     api.responder(POST_BLOQUEOS, () => errorApi('HORARIO_PASADO', 400));
-    escribir('Desde', '2026-12-25');
-    escribir('Hasta', '2026-12-25');
+    elegirFecha('Desde', '2026-12-25');
+    elegirFecha('Hasta', '2026-12-25');
     guardar();
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Ese horario ya pasó');
@@ -212,8 +267,8 @@ async function conChoque() {
   );
   api.responder(`GET /citas/${CITA_A}`, () => detalleCita(CITA_A, 'Ana Paz', 'Corte clásico'));
   api.responder(`GET /citas/${CITA_B}`, () => detalleCita(CITA_B, 'Beto Mora', 'Barba'));
-  escribir('Desde', '2026-12-25');
-  escribir('Hasta', '2026-12-25');
+  elegirFecha('Desde', '2026-12-25');
+  elegirFecha('Hasta', '2026-12-25');
   guardar();
   const dialogo = await screen.findByRole('dialog', { name: 'Hay citas en ese horario' });
   return { api, enrutador, dialogo };
