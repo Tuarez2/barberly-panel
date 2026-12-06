@@ -2,10 +2,11 @@
 // cierre de toda la barbería o, con ?barbero=<id>, un bloqueo o día libre de un barbero (Hueco 7).
 // POST /bloqueos directo: si hay citas, HORARIO_OCUPADO abre el diálogo de choque.
 import { UserX } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import { useCrearBloqueo } from '@/api/bloqueos';
+import { useAgenda } from '@/api/citas';
 import { useBarberiaGestion } from '@/api/gestion';
 import { usePersonal } from '@/api/personal';
 import type { CrearBloqueo } from '@/api/contrato';
@@ -14,9 +15,9 @@ import { avisarExito } from '@/componentes/avisos';
 import { EstadoError } from '@/componentes/estado-error';
 import { EstadoVacio } from '@/componentes/estado-vacio';
 import { Pagina } from '@/componentes/pagina';
+import { type RangoMes, rangoMesDeFecha, SelectorFecha } from '@/componentes/selector-fecha';
 import { SelectorHora } from '@/componentes/selector-hora';
 import { Button } from '@/componentes/ui/button';
-import { Input } from '@/componentes/ui/input';
 import { Skeleton } from '@/componentes/ui/skeleton';
 import { Switch } from '@/componentes/ui/switch';
 import { Textarea } from '@/componentes/ui/textarea';
@@ -56,6 +57,7 @@ export function CierresNuevo() {
   )?.barbero;
 
   const [valores, setValores] = useState<ValoresCierre | null>(null);
+  const [mesAgenda, setMesAgenda] = useState<RangoMes | null>(null);
   const [intento, setIntento] = useState(false);
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
   const [choque, setChoque] = useState<CitaChoque[] | null>(null);
@@ -74,6 +76,26 @@ export function CierresNuevo() {
           motivo: '',
         }
       : null);
+
+  const rangoAgenda = useMemo(() => {
+    if (mesAgenda) return mesAgenda;
+    if (!zona) return null;
+    return rangoMesDeFecha(datos?.desde ?? hoyEnBarberia(zona), zona);
+  }, [datos?.desde, mesAgenda, zona]);
+
+  const agenda = useAgenda(barberiaId && rangoAgenda ? barberiaId : null, {
+    desde: rangoAgenda?.desde,
+    hasta: rangoAgenda?.hasta,
+    ...(barbero ? { barberoId: barbero.id } : {}),
+  });
+
+  const citasPorFecha = useMemo(() => {
+    const mapa: Record<string, number> = {};
+    for (const dia of agenda.data?.dias ?? []) {
+      if (dia.totalCitas > 0) mapa[dia.fecha] = dia.totalCitas;
+    }
+    return mapa;
+  }, [agenda.data]);
 
   if (error) {
     return (
@@ -170,25 +192,32 @@ export function CierresNuevo() {
           etiqueta={datos.todoElDia ? t.desde : t.fecha}
           error={errores.desde}
         >
-          <Input
+          <SelectorFecha
             id="cierre-desde"
-            type="date"
             value={datos.desde}
+            zonaHoraria={zona}
+            citasPorFecha={citasPorFecha}
+            alCambiarMes={setMesAgenda}
             aria-invalid={Boolean(errores.desde)}
             aria-describedby={errores.desde ? 'cierre-desde-error' : undefined}
-            onChange={(e) => cambiar({ desde: e.target.value })}
+            onChange={(fecha) =>
+              cambiar({ desde: fecha, ...(datos.hasta < fecha ? { hasta: fecha } : {}) })
+            }
           />
         </Campo>
 
         {datos.todoElDia ? (
           <Campo id="cierre-hasta" etiqueta={t.hasta} error={errores.hasta}>
-            <Input
+            <SelectorFecha
               id="cierre-hasta"
-              type="date"
               value={datos.hasta}
+              zonaHoraria={zona}
+              minFecha={datos.desde}
+              citasPorFecha={citasPorFecha}
+              alCambiarMes={setMesAgenda}
               aria-invalid={Boolean(errores.hasta)}
               aria-describedby={errores.hasta ? 'cierre-hasta-error' : undefined}
-              onChange={(e) => cambiar({ hasta: e.target.value })}
+              onChange={(fecha) => cambiar({ hasta: fecha })}
             />
           </Campo>
         ) : (
