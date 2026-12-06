@@ -253,6 +253,8 @@ export const textos = {
       etiqueta: 'Fecha de la agenda',
     },
     filtros: {
+      boton: 'Filtros',
+      limpiar: 'Limpiar filtros',
       barbero: 'Barbero',
       todosBarberos: 'Todos',
       estado: 'Estado',
