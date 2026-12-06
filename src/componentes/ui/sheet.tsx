@@ -22,15 +22,23 @@ function SheetContent({
   className,
   children,
   etiquetaCerrar = 'Cerrar',
+  lado = 'izquierda',
   ...props
-}: React.ComponentProps<typeof SheetPrimitive.Content> & { etiquetaCerrar?: string }) {
+}: React.ComponentProps<typeof SheetPrimitive.Content> & {
+  etiquetaCerrar?: string;
+  // Derecha: panel de detalle sobre una pantalla (más ancho, borde a la izquierda).
+  lado?: 'izquierda' | 'derecha';
+}) {
   return (
     <SheetPrimitive.Portal>
       <SheetPrimitive.Overlay data-slot="sheet-overlay" className="fixed inset-0 z-50 bg-velo/50" />
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex h-full w-4/5 max-w-sm flex-col gap-4 border-r border-borde bg-superficie p-4 text-tinta outline-none',
+          'fixed inset-y-0 z-50 flex h-full flex-col gap-4 bg-superficie p-4 text-tinta outline-none',
+          lado === 'izquierda'
+            ? 'left-0 w-4/5 max-w-sm border-r border-borde'
+            : 'right-0 w-full max-w-md overflow-y-auto border-l border-borde',
           className,
         )}
         {...props}

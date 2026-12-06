@@ -5,6 +5,8 @@ import { Redireccion } from '@/componentes/redireccion';
 import { textos } from '@/textos';
 
 import { MarcoPanel } from '@/componentes/marco-panel';
+import { Agenda } from '@/pantallas/agenda';
+import { CitaPanel } from '@/pantallas/cita-panel';
 import { AceptarTerminos } from '@/pantallas/aceptar-terminos';
 import { CompletarPerfil } from '@/pantallas/completar-perfil';
 import { EditarPerfil } from '@/pantallas/editar-perfil';
@@ -12,6 +14,7 @@ import { ElegirBarberia } from '@/pantallas/elegir-barberia';
 import { GestionDatos } from '@/pantallas/gestion-datos';
 import { GestionHorarioDia } from '@/pantallas/gestion-horario-dia';
 import { GestionHorarios } from '@/pantallas/gestion-horarios';
+import { GestionPersonalCitas } from '@/pantallas/gestion-personal-citas';
 import { GestionPersonal } from '@/pantallas/gestion-personal';
 import { GestionPersonalDetalle } from '@/pantallas/gestion-personal-detalle';
 import { GestionPersonalHorarioDia } from '@/pantallas/gestion-personal-horario-dia';
@@ -24,6 +27,7 @@ import { NoEncontrada } from '@/pantallas/no-encontrada';
 import { IniciarSesion } from '@/pantallas/iniciar-sesion';
 import { Configurar } from '@/pantallas/configurar';
 import { EliminarCuenta, Privacidad, Terminos } from '@/pantallas/paginas-legales';
+import { RegistrarCita } from '@/pantallas/registrar-cita';
 import { Resumen } from '@/pantallas/resumen';
 import { RecuperarClave } from '@/pantallas/recuperar-clave';
 import { Registro } from '@/pantallas/registro';
@@ -114,6 +118,22 @@ export const rutas: RouteObject[] = [
             Component: MarcoPanel,
             children: [
               { path: '/resumen', Component: Resumen },
+              {
+                path: '/agenda',
+                Component: Agenda,
+                children: [
+                  {
+                    path: 'citas/:id',
+                    Component: CitaPanel,
+                    children: [{ path: 'reasignar' }],
+                  },
+                ],
+              },
+              {
+                path: '/agenda/citas/nueva',
+                Component: RegistrarCita,
+                handle: migas(m.agenda, '/agenda', textos.agenda.registrar),
+              },
               { path: '/configurar', Component: Configurar },
               { path: '/barberia', Component: GestionDatos, handle: migas(m.barberia) },
               { path: '/servicios', Component: GestionServicios, handle: migas(m.servicios) },
@@ -143,6 +163,11 @@ export const rutas: RouteObject[] = [
                 path: '/equipo/:membresiaId',
                 Component: GestionPersonalDetalle,
                 handle: migas(m.equipo, '/equipo', textos.migas.detalle),
+              },
+              {
+                path: '/equipo/:membresiaId/citas',
+                Component: GestionPersonalCitas,
+                handle: migas(m.equipo, '/equipo', textos.migas.citas),
               },
               {
                 path: '/equipo/:membresiaId/horarios/:dia',

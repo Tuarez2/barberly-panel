@@ -213,6 +213,33 @@ export function Privacidad() {
         </ul>
       </SeccionLegal>
 
+      <SeccionLegal titulo="2.1 Clientes registrados por una barbería sin cuenta en Barberly">
+        <p className="font-medium text-tinta">Pendiente de revisión legal</p>
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>
+            <strong>Qué datos se guardan:</strong> solo el nombre y el teléfono que la barbería
+            registra de una persona que no tiene cuenta en Barberly.
+          </li>
+          <li>
+            <strong>Para qué:</strong> únicamente para gestionar su cita (agendarla, atenderla y
+            contactar a la persona por esa cita). No se usan para otros fines ni se le envían
+            avisos.
+          </li>
+          <li>
+            <strong>Quién los trata:</strong> la barbería es la responsable del tratamiento y
+            Barberly los trata por su cuenta, como encargado del tratamiento.
+          </li>
+          <li>
+            <strong>Conservación:</strong> mientras la cita exista en el historial de la barbería;
+            luego solo queda el registro anonimizado de la cita.
+          </li>
+          <li>
+            <strong>Cómo pedir su eliminación:</strong> escribiendo a la barbería o a
+            [privacidad@dominio.ec]; se borran cuando la barbería o la persona lo solicitan.
+          </li>
+        </ul>
+      </SeccionLegal>
+
       <SeccionLegal titulo="3. Finalidades y bases de legitimación (art. 7 LOPDP)">
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
