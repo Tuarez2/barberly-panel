@@ -38,8 +38,13 @@ const estilosDe = (servicio: ServicioGestion) =>
   servicio.etiquetasEstilo.map((codigo) => NOMBRES_ESTILO.get(codigo) ?? codigo).join(' · ') ||
   t.sinEstilos;
 
-function InsigniaEstado({ activo }: { activo: boolean }) {
-  return <Badge variant={activo ? 'exito' : 'neutra'}>{activo ? t.activo : t.inactivo}</Badge>;
+function InsigniasServicio({ activo, sinAnticipo }: { activo: boolean; sinAnticipo: boolean }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <Badge variant={activo ? 'exito' : 'neutra'}>{activo ? t.activo : t.inactivo}</Badge>
+      {sinAnticipo ? <Badge variant="neutra">{t.sinAnticipo}</Badge> : null}
+    </span>
+  );
 }
 
 function AccionEditar({ servicio }: { servicio: ServicioGestion }) {
@@ -76,7 +81,7 @@ function TablaServicios({ servicios }: { servicios: ServicioGestion[] }) {
                 <TableCell>{t.duracion(servicio.duracionMinutos)}</TableCell>
                 <TableCell className="text-texto-secundario">{estilosDe(servicio)}</TableCell>
                 <TableCell>
-                  <InsigniaEstado activo={servicio.activo} />
+                  <InsigniasServicio activo={servicio.activo} sinAnticipo={servicio.sinAnticipo} />
                 </TableCell>
                 <TableCell className="text-right">
                   <AccionEditar servicio={servicio} />
@@ -99,7 +104,7 @@ function TarjetasServicios({ servicios }: { servicios: ServicioGestion[] }) {
             <CardContent className="grid gap-3">
               <div className="flex items-start justify-between gap-3">
                 <p className={cn(tipografia.cuerpoFuerte, 'text-tinta')}>{servicio.nombre}</p>
-                <InsigniaEstado activo={servicio.activo} />
+                <InsigniasServicio activo={servicio.activo} sinAnticipo={servicio.sinAnticipo} />
               </div>
               <p className={cn(tipografia.textoChico, 'cifra text-tinta')}>
                 {t.precioDuracion(t.precio(servicio.precio), t.duracion(servicio.duracionMinutos))}

@@ -569,6 +569,7 @@ export const textos = {
     inactivos: 'Inactivos',
     inactivo: 'Inactivo',
     activo: 'Activo',
+    sinAnticipo: 'Sin anticipo',
     vacio: 'Aún no hay servicios',
     colNombre: 'Nombre',
     colPrecio: 'Precio',
