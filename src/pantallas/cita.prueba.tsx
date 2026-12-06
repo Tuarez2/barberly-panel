@@ -269,7 +269,9 @@ describe('Acciones según el estado (AGE-05, ADM-09, RN-16, RN-19)', () => {
     });
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar la cita' }));
     await waitFor(() =>
-      expect(api.solicitudes(`PATCH /citas/${CITA}/cancelar`)[0]?.cuerpo).toEqual({ motivo: 'Cliente avisó' }),
+      expect(api.solicitudes(`PATCH /citas/${CITA}/cancelar`)[0]?.cuerpo).toEqual({
+        motivo: 'Cliente avisó',
+      }),
     );
     await waitFor(() => expect(enrutador.state.location.pathname).toBe('/agenda'));
     expect(await screen.findByText('Cita cancelada')).toBeInTheDocument();
