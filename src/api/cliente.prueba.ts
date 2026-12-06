@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { configurarCliente, ErrorApi, pedir } from './cliente';
+import { configurarCliente, ErrorApi, pedir, urlArchivo } from './cliente';
 
 function respuestaJson(cuerpo: unknown, status: number): Response {
   return new Response(JSON.stringify(cuerpo), {
@@ -185,5 +185,36 @@ describe('Cliente HTTP (T1.18)', () => {
     ).rejects.toMatchObject({ codigo: 'TERMINOS_PENDIENTES', http: 403 });
     expect(alTerminosPendientes).toHaveBeenCalledOnce();
     expect(alSesionInvalida).not.toHaveBeenCalled();
+  });
+});
+
+describe('urlArchivo', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('completa rutas relativas con el origen de VITE_URL_API', () => {
+    vi.stubEnv('VITE_URL_API', 'http://localhost:3000/');
+    expect(urlArchivo('/api/v1/almacen/barberias/b1/portada.jpg')).toBe(
+      'http://localhost:3000/api/v1/almacen/barberias/b1/portada.jpg',
+    );
+  });
+
+  it('usa solo el origen si VITE_URL_API incluye una ruta', () => {
+    vi.stubEnv('VITE_URL_API', 'https://api.barberly.app/api/v1');
+    expect(urlArchivo('/api/v1/almacen/citas/c1/ref.jpg?vence=1&firma=abc')).toBe(
+      'https://api.barberly.app/api/v1/almacen/citas/c1/ref.jpg?vence=1&firma=abc',
+    );
+  });
+
+  it('deja pasar URLs absolutas (http/https) y devuelve null para valores vacios de tipo nulo', () => {
+    vi.stubEnv('VITE_URL_API', 'http://localhost:3000');
+    expect(urlArchivo('https://cdn.barberly.app/portada.jpg')).toBe(
+      'https://cdn.barberly.app/portada.jpg',
+    );
+    expect(urlArchivo('http://api.prueba/foto.jpg')).toBe('http://api.prueba/foto.jpg');
+    expect(urlArchivo('//cdn.externo/foto.jpg')).toBe('//cdn.externo/foto.jpg');
+    expect(urlArchivo(null)).toBeNull();
+    expect(urlArchivo(undefined)).toBeNull();
   });
 });
