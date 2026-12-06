@@ -136,7 +136,12 @@ export function BarraCambios({
         <Button type="button" variant="outline" onClick={alDescartar} disabled={guardando}>
           {textoDescartar}
         </Button>
-        <Button type="button" onClick={alGuardar} disabled={guardando || guardarDeshabilitado}>
+        <Button
+          type="button"
+          onClick={alGuardar}
+          disabled={guardando || guardarDeshabilitado}
+          aria-busy={guardando || undefined}
+        >
           {textoGuardar}
         </Button>
       </div>
