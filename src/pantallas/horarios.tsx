@@ -1,15 +1,15 @@
 // /horarios (ADM-05, D-31, D-44, RN-05, RN-24; nodos 18:1365, 18:1424 y 23:2025): grilla semanal con
 // una pestaña para la barbería y otra por barbero activo (`?barbero=<id>`, para recargar y enlazar).
+import { CalendarX } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 
 import { useHorarios } from '@/api/horarios';
 import { usePersonal } from '@/api/personal';
 import { Pagina } from '@/componentes/pagina';
+import { Button } from '@/componentes/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/componentes/ui/tabs';
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
-import { tipografia } from '@/tema';
 import { textos } from '@/textos';
-import { cn } from '@/utilidades/cn';
 
 import { EditorHorario } from './horarios-editor';
 import { CargaHorarios, ErrorHorarios } from './horarios-estados';
@@ -64,21 +64,20 @@ export function Horarios() {
             ))}
           </TabsList>
           <TabsContent value={pestana} key={`${barberiaId}-${pestana}`}>
-            <p className="mb-4">
-              <Link
-                to={
-                  barberoActual
-                    ? `/horarios/cierres/nuevo?barbero=${barberoActual.id}`
-                    : '/horarios/cierres'
-                }
-                className={cn(
-                  tipografia.cuerpoFuerte,
-                  'text-primario underline underline-offset-2',
-                )}
-              >
-                {barberoActual ? textos.cierres.agregarBarbero : textos.cierres.enlaceBarberia}
-              </Link>
-            </p>
+            <div className="mb-4 flex flex-wrap items-center gap-3">
+              <Button asChild variant="outline">
+                <Link
+                  to={
+                    barberoActual
+                      ? `/horarios/cierres/nuevo?barbero=${barberoActual.id}`
+                      : '/horarios/cierres'
+                  }
+                >
+                  <CalendarX aria-hidden="true" strokeWidth={1.75} />
+                  {barberoActual ? textos.cierres.agregarBarbero : textos.cierres.enlaceBarberia}
+                </Link>
+              </Button>
+            </div>
             <EditorHorario
               inicial={semanaDesdeFilas(
                 filas.filter((fila) => fila.barberoId === (barberoActual?.id ?? null)),

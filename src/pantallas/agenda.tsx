@@ -1,6 +1,7 @@
 // Ruta /agenda (AGE-01 a AGE-05, ADM-08, AGE-11; Figma 17:1068): vistas Día, Semana y Lista con la
 // fecha y los filtros en la URL (?vista=&fecha=&barbero=&estado=). Todo en la zona de la barbería.
 import { CalendarX, Plus } from 'lucide-react';
+import { DateTime } from 'luxon';
 import { Outlet, useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { useAgenda } from '@/api/citas';
@@ -17,13 +18,11 @@ import { hoyEnBarberia, rangoSemana } from '@/utilidades/zona-horaria';
 
 import {
   type BarberoColumna,
-  FiltroBarberos,
-  FiltroEstado,
+  BotonFiltros,
   NavegacionFecha,
   SelectorVista,
 } from './agenda-controles';
 import { AgendaDia } from './agenda-dia';
-import { Leyenda } from './agenda-estado';
 import { AgendaLista } from './agenda-lista';
 import { AgendaSemana } from './agenda-semana';
 import {
@@ -113,12 +112,15 @@ export function Agenda() {
     );
   } else if (vista === 'DIA' && agenda.data) {
     const columnas = barberoId ? barberos.filter((b) => b.id === barberoId) : barberos;
+    const diaSemana = DateTime.fromISO(fecha, { zone: 'UTC' }).weekday % 7;
+    const horarioDia = barberia.data?.horarios?.find((h) => h.diaSemana === diaSemana) ?? null;
     cuerpo = (
       <AgendaDia
         fecha={fecha}
         zona={zona}
         barberos={columnas}
         dia={agenda.data.dias.find((d) => d.fecha === fecha)}
+        horarioDia={horarioDia}
         estado={estado}
         esHoy={fecha === hoy}
         alRegistrar={registrar}
@@ -152,8 +154,8 @@ export function Agenda() {
           </Button>
         }
       >
-        <div className="grid gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <SelectorVista vista={vista} alCambiar={(v) => cambiar({ vista: v })} />
             <NavegacionFecha
               fecha={fecha}
@@ -162,13 +164,14 @@ export function Agenda() {
               alIrAHoy={() => cambiar({ fecha: hoy })}
             />
           </div>
-          <FiltroBarberos
+          <BotonFiltros
             barberos={barberos}
-            valor={barberoId}
-            alCambiar={(id) => cambiar({ barberoId: id })}
+            barberoId={barberoId}
+            estado={estado}
+            alCambiarBarbero={(id) => cambiar({ barberoId: id })}
+            alCambiarEstado={(e) => cambiar({ estado: e })}
+            alLimpiar={() => cambiar({ barberoId: null, estado: null })}
           />
-          <FiltroEstado valor={estado} alCambiar={(e) => cambiar({ estado: e })} />
-          {vista === 'LISTA' ? null : <Leyenda />}
         </div>
         {cuerpo}
       </Pagina>

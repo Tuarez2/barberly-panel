@@ -10,7 +10,12 @@ import {
   sinRed,
 } from '@/pruebas/api-falsa';
 
-import { almacenSesion, CLAVE_RENOVACION, renovarTokens } from './almacen-sesion';
+import {
+  almacenSesion,
+  CLAVE_METODO_ACCESO,
+  CLAVE_RENOVACION,
+  renovarTokens,
+} from './almacen-sesion';
 
 function todoLoGuardado(): string {
   const valores = Object.keys(localStorage).map((clave) => localStorage.getItem(clave));
@@ -128,5 +133,17 @@ describe('Sesion del panel (D-12, AUT-04)', () => {
     expect(agenda).toEqual({ datos: [] });
     expect(api.solicitudes('POST /autenticacion/renovar')).toHaveLength(1);
     expect(localStorage.getItem(CLAVE_RENOVACION)).toBe(RENOVACION_NUEVA);
+  });
+
+  it('guarda el metodo de acceso por usuario y lo borra al limpiar la sesion', () => {
+    almacenSesion.guardarMetodoAcceso('u1', 'google');
+
+    expect(almacenSesion.metodoAcceso('u1')).toBe('google');
+    expect(almacenSesion.metodoAcceso('u2')).toBeNull();
+    expect(localStorage.getItem(CLAVE_METODO_ACCESO)).not.toBeNull();
+
+    almacenSesion.limpiar();
+    expect(almacenSesion.metodoAcceso('u1')).toBeNull();
+    expect(localStorage.getItem(CLAVE_METODO_ACCESO)).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 // Vista Día de la Agenda (AGE-01, AGE-02, AGE-11): una columna por barbero activo, línea de tiempo
-// cada 15 min, citas coloreadas por estado, bloqueos en gris y la franja "ahora" solo si la fecha
-// es hoy en la zona de la barbería. Los espacios libres son botones que abren Registrar cita.
-import { useEffect, useState } from 'react';
+// cada 15 min desde la apertura del horario general del día, citas coloreadas por estado, bloqueos
+// en gris y la franja "ahora" (con auto-scroll inicial) solo si la fecha es hoy en la zona de la barbería.
+import { useEffect, useRef, useState } from 'react';
 
 import type { Bloqueo, CitaAgenda, DiaAgenda, EstadoCita } from '@/api/contrato';
 import { tipografia } from '@/tema';
@@ -22,15 +22,27 @@ import {
 const t = textos.agenda;
 const ALTURA_ESPACIO = 32; // px por cada 15 min
 const ALTURA_ENCABEZADO = 40; // px (h-10) del encabezado de barberos
+const MARGEN_SCROLL_AHORA = 96; // px de contexto sobre la línea de "ahora"
 const ANCHO_HORAS = '4rem';
 const INICIO_MINIMO = 8 * 60;
 const FIN_MINIMO = 20 * 60;
+
+function minutosDeHora(hora: string): number {
+  const [h, m] = hora.split(':').map(Number) as [number, number];
+  return h * 60 + m;
+}
+
+interface HorarioDiaGeneral {
+  horaApertura: string;
+  horaCierre: string;
+}
 
 interface Props {
   fecha: string;
   zona: string;
   barberos: BarberoColumna[];
   dia: DiaAgenda | undefined;
+  horarioDia?: HorarioDiaGeneral | null;
   estado: EstadoCita | null;
   esHoy: boolean;
   alRegistrar: (barberoId: string, hora: string) => void;
@@ -149,12 +161,15 @@ export function AgendaDia({
   zona,
   barberos,
   dia,
+  horarioDia = null,
   estado,
   esHoy,
   alRegistrar,
   alAbrirCita,
 }: Props) {
   const ahora = useMinutosAhora(zona, esHoy);
+  const contenedorRef = useRef<HTMLDivElement>(null);
+  const desplazadaFecha = useRef<string | null>(null);
   const citas = dia?.citas ?? [];
   const bloqueos = dia?.bloqueos ?? [];
 
@@ -168,14 +183,44 @@ export function AgendaDia({
       minutosEnDia(b.terminaEn, fecha, zona),
     ]),
   ];
+  const inicioBase = horarioDia
+    ? Math.floor(minutosDeHora(horarioDia.horaApertura) / 60) * 60
+    : INICIO_MINIMO;
+  const finBase = horarioDia
+    ? Math.max(Math.ceil(minutosDeHora(horarioDia.horaCierre) / 60) * 60, inicioBase + 60)
+    : FIN_MINIMO;
   const inicioDia = Math.min(
-    INICIO_MINIMO,
-    ...extremos.map(([i]) => Math.floor((i ?? 0) / 60) * 60),
+    inicioBase,
+    ...extremos.map(([i]) => Math.floor((i ?? inicioBase) / 60) * 60),
   );
   const finDia = Math.min(
     MINUTOS_DEL_DIA,
-    Math.max(FIN_MINIMO, ...extremos.map(([, f]) => Math.ceil((f ?? 0) / 60) * 60)),
+    Math.max(finBase, ...extremos.map(([, f]) => Math.ceil((f ?? finBase) / 60) * 60)),
   );
+
+  // Desplaza una sola vez a la hora actual al entrar en Hoy, respetando prefers-reduced-motion.
+  useEffect(() => {
+    if (!esHoy) {
+      desplazadaFecha.current = null;
+      return;
+    }
+    if (ahora === null || ahora < inicioDia || ahora > finDia) return;
+    if (desplazadaFecha.current === fecha) return;
+    const contenedor = contenedorRef.current;
+    if (!contenedor) return;
+    desplazadaFecha.current = fecha;
+    const destino = Math.max(0, ALTURA_ENCABEZADO + px(ahora, inicioDia) - MARGEN_SCROLL_AHORA);
+    const reducir =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (typeof contenedor.scrollTo === 'function') {
+      contenedor.scrollTo({ top: destino, behavior: reducir ? 'auto' : 'smooth' });
+    } else {
+      contenedor.scrollTop = destino;
+    }
+  }, [esHoy, fecha, ahora, inicioDia, finDia]);
+
   const espacios = Array.from(
     { length: (finDia - inicioDia) / MINUTOS_POR_ESPACIO },
     (_, i) => inicioDia + i * MINUTOS_POR_ESPACIO,
@@ -196,8 +241,9 @@ export function AgendaDia({
         </p>
       ) : null}
       <div
+        ref={contenedorRef}
         data-testid="agenda-dia"
-        className="overflow-x-auto rounded-tarjeta border border-borde bg-superficie"
+        className="max-h-[70vh] overflow-auto rounded-tarjeta border border-borde bg-superficie"
       >
         <div
           className="relative grid min-w-max"
@@ -205,13 +251,13 @@ export function AgendaDia({
             gridTemplateColumns: `${ANCHO_HORAS} repeat(${barberos.length}, minmax(10rem, 1fr))`,
           }}
         >
-          <div className="z-20 h-10 border-b border-borde bg-superficie" />
+          <div className="sticky top-0 z-20 h-10 border-b border-borde bg-superficie" />
           {barberos.map((barbero) => (
             <h2
               key={barbero.id}
               className={cn(
                 tipografia.cuerpoFuerte,
-                'z-20 h-10 truncate border-b border-l border-borde bg-superficie px-3 py-2 text-tinta',
+                'sticky top-0 z-20 h-10 truncate border-b border-l border-borde bg-superficie px-3 py-2 text-tinta',
               )}
             >
               {barbero.nombre}

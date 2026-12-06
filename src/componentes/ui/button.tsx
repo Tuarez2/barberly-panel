@@ -10,7 +10,10 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-primario text-sobre-primario hover:bg-primario-presionado',
+        // Sin cambios (disabled sin aria-busy): gris neutro con contraste AA (4.95:1 claro, 5.87:1 oscuro).
+        // Cargando (disabled + aria-busy="true"): mantiene el primario atenuado.
+        default:
+          'bg-primario text-sobre-primario hover:bg-primario-presionado disabled:not-[aria-busy=true]:bg-borde disabled:not-[aria-busy=true]:text-texto-secundario disabled:not-[aria-busy=true]:opacity-100',
         destructive: 'bg-error text-sobre-primario hover:bg-error/90',
         outline: 'border border-borde bg-superficie text-tinta hover:bg-fondo',
         secondary: 'bg-superficie text-tinta hover:bg-borde/60',

@@ -131,6 +131,39 @@ describe('Resumen (PNL-02, PNL-03)', () => {
     expect(await screen.findByText('15:30')).toBeInTheDocument();
     expect(screen.getByText('Luis Mora')).toBeInTheDocument();
     expect(screen.getByText('Corte clásico · Marco')).toBeInTheDocument();
+
+    for (const etiqueta of ['Citas hoy', 'Ingresos hoy', 'Ocupación', 'Por atender']) {
+      const tarjeta = screen.getByTestId(`metrica-${etiqueta}`);
+      expect(tarjeta.querySelector('svg[aria-hidden="true"]')).toBeInTheDocument();
+    }
+    expect(screen.getByTestId('resumen-disposicion')).toHaveClass(
+      'xl:grid-cols-[minmax(0,1fr)_22rem]',
+    );
+  });
+
+  it('en Próximas muestra el día cuando la cita no es hoy ("Dom 6 · 09:15")', async () => {
+    const conManana = {
+      ...conCitas,
+      proximas: [
+        ...conCitas.proximas,
+        {
+          id: '6f1c2a40-0000-4000-8000-000000000802',
+          estado: 'CONFIRMADA',
+          // 14:15 UTC del 6 dic 2026 (domingo) = 09:15 en Guayaquil (UTC-5).
+          iniciaEn: '2026-12-06T14:15:00.000Z',
+          terminaEn: '2026-12-06T14:45:00.000Z',
+          pendienteDeCierre: false,
+          cliente: { nombre: 'Ana Vera', telefono: null },
+          servicio: { id: '6f1c2a40-0000-4000-8000-000000000601', nombre: 'Barba' },
+          barbero: { id: '6f1c2a40-0000-4000-8000-000000000501', nombreVisible: 'Marco' },
+        },
+      ],
+    };
+    abrir('/resumen', configuracion(['DATOS']), conManana);
+
+    expect(await screen.findByText('15:30')).toBeInTheDocument();
+    expect(screen.getByText('Dom 6 · 09:15')).toBeInTheDocument();
+    expect(screen.getByText('Ana Vera')).toBeInTheDocument();
   });
 
   it('avisos: con enlace a Equipo y sin enlace las citas', async () => {

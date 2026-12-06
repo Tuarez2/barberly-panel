@@ -182,13 +182,38 @@ describe('Horarios, edición de la grilla (RN-10, D-31)', () => {
     expect(screen.getByRole('region', { name: 'Cambios sin guardar' })).toBeInTheDocument();
   });
 
-  it('aplica un día elegido de lunes a viernes', async () => {
+  it('Feriados y cierres se muestra como botón con ícono (sin subrayado rojo)', async () => {
     await abrir();
-    elegir('Cierre del martes', '17:00');
-    fireEvent.change(screen.getByLabelText('Desde el día'), { target: { value: '2' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Aplicar de lunes a viernes' }));
+    const botonCierres = screen.getByRole('link', { name: 'Feriados y cierres' });
+    expect(botonCierres).toHaveAttribute('href', '/horarios/cierres');
+    expect(botonCierres).toHaveAttribute('data-slot', 'button');
+    expect(botonCierres.querySelector('svg[aria-hidden="true"]')).toBeInTheDocument();
+  });
 
-    for (const dia of ['lunes', 'miércoles', 'viernes']) {
+  it('Copiar horario… abre un diálogo con día origen, casillas de destino y atajo Lunes a viernes', async () => {
+    await abrir();
+    expect(screen.queryByLabelText('Desde el día')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Aplicar de lunes a viernes' }),
+    ).not.toBeInTheDocument();
+
+    elegir('Cierre del martes', '17:00');
+    fireEvent.click(screen.getByRole('button', { name: 'Copiar horario…' }));
+
+    const dialogo = await screen.findByRole('dialog', { name: 'Copiar horario' });
+    fireEvent.change(within(dialogo).getByLabelText('Día de origen'), { target: { value: '2' } });
+    expect(within(dialogo).queryByRole('checkbox', { name: 'Martes' })).not.toBeInTheDocument();
+
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Lunes a viernes' }));
+    for (const nombre of ['Lunes', 'Miércoles', 'Jueves', 'Viernes']) {
+      expect(within(dialogo).getByRole('checkbox', { name: nombre })).toBeChecked();
+    }
+    expect(within(dialogo).getByRole('checkbox', { name: 'Sábado' })).not.toBeChecked();
+
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Aplicar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    for (const dia of ['lunes', 'miércoles', 'jueves', 'viernes']) {
       expect(screen.getByLabelText(`Cierre del ${dia}`)).toHaveValue('17:00');
     }
     expect(screen.getByLabelText('Cierre del sábado')).toHaveValue('14:00');

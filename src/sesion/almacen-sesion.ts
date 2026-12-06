@@ -5,6 +5,9 @@ import { renovar } from '@/api/autenticacion';
 import { esquemaTokenSesion } from '@/api/contrato';
 
 export const CLAVE_RENOVACION = 'barberly.tokenRenovacion';
+export const CLAVE_METODO_ACCESO = 'barberly.metodoAcceso';
+
+export type MetodoAcceso = 'correo' | 'google';
 
 let tokenAcceso: string | null = null;
 
@@ -17,9 +20,31 @@ function leer(): string | null {
   }
 }
 
+function leerMetodoAcceso(usuarioId: string): MetodoAcceso | null {
+  try {
+    const crudo = localStorage.getItem(CLAVE_METODO_ACCESO);
+    if (!crudo) return null;
+    const datos = JSON.parse(crudo) as { usuarioId?: unknown; metodo?: unknown };
+    if (datos.usuarioId !== usuarioId) return null;
+    if (datos.metodo === 'correo' || datos.metodo === 'google') return datos.metodo;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function borrarMetodoAcceso(): void {
+  try {
+    localStorage.removeItem(CLAVE_METODO_ACCESO);
+  } catch {
+    // Nada que borrar.
+  }
+}
+
 export const almacenSesion = {
   tokenAcceso: (): string | null => tokenAcceso,
   tokenRenovacion: leer,
+  metodoAcceso: leerMetodoAcceso,
   guardar(tokens: { tokenAcceso: string; tokenRenovacion: string }): void {
     tokenAcceso = tokens.tokenAcceso;
     try {
@@ -28,6 +53,14 @@ export const almacenSesion = {
       // Sin localStorage la sesion dura lo que la pestana.
     }
   },
+  guardarMetodoAcceso(usuarioId: string, metodo: MetodoAcceso): void {
+    try {
+      localStorage.setItem(CLAVE_METODO_ACCESO, JSON.stringify({ usuarioId, metodo }));
+    } catch {
+      // Sin localStorage no se recuerda el metodo tras recargar.
+    }
+  },
+  limpiarMetodoAcceso: borrarMetodoAcceso,
   limpiar(): void {
     tokenAcceso = null;
     try {
@@ -35,6 +68,7 @@ export const almacenSesion = {
     } catch {
       // Nada que borrar.
     }
+    borrarMetodoAcceso();
   },
 };
 

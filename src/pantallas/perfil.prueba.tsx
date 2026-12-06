@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -10,7 +10,17 @@ import {
   perfilCon,
   usuario,
 } from '@/pruebas/api-falsa';
+import {
+  crearUsuarioFalso,
+  deleteUser,
+  firebaseFalso,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  updatePassword,
+} from '@/pruebas/firebase-falso';
 import { renderizarPanel, rutaActual } from '@/pruebas/renderizar';
+import { almacenSesion, CLAVE_METODO_ACCESO, CLAVE_RENOVACION } from '@/sesion/almacen-sesion';
 
 const propietario = perfilCon([membresia('PROPIETARIO', 'Corte Fino', 1)]);
 
@@ -66,6 +76,172 @@ describe('Editar perfil (AUT-05)', () => {
 
     await screen.findByRole('heading', { name: 'Este panel es para propietarios' });
     expect(rutaActual(enrutador)).toBe('/sin-acceso');
+  });
+
+  it('muestra el correo en solo lectura y gestiona la foto de perfil con urlArchivo', async () => {
+    const conFoto = {
+      ...propietario,
+      urlFoto: '/api/v1/almacen/usuarios/ana.jpg?firma=ok',
+    };
+    const api = conSesionGuardada(propietario, conFoto, propietario);
+    api.responder('PUT /usuarios/yo/foto', () =>
+      json({ datos: { urlFoto: '/api/v1/almacen/usuarios/ana.jpg?firma=ok' } }),
+    );
+    api.responder('DELETE /usuarios/yo/foto', () => new Response(null, { status: 204 }));
+    renderizarPanel('/perfil');
+
+    await screen.findByRole('heading', { name: 'Editar perfil' });
+    const campoCorreo = screen.getByLabelText('Correo');
+    expect(campoCorreo).toHaveValue('ana@correo.com');
+    expect(campoCorreo).toHaveAttribute('readonly');
+
+    const entradaFoto = screen.getByLabelText('Elegir foto de perfil');
+    fireEvent.change(entradaFoto, {
+      target: { files: [new File(['pdf'], 'doc.pdf', { type: 'application/pdf' })] },
+    });
+    expect(
+      await screen.findByText('Elige una imagen JPEG o PNG de hasta 5 MB.'),
+    ).toBeInTheDocument();
+    expect(api.solicitudes('PUT /usuarios/yo/foto')).toHaveLength(0);
+
+    fireEvent.change(entradaFoto, {
+      target: { files: [new File(['img'], 'foto.jpg', { type: 'image/jpeg' })] },
+    });
+    const imagen = await screen.findByRole('img', { name: 'Foto de perfil de Ana Pérez' });
+    expect(imagen.getAttribute('src')).toMatch(/\/api\/v1\/almacen\/usuarios\/ana\.jpg\?firma=ok$/);
+    expect(api.solicitudes('PUT /usuarios/yo/foto')).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar foto' }));
+    const confirmar = await screen.findByRole('alertdialog');
+    fireEvent.click(within(confirmar).getByRole('button', { name: 'Quitar foto' }));
+    await waitFor(() => expect(api.solicitudes('DELETE /usuarios/yo/foto')).toHaveLength(1));
+  });
+});
+
+describe('Cambiar contraseña en /perfil (D-56)', () => {
+  it('oculta la sección cuando la sesión guardada es de Google para ese usuario', async () => {
+    conSesionGuardada(propietario);
+    almacenSesion.guardarMetodoAcceso(propietario.id, 'google');
+    renderizarPanel('/perfil');
+
+    await screen.findByRole('heading', { name: 'Editar perfil' });
+    expect(screen.queryByRole('heading', { name: 'Cambiar contraseña' })).not.toBeInTheDocument();
+  });
+
+  it('reautentica en Firebase, actualiza la contraseña, cierra Firebase y nunca guarda claves', async () => {
+    conSesionGuardada(propietario);
+    almacenSesion.guardarMetodoAcceso(propietario.id, 'correo');
+    renderizarPanel('/perfil');
+
+    await screen.findByRole('heading', { name: 'Cambiar contraseña' });
+    escribir('Contraseña actual', 'ClaveVieja1');
+    escribir('Nueva contraseña', 'ClaveNueva2');
+    escribir('Confirmar nueva contraseña', 'ClaveNueva2');
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar contraseña' }));
+
+    expect(await screen.findAllByText('Listo. Tu contraseña se actualizó.')).not.toHaveLength(0);
+    expect(signInWithEmailAndPassword).toHaveBeenCalledWith(
+      firebaseFalso.auth,
+      'ana@correo.com',
+      'ClaveVieja1',
+    );
+    expect(updatePassword).toHaveBeenCalledWith(expect.anything(), 'ClaveNueva2');
+    expect(signOut).toHaveBeenCalled();
+    expect(firebaseFalso.auth.currentUser).toBeNull();
+    expect(JSON.stringify(localStorage)).not.toContain('ClaveVieja1');
+    expect(JSON.stringify(localStorage)).not.toContain('ClaveNueva2');
+  });
+
+  it('tipo desconocido (sesión previa): muestra la sección y da mensaje claro si la cuenta es de Google', async () => {
+    conSesionGuardada(propietario);
+    firebaseFalso.entregar(crearUsuarioFalso({ proveedores: ['google.com'] }));
+    renderizarPanel('/perfil');
+
+    await screen.findByRole('heading', { name: 'Cambiar contraseña' });
+    escribir('Contraseña actual', 'ClaveVieja1');
+    escribir('Nueva contraseña', 'ClaveNueva2');
+    escribir('Confirmar nueva contraseña', 'ClaveNueva2');
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar contraseña' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Esta cuenta usa inicio de sesión con Google. Administra tu contraseña desde tu cuenta de Google.',
+    );
+    expect(updatePassword).not.toHaveBeenCalled();
+    expect(signOut).toHaveBeenCalled();
+  });
+
+  it('tipo desconocido con credencial rechazada: orienta sobre Google en lugar de error genérico', async () => {
+    conSesionGuardada(propietario);
+    firebaseFalso.fallar('iniciar', 'auth/invalid-credential');
+    renderizarPanel('/perfil');
+
+    await screen.findByRole('heading', { name: 'Cambiar contraseña' });
+    escribir('Contraseña actual', 'ClaveVieja1');
+    escribir('Nueva contraseña', 'ClaveNueva2');
+    escribir('Confirmar nueva contraseña', 'ClaveNueva2');
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar contraseña' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No pudimos validar tu contraseña actual. Si entraste con Google, administra tu contraseña desde tu cuenta de Google.',
+    );
+  });
+});
+
+describe('Eliminar cuenta en /perfil (D-56, RNF-22)', () => {
+  it('reautentica, llama a DELETE /usuarios/yo, borra sesión local y lleva a /iniciar-sesion', async () => {
+    const api = conSesionGuardada(propietario);
+    almacenSesion.guardarMetodoAcceso(propietario.id, 'correo');
+    api.responder('DELETE /usuarios/yo', () => new Response(null, { status: 204 }));
+    api.responder('POST /autenticacion/cerrar-sesion', () => new Response(null, { status: 204 }));
+    const { enrutador } = renderizarPanel('/perfil');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Eliminar mi cuenta' }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Eliminar cuenta' });
+
+    fireEvent.change(within(dialogo).getByLabelText('Escribe ELIMINAR para confirmar'), {
+      target: { value: 'ELIMINAR' },
+    });
+    fireEvent.change(within(dialogo).getByLabelText('Confirma con tu contraseña'), {
+      target: { value: 'MiClave123' },
+    });
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Eliminar mi cuenta' }));
+
+    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+    expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
+    expect(api.solicitudes('DELETE /usuarios/yo')[0]?.cuerpo).toEqual({
+      confirmacion: 'ELIMINAR',
+      idToken: 'id-token-firebase',
+    });
+    expect(deleteUser).toHaveBeenCalledTimes(1);
+    expect(signOut).toHaveBeenCalled();
+    expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
+    expect(localStorage.getItem(CLAVE_METODO_ACCESO)).toBeNull();
+  });
+
+  it('PROPIETARIO_CON_BARBERIA_ACTIVA muestra el motivo en español y no cierra la sesión', async () => {
+    const api = conSesionGuardada(propietario);
+    almacenSesion.guardarMetodoAcceso(propietario.id, 'google');
+    api.responder('DELETE /usuarios/yo', () => errorApi('PROPIETARIO_CON_BARBERIA_ACTIVA', 409));
+    const { enrutador } = renderizarPanel('/perfil');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Eliminar mi cuenta' }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Eliminar cuenta' });
+
+    fireEvent.change(within(dialogo).getByLabelText('Escribe ELIMINAR para confirmar'), {
+      target: { value: 'ELIMINAR' },
+    });
+    fireEvent.click(
+      within(dialogo).getByRole('button', { name: 'Confirmar con Google y eliminar' }),
+    );
+
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent(
+      'Eres propietario de una barbería activa. No puedes eliminar tu cuenta mientras la barbería siga activa.',
+    );
+    expect(signInWithPopup).toHaveBeenCalledTimes(1);
+    expect(deleteUser).not.toHaveBeenCalled();
+    expect(signOut).toHaveBeenCalled();
+    expect(localStorage.getItem(CLAVE_RENOVACION)).not.toBeNull();
+    expect(rutaActual(enrutador)).toBe('/perfil');
   });
 });
 

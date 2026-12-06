@@ -27,6 +27,7 @@ function servicio(cambios: Record<string, unknown> = {}) {
     precio: '25.00',
     duracionMinutos: 30,
     activo: true,
+    sinAnticipo: false,
     ...cambios,
   };
 }
@@ -89,6 +90,23 @@ describe('Servicios (ADM-02, ADM-14, Hueco 3)', () => {
       'href',
       '/servicios/nuevo',
     );
+  });
+
+  it('muestra la etiqueta "Sin anticipo" solo en los servicios excluidos (tabla y móvil)', async () => {
+    const excluido = servicio({
+      id: '6f1c2a40-0000-4000-8000-000000000603',
+      nombre: 'Perfilado de cejas',
+      sinAnticipo: true,
+    });
+    const api = conSesionGuardada(propietario);
+    api.responder(GET_SERVICIOS, () => json({ datos: [servicio(), excluido], meta: { total: 2 } }));
+    renderizarPanel('/servicios');
+
+    const tabla = await screen.findByRole('table');
+    const filaNormal = within(tabla).getByRole('row', { name: /Corte clásico/ });
+    const filaExcluida = within(tabla).getByRole('row', { name: /Perfilado de cejas/ });
+    expect(within(filaNormal).queryByText('Sin anticipo')).not.toBeInTheDocument();
+    expect(within(filaExcluida).getByText('Sin anticipo')).toBeInTheDocument();
   });
 
   it('PNL-01: en movil la lista son tarjetas, no tabla', async () => {
