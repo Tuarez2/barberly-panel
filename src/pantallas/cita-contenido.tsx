@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { invalidarAgenda, useCambiarEstadoCita } from '@/api/citas';
 import { useFichaEstilo } from '@/api/citas-detalle';
+import { urlArchivo } from '@/api/cliente';
 import type { CitaPersonal } from '@/api/contrato';
 import { avisarExito } from '@/componentes/avisos';
 import { Button } from '@/componentes/ui/button';
@@ -50,7 +51,7 @@ function Ficha({ cita, zona }: { cita: CitaPersonal; zona: string }) {
       <p className="cuerpo text-tinta">{cita.notas?.trim() ? cita.notas : t.sinNotas}</p>
       {foto ? (
         <img
-          src={foto}
+          src={urlArchivo(foto)}
           alt={t.foto}
           className="max-h-64 w-full rounded-chico border border-borde object-cover"
         />

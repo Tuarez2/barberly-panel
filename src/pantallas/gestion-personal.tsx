@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, UserPlus, Users } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
+import { urlArchivo } from '@/api/cliente';
 import type { ElementoPersonal } from '@/api/contrato';
 import { usePersonal } from '@/api/personal';
 import { EstadoError } from '@/componentes/estado-error';
@@ -63,7 +64,7 @@ function Avatar({ elemento }: { elemento: ElementoPersonal }) {
   const urlFoto = elemento.barbero?.urlFoto;
   return urlFoto ? (
     <img
-      src={urlFoto}
+      src={urlArchivo(urlFoto)}
       alt=""
       className="size-10 shrink-0 rounded-total border border-borde object-cover"
     />

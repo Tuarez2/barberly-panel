@@ -2,6 +2,7 @@
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import { urlArchivo } from '@/api/cliente';
 import { ESTADOS_CITA, type EstadoCita } from '@/api/contrato';
 import { Button } from '@/componentes/ui/button';
 import { Input } from '@/componentes/ui/input';
@@ -45,7 +46,11 @@ function Segmentos<T extends string>({
         >
           {opcion.foto !== undefined ? (
             opcion.foto ? (
-              <img src={opcion.foto} alt="" className="size-6 rounded-total object-cover" />
+              <img
+                src={urlArchivo(opcion.foto)}
+                alt=""
+                className="size-6 rounded-total object-cover"
+              />
             ) : (
               <span
                 aria-hidden="true"

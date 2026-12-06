@@ -16,7 +16,7 @@ import {
   quitarPortada,
   subirPortada,
 } from '@/api/barberias';
-import { ErrorApi } from '@/api/cliente';
+import { ErrorApi, urlArchivo } from '@/api/cliente';
 import { type DetalleBarberia, esquemaRegistroBarberia } from '@/api/contrato';
 import { useBarberiaGestion } from '@/api/gestion';
 import { AvisoError } from '@/componentes/aviso-error';
@@ -127,7 +127,7 @@ function Portada({ barberia }: { barberia: DetalleBarberia }) {
       </h2>
       {barberia.urlPortada ? (
         <img
-          src={barberia.urlPortada}
+          src={urlArchivo(barberia.urlPortada)}
           alt={t.altPortada(barberia.nombre)}
           className="aspect-[3/1] w-full rounded-tarjeta border border-borde object-cover"
         />
@@ -218,7 +218,7 @@ function VistaPrevia({
       </h2>
       <div className="overflow-hidden rounded-tarjeta border border-borde bg-fondo">
         {urlPortada ? (
-          <img src={urlPortada} alt="" className="aspect-[3/1] w-full object-cover" />
+          <img src={urlArchivo(urlPortada)} alt="" className="aspect-[3/1] w-full object-cover" />
         ) : (
           <div className="flex aspect-[3/1] w-full items-center justify-center bg-borde/40">
             <ImageOff
