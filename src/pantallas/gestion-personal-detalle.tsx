@@ -13,7 +13,7 @@ import { z } from 'zod';
 
 import { invalidarPanel } from '@/api/panel';
 import { claveBarberia, portadaValida } from '@/api/barberias';
-import { ErrorApi } from '@/api/cliente';
+import { ErrorApi, urlArchivo } from '@/api/cliente';
 import {
   type ElementoPersonal,
   type EntradaEdicionPersonal,
@@ -174,7 +174,7 @@ function FotoBarbero({
         <div className="flex flex-wrap items-center gap-4">
           {barbero.urlFoto ? (
             <img
-              src={barbero.urlFoto}
+              src={urlArchivo(barbero.urlFoto)}
               alt={t.altFoto(barbero.nombreVisible)}
               className="size-20 rounded-total border border-borde object-cover"
             />
