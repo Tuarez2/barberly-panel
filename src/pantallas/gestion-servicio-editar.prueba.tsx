@@ -21,6 +21,7 @@ function servicio(cambios: Record<string, unknown> = {}) {
     precio: '25.00',
     duracionMinutos: 30,
     activo: true,
+    sinAnticipo: false,
     ...cambios,
   };
 }
@@ -173,6 +174,20 @@ describe('Editar servicio (ADM-02, ADM-14, RN-21, D-49)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Revisa los datos marcados.');
     expect(screen.getByText('Ya existe un servicio con ese nombre')).toBeInTheDocument();
     expect(api.solicitudes(PATCH_SERVICIO)[0]?.cuerpo).toEqual({ nombre: 'Barba' });
+  });
+
+  it('D-62: permite marcar y desmarcar sinAnticipo y envia PATCH solo con ese cambio', async () => {
+    const { api } = await abrir();
+    api.responder(PATCH_SERVICIO, () => json({ datos: servicio({ sinAnticipo: true }) }));
+
+    const interruptor = screen.getByRole('switch', { name: 'No pedir anticipo' });
+    expect(interruptor).not.toBeChecked();
+    fireEvent.click(interruptor);
+    guardar();
+
+    expect(await screen.findByText('Los cambios del servicio se guardaron.')).toBeInTheDocument();
+    expect(api.solicitudes(PATCH_SERVICIO)[0]?.cuerpo).toEqual({ sinAnticipo: true });
+    expect(screen.getByRole('switch', { name: 'No pedir anticipo' })).toBeChecked();
   });
 
   it('PO-06: un servicio que no esta en la barberia activa no se muestra', async () => {

@@ -5,8 +5,10 @@ import type {
   BarberiaRegistrada,
   DetalleBarberia,
   EntradaEdicionBarberia,
+  EntradaEdicionReglas,
   EntradaRegistroBarberia,
   PortadaBarberia,
+  ReglasBarberia,
 } from './contrato';
 
 // AUT-10: crea la barberia sin publicar y la membresia PROPIETARIO ACTIVO del usuario autenticado.
@@ -76,4 +78,22 @@ export async function subirPortada(barberiaId: string, imagen: File): Promise<Po
 // DELETE /barberias/:id/portada: 204, tambien si no habia portada.
 export async function quitarPortada(barberiaId: string): Promise<void> {
   await pedir<void>(`/barberias/${barberiaId}/portada`, { metodo: 'DELETE', autenticado: true });
+}
+
+// ADM-10, ADM-15, D-61 a D-65: GET /barberias/:id trae el conjunto completo para miembros ACTIVO.
+export function sonReglasCompletas(reglas: DetalleBarberia['reglas']): reglas is ReglasBarberia {
+  return 'anticipoDisponible' in reglas;
+}
+
+// PATCH /barberias/:id/reglas: actualiza reglas de reserva y configuracion del anticipo (rol P).
+export async function editarReglas(
+  barberiaId: string,
+  cambios: EntradaEdicionReglas,
+): Promise<ReglasBarberia> {
+  const { datos } = await pedir<ReglasBarberia>(`/barberias/${barberiaId}/reglas`, {
+    metodo: 'PATCH',
+    cuerpo: cambios,
+    autenticado: true,
+  });
+  return datos;
 }

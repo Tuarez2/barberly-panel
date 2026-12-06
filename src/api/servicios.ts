@@ -32,7 +32,10 @@ export interface NuevoServicio {
   duracionMinutos: number;
 }
 
-export type CambiosServicio = Partial<NuevoServicio> & { activo?: boolean };
+export type CambiosServicio = Partial<NuevoServicio> & {
+  activo?: boolean;
+  sinAnticipo?: boolean;
+};
 
 // POST /barberias/:id/servicios → 201 con el <servicio>.
 export async function crearServicio(
