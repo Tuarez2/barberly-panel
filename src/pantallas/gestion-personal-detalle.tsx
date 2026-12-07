@@ -53,6 +53,7 @@ import { Button } from '@/componentes/ui/button';
 import { Card, CardContent } from '@/componentes/ui/card';
 import { Skeleton } from '@/componentes/ui/skeleton';
 import { Switch } from '@/componentes/ui/switch';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/componentes/ui/tabs';
 import {
   Form,
   FormControl,
@@ -64,6 +65,7 @@ import {
 import { DIAS, resumenDia } from '@/pantallas/gestion-horario-esquema';
 import { CargaHorarios, ErrorHorarios } from '@/pantallas/horarios-estados';
 import { CargaPersonal, ErrorPersonal } from '@/pantallas/gestion-personal';
+import { TrabajosBarbero } from '@/pantallas/gestion-personal-trabajos';
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
@@ -654,38 +656,49 @@ export function GestionPersonalDetalle() {
             </div>
           ) : null}
           {elemento.barbero ? (
-            <>
-              <FotoBarbero barberiaId={barberiaId} barbero={elemento.barbero} />
-              {consultaServicios.isPending ? <Skeleton className="h-48 w-full" /> : null}
-              {consultaServicios.isError ? (
-                <EstadoError
-                  mensaje={`${textos.servicios.errorCarga} ${mensajeDeError(consultaServicios.error)}`}
-                  textoReintentar={textos.servicios.reintentar}
-                  alReintentar={() => void consultaServicios.refetch()}
-                />
-              ) : null}
-              {consultaServicios.data ? (
-                <FormularioPerfilBarbero
-                  key={elemento.membresiaId}
-                  barberiaId={barberiaId}
-                  elemento={elemento}
-                  barbero={elemento.barbero}
-                  servicios={consultaServicios.data}
-                />
-              ) : null}
-              {consultaHorarios.isPending ? <CargaHorarios /> : null}
-              {consultaHorarios.isError ? (
-                <ErrorHorarios
-                  error={consultaHorarios.error}
-                  alReintentar={() => void consultaHorarios.refetch()}
-                />
-              ) : null}
-              {consultaHorarios.data ? (
-                <HorarioPropio barberoId={elemento.barbero.id} horarios={consultaHorarios.data} />
-              ) : null}
-            </>
-          ) : null}
-          <EstadoMembresia barberiaId={barberiaId} elemento={elemento} />
+            <Tabs defaultValue="perfil" key={elemento.membresiaId}>
+              <TabsList aria-label={t.pestanas}>
+                <TabsTrigger value="perfil">{t.pestanaPerfil}</TabsTrigger>
+                <TabsTrigger value="trabajos">{t.pestanaTrabajos}</TabsTrigger>
+              </TabsList>
+              <TabsContent value="perfil" className="grid gap-6">
+                <FotoBarbero barberiaId={barberiaId} barbero={elemento.barbero} />
+                {consultaServicios.isPending ? <Skeleton className="h-48 w-full" /> : null}
+                {consultaServicios.isError ? (
+                  <EstadoError
+                    mensaje={`${textos.servicios.errorCarga} ${mensajeDeError(consultaServicios.error)}`}
+                    textoReintentar={textos.servicios.reintentar}
+                    alReintentar={() => void consultaServicios.refetch()}
+                  />
+                ) : null}
+                {consultaServicios.data ? (
+                  <FormularioPerfilBarbero
+                    key={elemento.membresiaId}
+                    barberiaId={barberiaId}
+                    elemento={elemento}
+                    barbero={elemento.barbero}
+                    servicios={consultaServicios.data}
+                  />
+                ) : null}
+                {consultaHorarios.isPending ? <CargaHorarios /> : null}
+                {consultaHorarios.isError ? (
+                  <ErrorHorarios
+                    error={consultaHorarios.error}
+                    alReintentar={() => void consultaHorarios.refetch()}
+                  />
+                ) : null}
+                {consultaHorarios.data ? (
+                  <HorarioPropio barberoId={elemento.barbero.id} horarios={consultaHorarios.data} />
+                ) : null}
+                <EstadoMembresia barberiaId={barberiaId} elemento={elemento} />
+              </TabsContent>
+              <TabsContent value="trabajos">
+                <TrabajosBarbero barberiaId={barberiaId} barbero={elemento.barbero} />
+              </TabsContent>
+            </Tabs>
+          ) : (
+            <EstadoMembresia barberiaId={barberiaId} elemento={elemento} />
+          )}
         </div>
       ) : null}
     </Pagina>
