@@ -971,6 +971,37 @@ export const textos = {
     invitacionCancelada: 'Cancelamos la invitación.',
     reactivado: 'La membresía volvió a estar activa.',
     citasConflictoTitulo: 'Citas futuras que impiden desactivar',
+    pestanas: 'Secciones del barbero',
+    pestanaPerfil: 'Perfil',
+    pestanaTrabajos: 'Trabajos',
+    trabajos: {
+      titulo: 'Portafolio de trabajos',
+      subtitulo:
+        'Fotos que el barbero subió desde la app. Puedes retirar cualquiera que no corresponda.',
+      contador: (total: number, maximo: number) => `${total} de ${maximo} fotos`,
+      contadorFiltro: (total: number) => (total === 1 ? '1 foto' : `${total} fotos`),
+      filtroEtiqueta: 'Filtrar por estilo',
+      todos: 'Todos',
+      cargando: 'Cargando trabajos…',
+      errorCarga: 'No pudimos cargar los trabajos del barbero.',
+      reintentar: 'Reintentar',
+      vacio: 'Este barbero aún no ha subido trabajos a su portafolio.',
+      vacioEstilo: 'No hay trabajos de este estilo.',
+      altFoto: (estilo: string, barbero: string) => `Trabajo de ${estilo} realizado por ${barbero}`,
+      subidaEl: (fecha: string) => `Subida el ${fecha}`,
+      consentimiento: (barbero: string, fecha: string) =>
+        `Consentimiento confirmado por ${barbero} el ${fecha}`,
+      eliminar: 'Eliminar',
+      eliminarFoto: (estilo: string) => `Eliminar foto de ${estilo}`,
+      eliminarTitulo: '¿Eliminar esta foto del portafolio?',
+      eliminarDescripcion:
+        'La foto se quitará del portafolio del barbero y ya no la verán los clientes.',
+      eliminarConfirmar: 'Sí, eliminar',
+      eliminando: 'Eliminando…',
+      eliminada: 'Eliminamos la foto del portafolio.',
+      cargarMas: 'Cargar más',
+      cargandoMas: 'Cargando…',
+    },
   },
   // Reglas de reserva y anticipo (ADM-10, ADM-15, D-61 a D-65, RN-PNL-A; nodos 18:1450 y 19:1459).
   reglas: {

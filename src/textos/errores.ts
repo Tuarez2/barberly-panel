@@ -22,6 +22,7 @@ const MENSAJES: Record<string, string> = {
   ANTICIPO_NO_DISPONIBLE:
     'El anticipo aún no está disponible. Se habilitará cuando activemos los pagos en línea.',
   RESENA_YA_REPORTADA: 'Ya reportaste esta reseña.',
+  LIMITE_PORTAFOLIO: 'Este barbero ya alcanzó el máximo de 30 fotos en su portafolio.',
   REAUTENTICACION_REQUERIDA:
     'Tu confirmación venció. Vuelve a confirmar tu identidad e intenta de nuevo.',
   PROPIETARIO_CON_BARBERIA_ACTIVA:
