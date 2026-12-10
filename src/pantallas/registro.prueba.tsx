@@ -50,10 +50,36 @@ describe('Registro con Firebase (HU-AUT-01, AUT-01, D-40)', () => {
 
     await registrar({ Nombre: 'A', Correo: 'no-es-correo', Contraseña: 'solamenteletras' });
 
-    expect(await screen.findByText('Escribe un correo válido')).toBeInTheDocument();
+    expect(await screen.findByText('Usa entre 2 y 50 caracteres')).toBeInTheDocument();
+    expect(screen.getByText('Escribe un correo válido')).toBeInTheDocument();
     expect(screen.getByText('La contraseña debe tener al menos un número')).toBeInTheDocument();
     expect(screen.queryByLabelText('Teléfono')).not.toBeInTheDocument();
     expect(createUserWithEmailAndPassword).not.toHaveBeenCalled();
+  });
+
+  it('D-75: rechaza números o palabras > 20 y normaliza espacios repetidos en el nombre', async () => {
+    const api = crearApiFalsa();
+    api.responder('POST /autenticacion/firebase', () => errorApi('CORREO_NO_VERIFICADO', 403));
+    renderizarPanel('/registro');
+
+    await registrar({ Nombre: 'Ana 99' });
+    expect(await screen.findByText('Solo letras, espacios, apóstrofo o guion')).toBeInTheDocument();
+    expect(createUserWithEmailAndPassword).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'A'.repeat(21) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+    expect(
+      await screen.findByText('Cada palabra puede tener hasta 20 caracteres'),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Nombre'), {
+      target: { value: "  María   O'Connor-Núñez  " },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+    expect(await screen.findByRole('heading', { name: 'Verifica tu correo' })).toBeInTheDocument();
+    expect(updateProfile).toHaveBeenCalledWith(expect.anything(), {
+      displayName: "María O'Connor-Núñez",
+    });
   });
 
   it('HU-AUT-01: crea la cuenta en Firebase con el nombre y, sin verificar, pasa a "Verifica tu correo"', async () => {

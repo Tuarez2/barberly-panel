@@ -63,9 +63,7 @@ describe('Editar perfil (AUT-05)', () => {
     escribir('Teléfono', '12');
     fireEvent.click(screen.getAllByRole('button', { name: 'Guardar' })[0]!);
 
-    expect(
-      await screen.findByText('El nombre debe tener al menos 2 caracteres'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Usa entre 2 y 50 caracteres')).toBeInTheDocument();
     expect(screen.getByText('El teléfono debe tener de 7 a 15 dígitos')).toBeInTheDocument();
     expect(api.solicitudes('PATCH /usuarios/yo')).toHaveLength(0);
   });
@@ -295,9 +293,7 @@ describe('Completa tu perfil (D-40, AUT-05)', () => {
     escribir('Teléfono', '12');
     fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
 
-    expect(
-      await screen.findByText('El nombre debe tener al menos 2 caracteres'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Usa entre 2 y 50 caracteres')).toBeInTheDocument();
     expect(screen.getByText('El teléfono debe tener de 7 a 15 dígitos')).toBeInTheDocument();
     expect(api.solicitudes('PATCH /usuarios/yo')).toHaveLength(0);
   });
