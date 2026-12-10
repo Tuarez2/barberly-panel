@@ -178,14 +178,42 @@ describe('Registrar cita', () => {
     await screen.findByRole('button', { name: 'Usar Ana Paz' });
     clic('Seguir sin vincular');
     fireEvent.change(await screen.findByLabelText('Nombre del cliente'), {
-      target: { value: 'Ana P.' },
+      target: { value: '  Ana   Paz-Mora  ' },
     });
     clic('Registrar cita');
 
     await waitFor(() => expect(cuerpos(api)).toHaveLength(1));
     const cuerpo = cuerpos(api)[0]!;
-    expect(cuerpo).toMatchObject({ nombreCliente: 'Ana P.', telefonoCliente: '+593991234567' });
+    expect(cuerpo).toMatchObject({
+      nombreCliente: 'Ana Paz-Mora',
+      telefonoCliente: '+593991234567',
+    });
     expect(cuerpo).not.toHaveProperty('clienteId');
+  });
+
+  it('D-75: rechaza nombre del cliente con caracteres no permitidos o palabra > 20', async () => {
+    const { api } = abrir();
+    api.responder(`GET /barberias/${ID}/clientes`, () => json({ datos: [] }));
+    await elegirServicioYBarbero();
+    clic(await screen.findByRole('button', { name: '09:00' }));
+    escribir('Teléfono del cliente', '991234567');
+    fireEvent.change(await screen.findByLabelText('Nombre del cliente'), {
+      target: { value: 'Ana 99' },
+    });
+    clic('Registrar cita');
+
+    expect(await screen.findByText('Solo letras, espacios, apóstrofo o guion')).toBeInTheDocument();
+    expect(cuerpos(api)).toHaveLength(0);
+
+    fireEvent.change(screen.getByLabelText('Nombre del cliente'), {
+      target: { value: 'a'.repeat(21) },
+    });
+    clic('Registrar cita');
+
+    expect(
+      await screen.findByText('Cada palabra puede tener hasta 20 caracteres'),
+    ).toBeInTheDocument();
+    expect(cuerpos(api)).toHaveLength(0);
   });
 
   it('un reintento tras error de red usa la misma clave; al cambiar datos, una nueva', async () => {
@@ -204,14 +232,14 @@ describe('Registrar cita', () => {
     expect(cuerpos(api)[1]!.claveIdempotencia).toBe(cuerpos(api)[0]!.claveIdempotencia);
 
     fireEvent.change(screen.getByLabelText('Nombre del cliente'), {
-      target: { value: 'Carlos M. Mena' },
+      target: { value: "Carlos O'Connor Mena" },
     });
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Registrar cita' })).toBeEnabled(),
     );
     clic('Registrar cita');
     await waitFor(() => expect(cuerpos(api)).toHaveLength(3));
-    expect(cuerpos(api)[2]!.nombreCliente).toBe('Carlos M. Mena');
+    expect(cuerpos(api)[2]!.nombreCliente).toBe("Carlos O'Connor Mena");
     expect(cuerpos(api)[2]!.claveIdempotencia).not.toBe(cuerpos(api)[0]!.claveIdempotencia);
   });
 

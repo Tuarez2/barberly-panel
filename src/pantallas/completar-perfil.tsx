@@ -7,7 +7,12 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
-import { esquemaNombre, esquemaTelefono, VERSION_TERMINOS_VIGENTE } from '@/api/contrato';
+import {
+  esquemaNombre,
+  esquemaTelefono,
+  NOMBRE_MAXIMO,
+  VERSION_TERMINOS_VIGENTE,
+} from '@/api/contrato';
 import { aceptarTerminos, editarPerfil } from '@/api/usuarios';
 import { AvisoError } from '@/componentes/aviso-error';
 import { BotonCerrarSesion } from '@/componentes/boton-cerrar-sesion';
@@ -79,6 +84,7 @@ export function CompletarPerfil() {
             nombre="nombre"
             etiqueta={t.nombre}
             autoComplete="name"
+            maxLength={NOMBRE_MAXIMO}
           />
           <CampoTexto
             control={formulario.control}

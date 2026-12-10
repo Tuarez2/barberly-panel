@@ -11,7 +11,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { useBuscarCliente, useRegistrarCita } from '@/api/citas';
 import { useBarberosBarberia, useDisponibilidad } from '@/api/citas-detalle';
 import { ErrorApi } from '@/api/cliente';
-import { MAXIMO_NOTAS_CITA } from '@/api/contrato';
+import { MAXIMO_NOTAS_CITA, NOMBRE_MAXIMO } from '@/api/contrato';
 import { useBarberiaGestion } from '@/api/gestion';
 import { useServiciosGestion } from '@/api/servicios';
 import { AvisoError } from '@/componentes/aviso-error';
@@ -435,7 +435,7 @@ function FormularioCita({ barberiaId, zona }: Props) {
               nombre="nombre"
               etiqueta={t.nombre}
               autoComplete="off"
-              maxLength={80}
+              maxLength={NOMBRE_MAXIMO}
             />
           ) : null}
         </Grupo>
