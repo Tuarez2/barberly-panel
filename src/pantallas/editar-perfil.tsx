@@ -9,7 +9,7 @@ import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
 
 import { ErrorApi, urlArchivo } from '@/api/cliente';
-import { esquemaEdicionPerfil, type PerfilUsuario } from '@/api/contrato';
+import { esquemaEdicionPerfil, NOMBRE_MAXIMO, type PerfilUsuario } from '@/api/contrato';
 import { editarPerfil, fotoPerfilValida, quitarFotoPerfil, subirFotoPerfil } from '@/api/usuarios';
 import { AvisoError } from '@/componentes/aviso-error';
 import { avisarExito } from '@/componentes/avisos';
@@ -244,6 +244,7 @@ export function EditarPerfil() {
                 nombre="nombre"
                 etiqueta={t.nombre}
                 autoComplete="name"
+                maxLength={NOMBRE_MAXIMO}
               />
               <CampoTexto
                 control={formulario.control}

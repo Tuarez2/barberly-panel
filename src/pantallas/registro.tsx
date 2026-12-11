@@ -7,7 +7,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { Link } from 'react-router';
 import { z } from 'zod';
 
-import { esquemaCorreo, esquemaNombre } from '@/api/contrato';
+import { esquemaCorreo, esquemaNombre, NOMBRE_MAXIMO } from '@/api/contrato';
 import { AvisoError } from '@/componentes/aviso-error';
 import { CampoTexto } from '@/componentes/campo-texto';
 import { CasillaTerminos } from '@/componentes/casilla-terminos';
@@ -72,6 +72,7 @@ export function Registro() {
             nombre="nombre"
             etiqueta={t.nombre}
             autoComplete="name"
+            maxLength={NOMBRE_MAXIMO}
           />
           <CampoTexto
             control={formulario.control}

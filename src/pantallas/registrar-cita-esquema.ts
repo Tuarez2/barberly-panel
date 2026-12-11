@@ -50,13 +50,17 @@ export type CuerpoCita = Omit<EntradaRegistrarCita, 'claveIdempotencia'>;
 export function aCuerpoCita(valores: ValoresCita, zona: string): CuerpoCita {
   const telefono = normalizarTelefonoEcuador(valores.telefono) ?? valores.telefono;
   const notas = valores.notas.trim();
+  const nombreNormalizado = esquemaNombre.safeParse(valores.nombre);
   return {
     servicioId: valores.servicioId,
     barberoId: valores.barberoId,
     iniciaEn: aIniciaEnUtc(valores.fecha, valores.hora, zona),
     ...(valores.clienteId !== ''
       ? { clienteId: valores.clienteId }
-      : { nombreCliente: valores.nombre.trim(), telefonoCliente: telefono }),
+      : {
+          nombreCliente: nombreNormalizado.success ? nombreNormalizado.data : valores.nombre.trim(),
+          telefonoCliente: telefono,
+        }),
     ...(notas !== '' ? { notas } : {}),
   };
 }
