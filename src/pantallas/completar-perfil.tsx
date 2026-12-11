@@ -1,6 +1,8 @@
 // /completar-perfil (D-40, D-53, AUT-05, sin nodo): el canje creo el usuario sin telefono
 // (perfilCompleto falso). Si aun no acepto terminos vigentes, pide la casilla obligatoria y llama
 // PRIMERO a POST /usuarios/yo/aceptar-terminos y DESPUES a PATCH /usuarios/yo (RN-CTA-A).
+// T8.31: un nombre por defecto ("Cliente" o "Usuario") no se precarga: el campo empieza vacio y es
+// obligatorio.
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -24,9 +26,16 @@ import { Form } from '@/componentes/ui/form';
 import { useSesion } from '@/sesion/proveedor-sesion';
 import { textos } from '@/textos';
 import { erroresPorCampo, mensajeDeError } from '@/textos/errores';
+import { nombreInicialPerfil } from '@/utilidades/nombre-perfil';
 
 // Los dos obligatorios, con las reglas de PATCH /usuarios/yo (§11.4).
-const esquemaFormulario = z.object({ nombre: esquemaNombre, telefono: esquemaTelefono });
+const esquemaFormulario = z.object({
+  nombre: z
+    .string()
+    .refine((valor) => valor.trim() !== '', textos.completarPerfil.nombreObligatorio)
+    .pipe(esquemaNombre),
+  telefono: esquemaTelefono,
+});
 type Entrada = z.input<typeof esquemaFormulario>;
 type Salida = z.output<typeof esquemaFormulario>;
 
@@ -40,7 +49,10 @@ export function CompletarPerfil() {
 
   const formulario = useForm<Entrada, unknown, Salida>({
     resolver: zodResolver(esquemaFormulario),
-    defaultValues: { nombre: perfil?.nombre ?? '', telefono: perfil?.telefono ?? '' },
+    defaultValues: {
+      nombre: nombreInicialPerfil(perfil?.nombre),
+      telefono: perfil?.telefono ?? '',
+    },
   });
 
   const mutacion = useMutation({
