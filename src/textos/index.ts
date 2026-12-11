@@ -47,6 +47,7 @@ export const textos = {
     titulo: 'Completa tu perfil',
     subtitulo: 'Tu nombre y tu teléfono para que tus clientes y tu equipo te reconozcan.',
     nombre: 'Nombre',
+    nombreObligatorio: 'Escribe tu nombre',
     telefono: 'Teléfono',
     ejemploTelefono: '0991234567',
     guardar: 'Continuar',

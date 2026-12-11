@@ -324,6 +324,30 @@ describe('Completa tu perfil (D-40, AUT-05)', () => {
     expect(rutaActual(enrutador)).toBe('/resumen');
   });
 
+  it.each([' cliente ', 'USUARIO'])(
+    'T8.31: el nombre por defecto "%s" no se precarga y el nombre es obligatorio',
+    async (nombrePorDefecto) => {
+      const api = conSesionGuardada({ ...incompleto, nombre: nombrePorDefecto });
+      renderizarPanel('/completar-perfil');
+
+      await screen.findByRole('heading', { name: 'Completa tu perfil' });
+      expect(screen.getByLabelText('Nombre')).toHaveValue('');
+      escribir('Teléfono', '0991234567');
+      fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+
+      expect(await screen.findByText('Escribe tu nombre')).toBeInTheDocument();
+      expect(api.solicitudes('PATCH /usuarios/yo')).toHaveLength(0);
+    },
+  );
+
+  it('T8.31: un nombre real se mantiene en el campo', async () => {
+    conSesionGuardada({ ...incompleto, nombre: 'Clientela Ruiz' });
+    renderizarPanel('/completar-perfil');
+
+    await screen.findByRole('heading', { name: 'Completa tu perfil' });
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Clientela Ruiz');
+  });
+
   it('sin sesion, /completar-perfil lleva a /iniciar-sesion', async () => {
     crearApiFalsa();
     const { enrutador } = renderizarPanel('/completar-perfil');
