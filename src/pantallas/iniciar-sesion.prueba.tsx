@@ -236,7 +236,7 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
     expect(rutaActual(enrutador)).toBe('/registro');
   });
 
-  it('muestra el icono decorativo de marca a 32 px junto a Barberly sin alterar el foco', async () => {
+  it('muestra el icono decorativo de marca a 32 px junto a Barlis sin alterar el foco', async () => {
     crearApiFalsa();
     const { container } = renderizarPanel('/iniciar-sesion');
     await screen.findByRole('heading', { name: 'Qué bueno verte' });
