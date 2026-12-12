@@ -66,7 +66,8 @@ function TarjetaConfiguracion({
 
   if (completa) {
     if (oculta) return null;
-    const ocultar = () => {
+    // Solo cierra este aviso en este navegador: la barbería sigue visible para los clientes.
+    const cerrarAviso = () => {
       try {
         localStorage.setItem(claveOculta(barberiaId), '1');
       } catch {
@@ -82,8 +83,8 @@ function TarjetaConfiguracion({
             <h2 className={cn(tipografia.cuerpoFuerte, 'text-tinta')}>{t.visibleTitulo}</h2>
             <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{t.visibleTexto}</p>
           </div>
-          <Button type="button" variant="outline" onClick={ocultar}>
-            {t.ocultar}
+          <Button type="button" variant="outline" onClick={cerrarAviso}>
+            {t.entendido}
           </Button>
         </CardContent>
       </Card>

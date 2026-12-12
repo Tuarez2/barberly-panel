@@ -196,7 +196,8 @@ export const textos = {
     noVisible: 'Tus clientes aún no pueden verte.',
     visibleTitulo: 'Tu barbería es visible',
     visibleTexto: 'Los clientes ya pueden verte y reservar.',
-    ocultar: 'Ocultar',
+    // PNL-02, E4B.L: cierra el aviso; no oculta la barbería a los clientes.
+    entendido: 'Entendido',
     hecho: 'Hecho',
     pendiente: 'Pendiente',
     requerido: 'Requerido',

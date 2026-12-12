@@ -179,11 +179,13 @@ describe('Resumen (PNL-02, PNL-03)', () => {
     expect(screen.queryByRole('link', { name: /citas sin cerrar/ })).not.toBeInTheDocument();
   });
 
-  it('con los 4 pasos completos: Tu barbería es visible, se oculta y sigue oculta al recargar', async () => {
+  it('con los 4 pasos completos: Tu barbería es visible, se cierra con Entendido y sigue cerrado al recargar', async () => {
     const todos = ['DATOS', 'SERVICIOS', 'HORARIO', 'EQUIPO'];
     const primera = abrir('/resumen', configuracion(todos, true), conCitas);
     expect(await screen.findByText('Tu barbería es visible')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Ocultar' }));
+    // E4B.L: el botón no sugiere ocultar la barbería.
+    expect(screen.queryByRole('button', { name: /ocultar/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Entendido' }));
     expect(screen.queryByText('Tu barbería es visible')).not.toBeInTheDocument();
     primera.unmount();
 
