@@ -42,6 +42,7 @@ function reglasBase(cambios: Partial<ReglasBarberia> = {}): ReglasBarberia {
     alcanceAnticipo: 'TODOS',
     serviciosSinAnticipo: [],
     anticipoDisponible: false,
+    modoBloqueos: 'AVISAR',
     ...cambios,
   };
 }
