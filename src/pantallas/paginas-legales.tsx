@@ -94,9 +94,9 @@ export function Terminos() {
     <MarcoLegal titulo={t.tituloTerminos} otraRuta="/privacidad" textoOtraRuta={t.verPrivacidad}>
       <SeccionLegal titulo="1. Identificación del servicio">
         <p>
-          Barberly es una plataforma tecnológica operada por [Nombre o razón social del titular],
-          con RUC [RUC] y domicilio en [Ciudad, provincia, Ecuador], correo de contacto
-          [correo@dominio.ec] (&ldquo;Barberly&rdquo;). Permite a clientes descubrir barberías,
+          Barlis es una plataforma tecnológica operada por [Nombre o razón social del titular], con
+          RUC [RUC] y domicilio en [Ciudad, provincia, Ecuador], correo de contacto
+          [correo@dominio.ec] (&ldquo;Barlis&rdquo;). Permite a clientes descubrir barberías,
           agendar y gestionar citas, recibir avisos y utilizar un asesor de estilo con inteligencia
           artificial, y a barberías administrar su agenda, servicios y personal.
         </p>
@@ -115,7 +115,7 @@ export function Terminos() {
         <p>
           Debes ser mayor de 18 años (o contar con autorización de tu representante legal) y
           proporcionar información veraz (nombre, correo verificado y teléfono). Eres responsable de
-          la seguridad de tu cuenta y de la actividad realizada con ella. Barberly puede suspender o
+          la seguridad de tu cuenta y de la actividad realizada con ella. Barlis puede suspender o
           desactivar cuentas que incumplan estos Términos o realicen un uso fraudulento o abusivo.
         </p>
       </SeccionLegal>
@@ -124,7 +124,7 @@ export function Terminos() {
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
             Las barberías son responsables directas de los servicios prestados, precios, horarios y
-            atención en el local; Barberly actúa como intermediario tecnológico.
+            atención en el local; Barlis actúa como intermediario tecnológico.
           </li>
           <li>
             Cada barbería fija su plazo mínimo de cancelación y, cuando aplique, las condiciones de
@@ -148,7 +148,7 @@ export function Terminos() {
 
       <SeccionLegal titulo="6. Limitación de responsabilidad y ley aplicable">
         <p>
-          Barberly se ofrece &ldquo;tal cual&rdquo; y no garantiza disponibilidad ininterrumpida por
+          Barlis se ofrece &ldquo;tal cual&rdquo; y no garantiza disponibilidad ininterrumpida por
           fallas de red o de terceros. Estos Términos se rigen por las leyes de la República del
           Ecuador; cualquier controversia se someterá a los jueces competentes de [Ciudad, Ecuador].
         </p>
@@ -213,12 +213,12 @@ export function Privacidad() {
         </ul>
       </SeccionLegal>
 
-      <SeccionLegal titulo="2.1 Clientes registrados por una barbería sin cuenta en Barberly">
+      <SeccionLegal titulo="2.1 Clientes registrados por una barbería sin cuenta en Barlis">
         <p className="font-medium text-tinta">Pendiente de revisión legal</p>
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
             <strong>Qué datos se guardan:</strong> solo el nombre y el teléfono que la barbería
-            registra de una persona que no tiene cuenta en Barberly.
+            registra de una persona que no tiene cuenta en Barlis.
           </li>
           <li>
             <strong>Para qué:</strong> únicamente para gestionar su cita (agendarla, atenderla y
@@ -226,8 +226,8 @@ export function Privacidad() {
             avisos.
           </li>
           <li>
-            <strong>Quién los trata:</strong> la barbería es la responsable del tratamiento y
-            Barberly los trata por su cuenta, como encargado del tratamiento.
+            <strong>Quién los trata:</strong> la barbería es la responsable del tratamiento y Barlis
+            los trata por su cuenta, como encargado del tratamiento.
           </li>
           <li>
             <strong>Conservación:</strong> mientras la cita exista en el historial de la barbería;
@@ -323,9 +323,9 @@ export function EliminarCuenta() {
       otraRuta="/privacidad"
       textoOtraRuta={t.verPrivacidad}
     >
-      <SeccionLegal titulo="1. Cómo eliminar tu cuenta desde la app Barberly">
+      <SeccionLegal titulo="1. Cómo eliminar tu cuenta desde la app Barlis">
         <ol className="list-decimal space-y-1.5 pl-5">
-          <li>Abre Barberly e inicia sesión con tu cuenta.</li>
+          <li>Abre Barlis e inicia sesión con tu cuenta.</li>
           <li>
             Ve a la pestaña <strong>Perfil</strong> y desplázate hasta el final.
           </li>
@@ -377,7 +377,7 @@ export function EliminarCuenta() {
           <li>
             <strong>Se conservan de forma anonimizada (sin tu nombre, correo ni teléfono):</strong>{' '}
             el registro histórico de citas pasadas, pagos registrados, reseñas (mostradas como{' '}
-            <em>Cliente de Barberly</em>) y registros técnicos de auditoría, para preservar la
+            <em>Cliente de Barlis</em>) y registros técnicos de auditoría, para preservar la
             integridad contable de las barberías y obligaciones legales. Tu registro interno de
             usuario queda anonimizado e inactivo de forma irreversible.
           </li>

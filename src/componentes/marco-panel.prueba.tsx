@@ -134,7 +134,7 @@ describe('Marco del panel', () => {
     );
   });
 
-  it('muestra el icono decorativo de marca a 32 px junto a Barberly en la cabecera del menu', async () => {
+  it('muestra el icono decorativo de marca a 32 px junto a Barlis en la cabecera del menu', async () => {
     simularAncho(1280);
     conSesionGuardada(propietario);
     const { container } = renderizarPanel('/resumen');

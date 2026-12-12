@@ -2,7 +2,7 @@
 export const textos = {
   marca: {
     etiqueta: 'Panel del propietario',
-    nombre: 'Barberly',
+    nombre: 'Barlis',
   },
   inicioSesion: {
     titulo: 'Qué bueno verte',
@@ -61,7 +61,7 @@ export const textos = {
     obligatorio: 'Debes aceptar los Términos de uso y la Política de privacidad para continuar.',
     tituloPantalla: 'Actualizamos nuestros términos',
     subtituloPantalla:
-      'Para seguir usando Barberly, revisa y acepta la versión vigente de nuestros Términos de uso y Política de privacidad.',
+      'Para seguir usando Barlis, revisa y acepta la versión vigente de nuestros Términos de uso y Política de privacidad.',
     versionVigente: (version: string) => `Versión vigente: ${version}`,
     aceptar: 'Aceptar y continuar',
     aceptando: 'Guardando…',
@@ -87,7 +87,7 @@ export const textos = {
   sinAcceso: {
     titulo: 'Este panel es para propietarios',
     mensaje:
-      'Tu cuenta no administra ninguna barbería. Si eres cliente o barbero, usa la app de Barberly en tu teléfono.',
+      'Tu cuenta no administra ninguna barbería. Si eres cliente o barbero, usa la app de Barlis en tu teléfono.',
     registrar: 'Registrar barbería',
   },
   registrarBarberia: {
@@ -891,7 +891,7 @@ export const textos = {
           ? '1 cita futura'
           : `${cantidad} citas futuras`,
     invitado: (correo: string) =>
-      `Registramos la invitación para ${correo}. Si tiene cuenta en Barberly, podrá aceptarla desde la app.`,
+      `Registramos la invitación para ${correo}. Si tiene cuenta en Barlis, podrá aceptarla desde la app.`,
     paginaAnterior: 'Página anterior',
     paginaSiguiente: 'Página siguiente',
     paginaResumen: (pagina: number, totalPaginas: number) => `Página ${pagina} de ${totalPaginas}`,
@@ -901,7 +901,7 @@ export const textos = {
     correo: 'Correo electrónico',
     ejemploCorreo: 'barbero@correo.com',
     ayudaCorreo:
-      'Debe ser el correo con el que usa Barberly. Si aún no tiene cuenta, pídele que se registre primero en la app.',
+      'Debe ser el correo con el que usa Barlis. Si aún no tiene cuenta, pídele que se registre primero en la app.',
     enviar: 'Enviar invitación',
     enviando: 'Enviando…',
   },
