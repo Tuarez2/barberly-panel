@@ -1,6 +1,7 @@
 // Ruta /resumen (PNL-02, PNL-03, ADM-13): tarjeta "Configura tu barbería", métricas del día, avisos
 // y próximas citas. Sin citas hoy no se muestran métricas en cero (estado vacío con acción).
 import {
+  Clock3,
   Calendar,
   CalendarClock,
   CalendarX,
@@ -18,6 +19,7 @@ import { DateTime } from 'luxon';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
+import { usePendientes } from '@/api/bloqueos';
 import type { AvisoResumen, ConfiguracionBarberia, ResumenDia } from '@/api/contrato';
 import { useBarberiaGestion } from '@/api/gestion';
 import { useConfiguracion, useResumen } from '@/api/panel';
@@ -332,6 +334,32 @@ function Metricas({ resumen, zonaHoraria }: { resumen: ResumenDia; zonaHoraria?:
   );
 }
 
+// D-80: el propietario no usa la app; esta tarjeta le avisa de los bloqueos por aprobar.
+function TarjetaPorAprobar({ barberiaId }: { barberiaId: string }) {
+  const total = usePendientes(barberiaId).data?.total ?? 0;
+  if (total === 0) return null;
+  return (
+    <Card data-testid="tarjeta-por-aprobar" className="border-2 border-acento py-4">
+      <CardContent className="flex flex-wrap items-center gap-3">
+        <Clock3
+          aria-hidden="true"
+          strokeWidth={1.75}
+          className="size-6 shrink-0 text-acento-texto"
+        />
+        <div className="min-w-0 flex-1 basis-48">
+          <h2 className={cn(tipografia.cuerpoFuerte, 'text-tinta')}>
+            {textos.panel.porAprobar(total)}
+          </h2>
+          <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{r.porAprobarTexto}</p>
+        </div>
+        <Button asChild>
+          <Link to="/horarios/cierres">{r.revisarBloqueos}</Link>
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function Resumen() {
   const { perfil } = useSesion();
   const { barberiaId } = useBarberiaActiva();
@@ -367,6 +395,7 @@ export function Resumen() {
     const publicada = configuracion.data.publicada;
     cuerpo = (
       <>
+        <TarjetaPorAprobar barberiaId={barberiaId} />
         <TarjetaConfiguracion configuracion={configuracion.data} barberiaId={barberiaId} />
         {resumen.data.citas.total === 0 ? (
           <>

@@ -1,10 +1,17 @@
-// Bloqueos y cierres del panel (ADM-07, AGE-08, AGE-09, RN-26, D-42): lista de próximos cierres,
-// crear y quitar. barberoId nulo = toda la barbería. Crear con citas activas responde
-// HORARIO_OCUPADO con las citas en `detalles` (el panel no revisa la agenda antes).
-import { type QueryClient, useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
+// Bloqueos y cierres del panel (ADM-07, AGE-08, AGE-09, RN-26, D-42, D-80): lista de próximos
+// cierres, crear, editar y quitar, y los pendientes de aprobación (aprobar o rechazar). barberoId
+// nulo = toda la barbería. Crear o editar con citas activas responde HORARIO_OCUPADO con las citas
+// en `detalles` (el panel no revisa la agenda antes).
+import {
+  type QueryClient,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import { pedir } from './cliente';
-import type { Bloqueo, CrearBloqueo, MetaPaginacion } from './contrato';
+import type { Bloqueo, CrearBloqueo, EditarBloqueo, MetaPaginacion } from './contrato';
 
 export const LIMITE_BLOQUEOS = 10;
 // Vista «Barbería»: se filtra en el cliente, así que se pide el máximo por página (API: 50).
@@ -72,6 +79,51 @@ export function useBloqueos(
   });
 }
 
+// D-80: bloqueos de los barberos que esperan aprobación (todos, sin rango de fechas). El menú, el
+// Resumen y Horarios y cierres comparten esta consulta; el contador sale de meta.total.
+export const LIMITE_PENDIENTES = LIMITE_BLOQUEOS_MAXIMO;
+
+export async function listarPendientes(
+  barberiaId: string,
+  senal?: AbortSignal,
+): Promise<PaginaBloqueos> {
+  const consulta = new URLSearchParams({
+    estado: 'PENDIENTE',
+    pagina: '1',
+    limite: String(LIMITE_PENDIENTES),
+  });
+  const respuesta = await pedir<Bloqueo[]>(`${base(barberiaId)}?${consulta.toString()}`, {
+    autenticado: true,
+    senal,
+  });
+  return {
+    datos: respuesta.datos,
+    meta: respuesta.meta ?? { pagina: 1, limite: LIMITE_PENDIENTES, total: respuesta.datos.length },
+  };
+}
+
+export interface Pendientes {
+  datos: Bloqueo[];
+  // Total en la API (puede pasar de LIMITE_PENDIENTES).
+  total: number;
+}
+
+// Se quedan solo los PENDIENTE por si la respuesta trae otros (no debería).
+export function usePendientes(barberiaId: string | null) {
+  return useQuery({
+    queryKey: [...claveBloqueos(barberiaId ?? ''), 'pendientes'] as const,
+    queryFn: async ({ signal }): Promise<Pendientes> => {
+      const { datos, meta } = await listarPendientes(barberiaId ?? '', signal);
+      const pendientes = datos.filter((bloqueo) => bloqueo.estado === 'PENDIENTE');
+      return {
+        datos: pendientes,
+        total: Math.max(pendientes.length, meta.total - (datos.length - pendientes.length)),
+      };
+    },
+    enabled: barberiaId !== null,
+  });
+}
+
 export async function crearBloqueo(barberiaId: string, entrada: CrearBloqueo): Promise<Bloqueo> {
   const { datos } = await pedir<Bloqueo>(base(barberiaId), {
     metodo: 'POST',
@@ -84,6 +136,34 @@ export async function crearBloqueo(barberiaId: string, entrada: CrearBloqueo): P
 export async function quitarBloqueo(barberiaId: string, bloqueoId: string): Promise<void> {
   await pedir<void>(`${base(barberiaId)}/${encodeURIComponent(bloqueoId)}`, {
     metodo: 'DELETE',
+    autenticado: true,
+  });
+}
+
+export async function editarBloqueo(
+  barberiaId: string,
+  bloqueoId: string,
+  entrada: EditarBloqueo,
+): Promise<Bloqueo> {
+  const { datos } = await pedir<Bloqueo>(`${base(barberiaId)}/${encodeURIComponent(bloqueoId)}`, {
+    metodo: 'PATCH',
+    cuerpo: entrada,
+    autenticado: true,
+  });
+  return datos;
+}
+
+export async function aprobarBloqueo(barberiaId: string, bloqueoId: string): Promise<Bloqueo> {
+  const { datos } = await pedir<Bloqueo>(
+    `${base(barberiaId)}/${encodeURIComponent(bloqueoId)}/aprobar`,
+    { metodo: 'POST', autenticado: true },
+  );
+  return datos;
+}
+
+export async function rechazarBloqueo(barberiaId: string, bloqueoId: string): Promise<void> {
+  await pedir<void>(`${base(barberiaId)}/${encodeURIComponent(bloqueoId)}/rechazar`, {
+    metodo: 'POST',
     autenticado: true,
   });
 }
@@ -109,6 +189,31 @@ export function useQuitarBloqueo(barberiaId: string) {
   const cliente = useQueryClient();
   return useMutation({
     mutationFn: (bloqueoId: string) => quitarBloqueo(barberiaId, bloqueoId),
+    onSuccess: () => invalidarBloqueos(cliente, barberiaId),
+  });
+}
+
+export function useEditarBloqueo(barberiaId: string) {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: ({ bloqueoId, entrada }: { bloqueoId: string; entrada: EditarBloqueo }) =>
+      editarBloqueo(barberiaId, bloqueoId, entrada),
+    onSuccess: () => invalidarBloqueos(cliente, barberiaId),
+  });
+}
+
+export function useAprobarBloqueo(barberiaId: string) {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (bloqueoId: string) => aprobarBloqueo(barberiaId, bloqueoId),
+    onSuccess: () => invalidarBloqueos(cliente, barberiaId),
+  });
+}
+
+export function useRechazarBloqueo(barberiaId: string) {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (bloqueoId: string) => rechazarBloqueo(barberiaId, bloqueoId),
     onSuccess: () => invalidarBloqueos(cliente, barberiaId),
   });
 }

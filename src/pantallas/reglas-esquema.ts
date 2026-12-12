@@ -8,6 +8,7 @@ import {
   calcularMontoAnticipo,
   esquemaEdicionReglas,
   MINUTOS_PAGO_ANTICIPO,
+  MODOS_BLOQUEOS,
   TIPOS_ANTICIPO,
   type EntradaEdicionReglas,
   type ReglasBarberia,
@@ -210,6 +211,7 @@ export const esquemaFormularioReglas = z
       ),
     alcanceAnticipo: z.enum(ALCANCES_ANTICIPO),
     serviciosSinAnticipo: z.array(z.uuid()),
+    modoBloqueos: z.enum(MODOS_BLOQUEOS),
   })
   .superRefine((valores, contexto) => {
     if (valores.anticipoActivo && valores.tipoAnticipo === 'FIJO' && valores.montoAnticipo === '') {
@@ -253,6 +255,7 @@ export function valoresFormularioReglas(reglas: ReglasBarberia): EntradaFormular
     minutosPagoAnticipo: reglas.minutosPagoAnticipo,
     alcanceAnticipo: reglas.alcanceAnticipo,
     serviciosSinAnticipo: [...reglas.serviciosSinAnticipo],
+    modoBloqueos: reglas.modoBloqueos,
   };
 }
 
@@ -304,6 +307,9 @@ export function cambiosReglasDe(
   if (!mismosIds(datos.serviciosSinAnticipo, original.serviciosSinAnticipo)) {
     cambios.serviciosSinAnticipo = datos.serviciosSinAnticipo;
   }
+  if (datos.modoBloqueos !== original.modoBloqueos) {
+    cambios.modoBloqueos = datos.modoBloqueos;
+  }
   return cambios;
 }
 
@@ -319,6 +325,7 @@ const CAMPOS_CONOCIDOS = [
   'minutosPagoAnticipo',
   'alcanceAnticipo',
   'serviciosSinAnticipo',
+  'modoBloqueos',
 ] as const;
 
 export function marcarErroresReglasApi(formulario: FormularioReglasRhf, error: unknown): void {

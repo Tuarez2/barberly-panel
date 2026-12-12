@@ -1,5 +1,6 @@
 // /horarios/cierres (ADM-07, AGE-08, AGE-09, RN-26; nodo 23:2063): próximos cierres desde hoy en la
-// zona de la barbería, paginados, con filtro por barbero y Quitar con confirmación.
+// zona de la barbería, paginados, con filtro por barbero, Editar y Quitar con confirmación; arriba,
+// los bloqueos por aprobar (D-80).
 import { CalendarOff, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -20,6 +21,7 @@ import { cn } from '@/utilidades/cn';
 import { hoyEnBarberia } from '@/utilidades/zona-horaria';
 
 import { FilaCierre } from './cierres-fila';
+import { SeccionPorAprobar } from './cierres-pendientes';
 
 const t = textos.cierres;
 const BARBERIA = 'barberia';
@@ -81,6 +83,10 @@ export function Cierres() {
         </Button>
       }
     >
+      {zona && barberiaId ? (
+        <SeccionPorAprobar barberiaId={barberiaId} zona={zona} nombreDe={nombreDe} />
+      ) : null}
+
       <div className="grid gap-1">
         <label
           htmlFor="filtro-cierres"

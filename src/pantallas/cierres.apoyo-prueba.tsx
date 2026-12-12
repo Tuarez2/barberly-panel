@@ -7,6 +7,8 @@ export const LUIS = '6f1c2a40-0000-4000-8000-000000000701';
 export const BLOQUEO_DIA = '6f1c2a40-0000-4000-8000-000000000a01';
 export const BLOQUEO_HORAS = '6f1c2a40-0000-4000-8000-000000000a02';
 export const GET_BLOQUEOS = `GET /barberias/${ID}/bloqueos`;
+// D-80: la consulta de pendientes (menú, Resumen y Por aprobar) va aparte de la lista.
+export const GET_PENDIENTES = `${GET_BLOQUEOS}?estado=PENDIENTE`;
 
 // Dos cierres en America/Guayaquil (UTC-5): Navidad todo el día y una pausa de Luis de 13:00 a 14:00.
 export const NAVIDAD = {
@@ -53,6 +55,7 @@ export function preparar() {
     json({ datos: personal, meta: { pagina: 1, limite: 50, total: 1 } }),
   );
   api.responder(GET_BLOQUEOS, () => pagina([NAVIDAD, PAUSA_LUIS]));
+  api.responder(GET_PENDIENTES, () => pagina([]));
   api.responder(`GET /barberias/${ID}/agenda`, () =>
     json({ datos: { desde: '2026-12-01', hasta: '2026-12-31', dias: [] } }),
   );
