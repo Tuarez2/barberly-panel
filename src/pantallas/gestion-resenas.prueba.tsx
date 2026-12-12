@@ -42,7 +42,7 @@ describe('T8.17 (/resenas, E4B.F, D-57)', () => {
         }),
       () =>
         json({
-          datos: [crearResena(3, { autor: 'Cliente de Barberly', comentario: 'Muy bien' })],
+          datos: [crearResena(3, { autor: 'Cliente de Barlis', comentario: 'Muy bien' })],
           meta: { pagina: 2, limite: 10, total: 12, promedio: '4.50', totalResenas: 12 },
         }),
     );
@@ -56,7 +56,7 @@ describe('T8.17 (/resenas, E4B.F, D-57)', () => {
     expect(screen.getByText('Página 1 de 2')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
-    expect(await screen.findByText('Cliente de Barberly')).toBeInTheDocument();
+    expect(await screen.findByText('Cliente de Barlis')).toBeInTheDocument();
     expect(screen.getByText('Página 2 de 2')).toBeInTheDocument();
   });
 
