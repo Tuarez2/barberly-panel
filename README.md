@@ -1,6 +1,8 @@
-# Barberly — panel web del propietario
+# Barlis — panel web del propietario
 
-Panel web del propietario de Barberly (React + Vite + Tailwind CSS + shadcn/ui). También publica las páginas legales `/terminos`, `/privacidad` y `/eliminar-cuenta` (D-53, D-56). La documentación del proyecto vive en `api/docs/`.
+> Nombre comercial: **Barlis** (D-79). Los nombres internos (repositorios `barberly-*`, carpeta `Barberly/`, paquetes, claves de almacenamiento y variables) no cambian.
+
+Panel web del propietario de Barlis (React + Vite + Tailwind CSS + shadcn/ui). También publica las páginas legales `/terminos`, `/privacidad` y `/eliminar-cuenta` (D-53, D-56). La documentación del proyecto vive en `api/docs/`.
 
 ## Requisitos
 
