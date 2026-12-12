@@ -78,6 +78,32 @@ export function resolverCierre(
   return { errores, rango: Object.keys(errores).length > 0 ? null : rango };
 }
 
+// D-80: edición de un cierre; el bloqueo llega en el estado de la navegación desde la lista.
+export const rutaEditarCierre = (bloqueoId: string) =>
+  `/horarios/cierres/${encodeURIComponent(bloqueoId)}/editar`;
+
+// Inverso de resolverCierre: día completo si ambos extremos son medianoche local (D-42).
+export function valoresDeBloqueo(
+  bloqueo: { iniciaEn: string; terminaEn: string; motivo: string | null },
+  zona: string,
+): ValoresCierre {
+  const inicio = aFechaHoraLocal(bloqueo.iniciaEn, zona);
+  const fin = aFechaHoraLocal(bloqueo.terminaEn, zona);
+  const todoElDia = inicio.hora === '00:00' && fin.hora === '00:00';
+  const ultimoDia = DateTime.fromISO(bloqueo.terminaEn, { setZone: true })
+    .setZone(zona)
+    .minus({ days: 1 })
+    .toFormat('yyyy-MM-dd');
+  return {
+    todoElDia,
+    desde: inicio.fecha,
+    hasta: todoElDia ? ultimoDia : inicio.fecha,
+    horaInicio: todoElDia ? '' : inicio.hora,
+    horaFin: todoElDia ? '' : fin.hora,
+    motivo: bloqueo.motivo ?? '',
+  };
+}
+
 const dia = (iso: string, zona: string) =>
   DateTime.fromISO(iso, { setZone: true }).setZone(zona).setLocale('es').toFormat('ccc d LLL');
 

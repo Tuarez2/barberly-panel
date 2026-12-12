@@ -49,7 +49,10 @@ describe('Feriados y cierres, lista (ADM-07)', () => {
       within(filas[0]!).getByRole('img', { name: 'Cierre de toda la barbería' }),
     ).toBeVisible();
     expect(within(lista).queryByText(/Luis/)).not.toBeInTheDocument();
-    const consulta = urls(api).find((url) => url.includes('/bloqueos'))!;
+    // La lista; la de pendientes (D-80) lleva estado=PENDIENTE.
+    const consulta = urls(api).find(
+      (url) => url.includes('/bloqueos') && !url.includes('estado='),
+    )!;
     expect(consulta).toContain('desde=2026-12-05');
     expect(consulta).toContain('limite=50');
     expect(consulta).not.toContain('barberoId');

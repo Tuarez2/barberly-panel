@@ -1,6 +1,7 @@
 // /reglas (ADM-10, ADM-15, D-61 a D-65, RN-PNL-A; nodos 18:1450 y 19:1459): reglas de reserva con
 // selectores en palabras, maxCitasActivas con −/+, resumen en vivo y bloque de anticipo con el
-// interruptor bloqueado mientras los pagos en linea no esten disponibles.
+// interruptor bloqueado mientras los pagos en linea no esten disponibles. D-80: modo de los bloqueos
+// del equipo (Avisarme o Pedir mi aprobación).
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Info } from 'lucide-react';
@@ -8,11 +9,12 @@ import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 
 import { claveBarberia, editarReglas, sonReglasCompletas } from '@/api/barberias';
-import type {
-  DetalleBarberia,
-  EntradaEdicionReglas,
-  ReglasBarberia,
-  ServicioGestion,
+import {
+  type DetalleBarberia,
+  type EntradaEdicionReglas,
+  MODOS_BLOQUEOS,
+  type ReglasBarberia,
+  type ServicioGestion,
 } from '@/api/contrato';
 import { useBarberiaGestion } from '@/api/gestion';
 import { claveServiciosGestion, useServiciosGestion } from '@/api/servicios';
@@ -347,6 +349,48 @@ function FormularioReglas({ barberiaId, reglas, servicios }: PropsFormulario) {
                     </FormItem>
                   )}
                 />
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className={cn(tipografia.titulo, 'text-tinta')}>
+                  {t.seccionBloqueos}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-3">
+                <FormField
+                  control={formulario.control}
+                  name="modoBloqueos"
+                  render={({ field }) => (
+                    <FormItem className="sm:max-w-sm">
+                      <div className="flex items-center gap-1">
+                        <FormLabel>{t.modoBloqueos}</FormLabel>
+                        <AyudaInfo aria-label={textos.ayuda(t.modoBloqueos)}>
+                          {t.ayudaModoBloqueos}
+                        </AyudaInfo>
+                      </div>
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <FormControl>
+                          <SelectTrigger onBlur={field.onBlur}>
+                            <SelectValue />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {MODOS_BLOQUEOS.map((modo) => (
+                            <SelectItem key={modo} value={modo}>
+                              {t.opcionesModoBloqueos[modo]}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
+                  {t.notaModoBloqueos}
+                </p>
               </CardContent>
             </Card>
 
