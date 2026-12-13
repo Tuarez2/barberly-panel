@@ -1,9 +1,18 @@
 import js from '@eslint/js';
 import prettier from 'eslint-config-prettier';
+import jsxA11y from 'eslint-plugin-jsx-a11y';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+
+// T8.73: reglas recomendadas de accesibilidad en modo aviso (warn) para diagnóstico UX sin bloquear CI.
+const reglasA11yAviso = Object.fromEntries(
+  Object.entries(jsxA11y.flatConfigs.recommended.rules ?? {}).map(([regla, configuracion]) => {
+    if (Array.isArray(configuracion)) return [regla, ['warn', ...configuracion.slice(1)]];
+    return [regla, configuracion === 'off' || configuracion === 0 ? 'off' : 'warn'];
+  }),
+);
 
 export default tseslint.config(
   { ignores: ['**/node_modules/', '**/dist/', '**/coverage/'] },
@@ -11,9 +20,14 @@ export default tseslint.config(
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     languageOptions: { globals: globals.browser },
-    plugins: { 'react-hooks': reactHooks, 'react-refresh': reactRefresh },
+    plugins: {
+      'jsx-a11y': jsxA11y,
+      'react-hooks': reactHooks,
+      'react-refresh': reactRefresh,
+    },
     rules: {
       ...reactHooks.configs.recommended.rules,
+      ...reglasA11yAviso,
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
