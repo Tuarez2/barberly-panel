@@ -334,19 +334,7 @@ function ContenidoBarberia({ barberia }: { barberia: DetalleBarberia }) {
   });
 
   return (
-    <Pagina
-      titulo={t.titulo}
-      acciones={
-        <Button
-          type="submit"
-          form={ID_FORMULARIO}
-          disabled={!hayCambios || mutacion.isPending}
-          aria-busy={mutacion.isPending}
-        >
-          {mutacion.isPending ? textos.guardado.guardando : textos.guardado.guardar}
-        </Button>
-      }
-    >
+    <Pagina titulo={t.titulo}>
       <Form {...formulario}>
         <form
           id={ID_FORMULARIO}

@@ -22,7 +22,7 @@ async function llegarAVerificar(...respuestasCanje: Parameters<typeof canjeCorre
   );
   api.responder('GET /usuarios/yo', () => json({ datos: perfil(['PROPIETARIO']) }));
   const { enrutador } = renderizarPanel('/iniciar-sesion');
-  await screen.findByRole('heading', { name: 'Qué bueno verte' });
+  await screen.findByRole('heading', { name: 'Hola de nuevo' });
   fireEvent.change(screen.getByLabelText('Correo'), { target: { value: 'ana@correo.com' } });
   fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'clave1234' } });
   fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
@@ -35,7 +35,7 @@ describe('Verifica tu correo (D-40, AUT-01)', () => {
     crearApiFalsa();
     const { enrutador } = renderizarPanel('/verificar-correo');
 
-    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+    await screen.findByRole('heading', { name: 'Hola de nuevo' });
     expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
   });
 
@@ -83,7 +83,7 @@ describe('Verifica tu correo (D-40, AUT-01)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Usar otra cuenta' }));
 
-    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+    await screen.findByRole('heading', { name: 'Hola de nuevo' });
     expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
     expect(signOut).toHaveBeenCalled();
     expect(firebaseFalso.auth.currentUser).toBeNull();

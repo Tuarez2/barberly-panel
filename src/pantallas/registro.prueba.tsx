@@ -202,7 +202,7 @@ describe('Registro con Firebase (HU-AUT-01, AUT-01, D-40)', () => {
 
     fireEvent.click(await screen.findByRole('link', { name: 'Iniciar sesión' }));
 
-    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+    await screen.findByRole('heading', { name: 'Hola de nuevo' });
     expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
   });
 });

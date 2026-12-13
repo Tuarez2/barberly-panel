@@ -31,7 +31,7 @@ describe('Proteccion de rutas y sesion al abrir el panel (HU-AUT-02, AUT-08, D-1
     const api = crearApiFalsa();
     const { enrutador } = renderizarPanel('/');
 
-    expect(await screen.findByRole('heading', { name: 'Qué bueno verte' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Hola de nuevo' })).toBeInTheDocument();
     expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
     expect(api.fetch).not.toHaveBeenCalled();
   });
@@ -54,7 +54,7 @@ describe('Proteccion de rutas y sesion al abrir el panel (HU-AUT-02, AUT-08, D-1
     api.responder('POST /autenticacion/renovar', () => errorApi('AUTENTICACION_REQUERIDA', 401));
     const { enrutador } = renderizarPanel('/');
 
-    expect(await screen.findByRole('heading', { name: 'Qué bueno verte' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Hola de nuevo' })).toBeInTheDocument();
     expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
     expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
   });
@@ -83,7 +83,7 @@ describe('Proteccion de rutas y sesion al abrir el panel (HU-AUT-02, AUT-08, D-1
 
     fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
 
-    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+    await screen.findByRole('heading', { name: 'Hola de nuevo' });
     expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
     expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
   });
@@ -134,7 +134,7 @@ describe('Proteccion de rutas y sesion al abrir el panel (HU-AUT-02, AUT-08, D-1
     crearApiFalsa();
     const { enrutador } = renderizarPanel('/sin-acceso');
 
-    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+    await screen.findByRole('heading', { name: 'Hola de nuevo' });
     expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
   });
 
@@ -151,7 +151,7 @@ describe('Proteccion de rutas y sesion al abrir el panel (HU-AUT-02, AUT-08, D-1
     api.responder('GET /usuarios/yo', () => errorApi('AUTENTICACION_REQUERIDA', 401));
     const { enrutador } = renderizarPanel('/');
 
-    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+    await screen.findByRole('heading', { name: 'Hola de nuevo' });
     expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
     expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
   });
@@ -165,7 +165,7 @@ describe('Cerrar sesion (AUT-03)', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
 
-    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+    await screen.findByRole('heading', { name: 'Hola de nuevo' });
     expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
     const [cierre] = api.solicitudes('POST /autenticacion/cerrar-sesion');
     expect(cierre?.cuerpo).toEqual({ tokenRenovacion: RENOVACION_NUEVA });
@@ -200,7 +200,7 @@ describe('Cerrar sesion (AUT-03)', () => {
       vi.useRealTimers();
     }
 
-    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+    await screen.findByRole('heading', { name: 'Hola de nuevo' });
     expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
     expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
   });
@@ -221,7 +221,7 @@ describe('Cerrar sesion (AUT-03)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
 
-    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+    await screen.findByRole('heading', { name: 'Hola de nuevo' });
     const cuerpos = api.solicitudes('POST /autenticacion/cerrar-sesion').map((s) => s.cuerpo);
     expect(cuerpos.at(-1)).toEqual({ tokenRenovacion: rotado });
     expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();

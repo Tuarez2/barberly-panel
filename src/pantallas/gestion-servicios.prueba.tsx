@@ -240,7 +240,7 @@ describe('Agregar servicio (ADM-02, RN-22, D-49)', () => {
     fireEvent.blur(screen.getByLabelText('Precio (USD)'));
     expect(screen.getByLabelText('Precio (USD)')).toHaveValue('12.50');
     expect(screen.getByText('$')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Cambios sin guardar' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Tienes cambios sin guardar' })).toBeInTheDocument();
   });
 
   it('RN-22: valida nombre y precio antes de enviar', async () => {

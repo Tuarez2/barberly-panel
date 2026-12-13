@@ -134,11 +134,13 @@ describe('Marco del panel', () => {
     );
   });
 
-  it('muestra el icono decorativo de marca a 32 px junto a Barlis en la cabecera del menu', async () => {
+  it('muestra el icono decorativo de marca a 32 px junto a Barlis y Por recuperar en el menú (T8.62)', async () => {
     simularAncho(1280);
-    conSesionGuardada(propietario);
+    conSesionGuardada(
+      perfilCon([membresia('PROPIETARIO', 'Barbería Artesanal del Centro Histórico', 1)]),
+    );
     const { container } = renderizarPanel('/resumen');
-    await screen.findByRole('navigation', { name: 'Menú del panel' });
+    const menu = await screen.findByRole('navigation', { name: 'Menú del panel' });
 
     const icono = container.querySelector('aside img[src="/icono-web-192.png"]');
     expect(icono).toBeInTheDocument();
@@ -146,5 +148,10 @@ describe('Marco del panel', () => {
     expect(icono).toHaveAttribute('aria-hidden', 'true');
     expect(icono).toHaveAttribute('width', '32');
     expect(icono).toHaveAttribute('height', '32');
+    expect(within(menu).getByRole('link', { name: 'Por recuperar' })).toBeInTheDocument();
+    const botonBarberia = screen.getByRole('button', {
+      name: /Barbería Artesanal del Centro Histórico/,
+    });
+    expect(botonBarberia).toHaveAttribute('title', 'Barbería Artesanal del Centro Histórico');
   });
 });

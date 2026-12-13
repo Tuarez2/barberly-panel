@@ -172,7 +172,7 @@ describe('Registrar barberia (HU-AUT-03, AUT-10, D-13)', () => {
     localStorage.clear();
     const { enrutador } = renderizarPanel('/registrar-barberia');
 
-    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+    await screen.findByRole('heading', { name: 'Hola de nuevo' });
     expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
   });
 });
