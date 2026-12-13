@@ -15,12 +15,14 @@ import {
   portadaValida,
   quitarPortada,
   subirPortada,
+  sugerirDescripcionBarberia,
 } from '@/api/barberias';
 import { ErrorApi, urlArchivo } from '@/api/cliente';
 import { type DetalleBarberia, esquemaRegistroBarberia } from '@/api/contrato';
 import { useBarberiaGestion } from '@/api/gestion';
 import { AvisoError } from '@/componentes/aviso-error';
 import { avisarExito } from '@/componentes/avisos';
+import { BotonSugerirDescripcion } from '@/componentes/boton-sugerir-descripcion';
 import { CampoAreaTexto } from '@/componentes/campo-area-texto';
 import { CampoTexto } from '@/componentes/campo-texto';
 import { EstadoError } from '@/componentes/estado-error';
@@ -266,6 +268,22 @@ function ContenidoBarberia({ barberia }: { barberia: DetalleBarberia }) {
     resolver: zodResolver(esquemaRegistroBarberia),
     defaultValues: valoresIniciales(barberia),
   });
+  const [avisoSugerencia, setAvisoSugerencia] = useState<string | null>(null);
+
+  const pedirSugerenciaBarberia = async (senal: AbortSignal): Promise<string | null> => {
+    const valores = formulario.getValues();
+    const nombreActual = (valores.nombre ?? '').trim();
+    const direccionActual = (valores.direccion ?? '').trim();
+    const { descripcion } = await sugerirDescripcionBarberia(
+      barberia.id,
+      {
+        ...(nombreActual.length >= 3 ? { nombre: nombreActual } : {}),
+        ...(direccionActual.length >= 3 ? { direccion: direccionActual } : {}),
+      },
+      senal,
+    );
+    return descripcion;
+  };
 
   const mutacion = useMutation({
     // La descripcion vacia sale null del esquema; la API la borra con ''.
@@ -346,6 +364,26 @@ function ContenidoBarberia({ barberia }: { barberia: DetalleBarberia }) {
                 nombre="descripcion"
                 etiqueta={t.descripcion}
                 info={t.ayudaDescripcion}
+                accion={
+                  <BotonSugerirDescripcion
+                    alPedir={pedirSugerenciaBarberia}
+                    alSugerir={(descripcion) => {
+                      setAvisoSugerencia(null);
+                      formulario.setValue('descripcion', descripcion, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      });
+                    }}
+                    alAviso={setAvisoSugerencia}
+                  />
+                }
+                pie={
+                  avisoSugerencia ? (
+                    <p role="status" className={cn(tipografia.textoChico, 'text-texto-secundario')}>
+                      {avisoSugerencia}
+                    </p>
+                  ) : null
+                }
               />
               <CampoTexto
                 control={formulario.control}

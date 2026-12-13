@@ -5,7 +5,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
 
 import { pedir } from './cliente';
-import type { CodigoEstiloCorte, ServicioGestion } from './contrato';
+import type {
+  CodigoEstiloCorte,
+  EntradaSugerirDescripcionServicio,
+  ServicioGestion,
+  SugerenciaDescripcion,
+} from './contrato';
 
 // Clave de TanStack Query del listado con inactivos de una barberia.
 export const claveServiciosGestion = (barberiaId: string) =>
@@ -60,6 +65,26 @@ export async function editarServicio(
   const { datos } = await pedir<ServicioGestion>(
     `/barberias/${barberiaId}/servicios/${servicioId}`,
     { metodo: 'PATCH', cuerpo: cambios, autenticado: true },
+  );
+  return datos;
+}
+
+export const TIEMPO_MAXIMO_SUGERENCIA_IA_MS = 8_000;
+
+// D-77, I1, S2: POST /barberias/:id/servicios/sugerir-descripcion (solo P; nunca guarda).
+export async function sugerirDescripcionServicio(
+  barberiaId: string,
+  entrada: EntradaSugerirDescripcionServicio,
+  senal?: AbortSignal,
+): Promise<SugerenciaDescripcion> {
+  const { datos } = await pedir<SugerenciaDescripcion>(
+    `/barberias/${barberiaId}/servicios/sugerir-descripcion`,
+    {
+      metodo: 'POST',
+      cuerpo: entrada,
+      autenticado: true,
+      senal,
+    },
   );
   return datos;
 }

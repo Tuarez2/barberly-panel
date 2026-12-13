@@ -2,10 +2,12 @@
 // D-49): nombre, descripcion, precio, duracion y estilos de corte. Valida con las reglas de POST
 // /barberias/:id/servicios antes de enviar; la API valida de nuevo (y la unicidad del nombre).
 import { Check } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { type CodigoEstiloCorte, ESTILOS_CORTE } from '@/api/contrato';
+import { sugerirDescripcionServicio } from '@/api/servicios';
 import { AyudaInfo } from '@/componentes/ayuda-info';
+import { BotonSugerirDescripcion } from '@/componentes/boton-sugerir-descripcion';
 import { CampoAreaTexto } from '@/componentes/campo-area-texto';
 import { CampoNumero } from '@/componentes/campo-numero';
 import { CampoTexto } from '@/componentes/campo-texto';
@@ -104,6 +106,8 @@ interface Props {
   id: string;
   etiqueta: string;
   alEnviar: (datos: SalidaFormularioServicio) => void;
+  // Barbería activa para "Sugerir descripción" con IA (D-77, I1).
+  barberiaId?: string | null;
   // Avisos de error sobre los campos.
   avisos?: ReactNode;
   // D-62: solo en Editar servicio (un servicio nuevo nace incluido).
@@ -115,9 +119,45 @@ export function FormularioServicio({
   id,
   etiqueta,
   alEnviar,
+  barberiaId,
   avisos,
   mostrarSinAnticipo = false,
 }: Props) {
+  const [avisoSugerencia, setAvisoSugerencia] = useState<string | null>(null);
+
+  const pedirSugerencia = async (senal: AbortSignal): Promise<string | null> => {
+    if (!barberiaId) return null;
+    const valores = formulario.getValues();
+    const nombre = (valores.nombre ?? '').trim();
+    if (nombre.length === 0) {
+      setAvisoSugerencia(textos.iaAsistida.faltaNombreServicio);
+      return null;
+    }
+    const precioNormalizado = normalizarPrecio(String(valores.precio ?? '').trim());
+    const precioValido =
+      /^\d{1,6}\.\d{2}$/.test(precioNormalizado) && Number(precioNormalizado) > 0
+        ? precioNormalizado
+        : undefined;
+    const duracion =
+      typeof valores.duracionMinutos === 'number' &&
+      Number.isInteger(valores.duracionMinutos) &&
+      valores.duracionMinutos >= DURACION_MIN &&
+      valores.duracionMinutos <= DURACION_MAX &&
+      valores.duracionMinutos % DURACION_PASO === 0
+        ? valores.duracionMinutos
+        : undefined;
+    const { descripcion } = await sugerirDescripcionServicio(
+      barberiaId,
+      {
+        nombre,
+        ...(duracion !== undefined ? { duracionMinutos: duracion } : {}),
+        ...(precioValido !== undefined ? { precio: precioValido } : {}),
+        etiquetasEstilo: valores.etiquetasEstilo ?? [],
+      },
+      senal,
+    );
+    return descripcion;
+  };
   return (
     <Form {...formulario}>
       <form
@@ -173,6 +213,28 @@ export function FormularioServicio({
             nombre="descripcion"
             etiqueta={t.descripcion}
             info={t.ayudaDescripcion}
+            accion={
+              barberiaId ? (
+                <BotonSugerirDescripcion
+                  alPedir={pedirSugerencia}
+                  alSugerir={(descripcion) => {
+                    setAvisoSugerencia(null);
+                    formulario.setValue('descripcion', descripcion, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    });
+                  }}
+                  alAviso={setAvisoSugerencia}
+                />
+              ) : null
+            }
+            pie={
+              avisoSugerencia ? (
+                <p role="status" className={cn(tipografia.textoChico, 'text-texto-secundario')}>
+                  {avisoSugerencia}
+                </p>
+              ) : null
+            }
           />
         </div>
         <FormField
