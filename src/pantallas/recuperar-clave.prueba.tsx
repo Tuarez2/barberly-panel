@@ -1,8 +1,8 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { crearApiFalsa } from '@/pruebas/api-falsa';
-import { firebaseFalso, sendPasswordResetEmail } from '@/pruebas/firebase-falso';
+import { crearApiFalsa, errorApi, json, sinRed } from '@/pruebas/api-falsa';
+import { sendPasswordResetEmail } from '@/pruebas/firebase-falso';
 import { renderizarPanel } from '@/pruebas/renderizar';
 
 const ENVIADO =
@@ -14,53 +14,70 @@ async function enviar(correo = 'Ana@Correo.com') {
   fireEvent.click(screen.getByRole('button', { name: 'Enviar enlace' }));
 }
 
-describe('Recuperar la contraseña con Firebase (AUT-07, D-40)', () => {
-  it('valida el correo antes de llamar a Firebase', async () => {
-    crearApiFalsa();
+describe('Recuperar la contraseña via API propia (AUT-07, D-40, D-81)', () => {
+  it('valida el correo antes de llamar a la API', async () => {
+    const api = crearApiFalsa();
     renderizarPanel('/recuperar-clave');
 
     await enviar('no-es-correo');
 
     expect(await screen.findByText('Escribe un correo válido')).toBeInTheDocument();
+    expect(api.fetch).not.toHaveBeenCalled();
     expect(sendPasswordResetEmail).not.toHaveBeenCalled();
   });
 
-  it('AUT-07: Firebase envia el enlace al correo normalizado, sin llamar a la API', async () => {
+  it('AUT-07, D-81: llama a POST /autenticacion/recuperar-clave con el correo normalizado y no usa sendPasswordResetEmail', async () => {
     const api = crearApiFalsa();
+    api.responder('POST /autenticacion/recuperar-clave', () =>
+      json({ datos: { enviado: true } }, 202),
+    );
     renderizarPanel('/recuperar-clave');
 
     await enviar();
 
     expect(await screen.findByText(ENVIADO)).toBeInTheDocument();
-    expect(sendPasswordResetEmail).toHaveBeenCalledWith(firebaseFalso.auth, 'ana@correo.com');
-    expect(api.fetch).not.toHaveBeenCalled();
+    expect(api.solicitudes('POST /autenticacion/recuperar-clave')[0]?.cuerpo).toEqual({
+      correo: 'ana@correo.com',
+    });
+    expect(sendPasswordResetEmail).not.toHaveBeenCalled();
   });
 
-  it.each(['auth/user-not-found', 'auth/invalid-email', 'auth/missing-email'])(
-    'AUT-07: con %s muestra el mismo mensaje, sin decir si la cuenta existe',
-    async (codigo) => {
-      crearApiFalsa();
-      firebaseFalso.fallar('sendPasswordResetEmail', codigo);
-      renderizarPanel('/recuperar-clave');
-
-      await enviar();
-
-      expect(await screen.findByText(ENVIADO)).toBeInTheDocument();
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    },
-  );
-
-  it.each([
-    ['auth/network-request-failed', 'No hay conexión. Revisa tu internet e intenta de nuevo.'],
-    ['auth/too-many-requests', 'Demasiados intentos. Espera unos minutos e intenta de nuevo.'],
-  ])('con %s avisa el error', async (codigo, mensaje) => {
-    crearApiFalsa();
-    firebaseFalso.fallar('sendPasswordResetEmail', codigo);
+  it('AUT-07: ante errores distintos de red o límite muestra el mismo mensaje neutro', async () => {
+    const api = crearApiFalsa();
+    api.responder('POST /autenticacion/recuperar-clave', () => errorApi('INTERNO', 500));
     renderizarPanel('/recuperar-clave');
 
     await enviar();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(mensaje);
+    expect(await screen.findByText(ENVIADO)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('sin conexión avisa el error', async () => {
+    const api = crearApiFalsa();
+    api.responder('POST /autenticacion/recuperar-clave', sinRed);
+    renderizarPanel('/recuperar-clave');
+
+    await enviar();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No hay conexión. Revisa tu internet e intenta de nuevo.',
+    );
+    expect(screen.queryByText(ENVIADO)).not.toBeInTheDocument();
+  });
+
+  it('con DEMASIADAS_SOLICITUDES (429) avisa que espere', async () => {
+    const api = crearApiFalsa();
+    api.responder('POST /autenticacion/recuperar-clave', () =>
+      errorApi('DEMASIADAS_SOLICITUDES', 429),
+    );
+    renderizarPanel('/recuperar-clave');
+
+    await enviar();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Demasiados intentos. Espera unos minutos e intenta de nuevo.',
+    );
     expect(screen.queryByText(ENVIADO)).not.toBeInTheDocument();
   });
 });

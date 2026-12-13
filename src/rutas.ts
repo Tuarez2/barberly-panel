@@ -5,6 +5,7 @@ import { Redireccion } from '@/componentes/redireccion';
 import { textos } from '@/textos';
 
 import { MarcoPanel } from '@/componentes/marco-panel';
+import { AccionCuenta } from '@/pantallas/accion-cuenta';
 import { Agenda } from '@/pantallas/agenda';
 import { CitaPanel } from '@/pantallas/cita-panel';
 import { AceptarTerminos } from '@/pantallas/aceptar-terminos';
@@ -85,6 +86,7 @@ export const rutas: RouteObject[] = [
   { path: '/terminos', Component: Terminos },
   { path: '/privacidad', Component: Privacidad },
   { path: '/eliminar-cuenta', Component: EliminarCuenta },
+  { path: '/accion-cuenta', Component: AccionCuenta },
   {
     Component: SoloSinSesion,
     children: [
