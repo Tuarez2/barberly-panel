@@ -209,7 +209,13 @@ function FilaAviso({ aviso }: { aviso: AvisoResumen }) {
   return (
     <li className="border-b border-borde last:border-b-0">
       {destino ? (
-        <Link to={destino} className={cn(clases, 'hover:bg-fondo')}>
+        <Link
+          to={destino}
+          className={cn(
+            clases,
+            'transition-colors duration-(--duracion-rapida) ease-(--curva-salida) hover:bg-fondo',
+          )}
+        >
           {contenido}
         </Link>
       ) : (
@@ -336,8 +342,7 @@ function Metricas({ resumen, zonaHoraria }: { resumen: ResumenDia; zonaHoraria?:
 }
 
 // D-80: el propietario no usa la app; esta tarjeta le avisa de los bloqueos por aprobar.
-function TarjetaPorAprobar({ barberiaId }: { barberiaId: string }) {
-  const total = usePendientes(barberiaId).data?.total ?? 0;
+function TarjetaPorAprobar({ total, primario }: { total: number; primario: boolean }) {
   if (total === 0) return null;
   return (
     <Card data-testid="tarjeta-por-aprobar" className="border-2 border-acento py-4">
@@ -353,7 +358,7 @@ function TarjetaPorAprobar({ barberiaId }: { barberiaId: string }) {
           </h2>
           <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{r.porAprobarTexto}</p>
         </div>
-        <Button asChild>
+        <Button asChild variant={primario ? 'default' : 'outline'}>
           <Link to="/horarios/cierres">{r.revisarBloqueos}</Link>
         </Button>
       </CardContent>
@@ -367,6 +372,7 @@ export function Resumen() {
   const navegar = useNavigate();
   const configuracion = useConfiguracion();
   const resumen = useResumen();
+  const pendientesPorAprobar = usePendientes(barberiaId).data?.total ?? 0;
   const zonaHoraria = useBarberiaGestion().data?.zonaHoraria;
   const titulo = textos.inicio.saludo(perfil?.nombre ?? '');
 
@@ -394,9 +400,15 @@ export function Resumen() {
     );
   } else {
     const publicada = configuracion.data.publicada;
+    const { progreso, pasos } = configuracion.data;
+    const tieneAccionConfig =
+      progreso.completos < progreso.total && pasos.some((paso) => paso.requerido && !paso.completo);
+    // Un solo botón principal por pantalla (E4B.N): prioridad configuración → por aprobar → vacío.
+    const porAprobarPrimario = !tieneAccionConfig && pendientesPorAprobar > 0;
+    const vacioPrimario = !tieneAccionConfig && !porAprobarPrimario;
     cuerpo = (
       <>
-        <TarjetaPorAprobar barberiaId={barberiaId} />
+        <TarjetaPorAprobar total={pendientesPorAprobar} primario={porAprobarPrimario} />
         <TarjetaConfiguracion configuracion={configuracion.data} barberiaId={barberiaId} />
         {resumen.data.citas.total === 0 ? (
           <>
@@ -405,6 +417,7 @@ export function Resumen() {
               texto={r.vacio}
               textoAccion={publicada ? r.verHorarios : r.completarConfiguracion}
               alAccion={() => void navegar(publicada ? '/horarios' : '/configurar')}
+              varianteAccion={vacioPrimario ? 'default' : 'outline'}
             />
             {resumen.data.avisos.length > 0 ? (
               <Seccion titulo={r.avisos}>

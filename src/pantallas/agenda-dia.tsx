@@ -98,7 +98,7 @@ function BloqueCita({
       data-cita-id={cita.id}
       style={{ top: px(inicio, inicioDia), height: alto }}
       className={cn(
-        'absolute inset-x-1 z-10 flex cursor-pointer gap-1 overflow-hidden rounded-chico border border-borde bg-superficie px-2 py-0.5 text-left outline-none transition-colors hover:bg-fondo focus-visible:ring-[3px] focus-visible:ring-ring',
+        'absolute inset-x-1 z-10 flex cursor-pointer gap-1 overflow-hidden rounded-chico border border-borde bg-superficie px-2 py-0.5 text-left outline-none transition-colors duration-(--duracion-rapida) ease-(--curva-salida) hover:bg-fondo focus-visible:ring-[3px] focus-visible:ring-ring',
         compacto ? 'items-center' : 'flex-col',
         cita.estado === 'CANCELADA' && 'opacity-75',
       )}

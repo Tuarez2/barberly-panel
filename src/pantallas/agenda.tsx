@@ -108,6 +108,7 @@ export function Agenda() {
         texto={t.sinBarberos}
         textoAccion={t.invitarBarbero}
         alAccion={() => void navegar('/equipo/invitar')}
+        varianteAccion="outline"
       />
     );
   } else if (vista === 'DIA' && agenda.data) {

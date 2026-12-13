@@ -24,7 +24,7 @@ export interface BarberoColumna {
 }
 
 const CLASE_SEGMENTO =
-  'cuerpo-fuerte inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-boton border border-borde bg-superficie px-4 text-tinta outline-none transition-colors hover:bg-fondo focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:border-tinta aria-pressed:bg-fondo aria-pressed:ring-1 aria-pressed:ring-tinta';
+  'cuerpo-fuerte inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-boton border border-borde bg-superficie px-4 text-tinta outline-none transition-colors duration-(--duracion-rapida) ease-(--curva-salida) hover:bg-fondo focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:border-tinta aria-pressed:bg-fondo aria-pressed:ring-1 aria-pressed:ring-tinta';
 
 function Segmentos<T extends string>({
   etiqueta,
