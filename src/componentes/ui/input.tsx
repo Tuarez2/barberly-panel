@@ -9,7 +9,7 @@ function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
       type={type}
       data-slot="input"
       className={cn(
-        'cuerpo h-11 w-full min-w-0 rounded-chico border border-borde bg-superficie px-3 py-2 text-tinta transition-colors outline-none selection:bg-primario selection:text-sobre-primario placeholder:text-texto-secundario disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',
+        'cuerpo h-11 w-full min-w-0 rounded-chico border border-borde bg-superficie px-3 py-2 text-tinta transition-colors duration-(--duracion-rapida) ease-(--curva-salida) outline-none selection:bg-primario selection:text-sobre-primario placeholder:text-texto-secundario disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',
         'focus-visible:border-primario focus-visible:ring-[3px] focus-visible:ring-ring/30',
         'aria-invalid:border-error aria-invalid:ring-error/20',
         className,
