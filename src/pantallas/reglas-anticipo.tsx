@@ -419,28 +419,35 @@ export function TarjetaVistaPreviaAnticipo({ formulario, servicios }: PropsVista
             {t.configuracionIncompleta}
           </p>
         ) : (
-          <ul className="grid gap-3" aria-live="polite">
-            {vistaPrevia.ejemplos.map((ejemplo) => (
-              <li
-                key={ejemplo.servicioId}
-                className="grid gap-1 rounded-chico border border-borde bg-fondo/60 p-3"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className={cn(tipografia.textoChico, 'text-texto-secundario')}>
-                    {ejemplo.etiqueta}
-                  </span>
-                  {ejemplo.excluido ? <Badge variant="neutra">{t.excluidoInsignia}</Badge> : null}
-                </div>
-                <p className={cn(tipografia.cuerpo, 'cifra font-medium text-tinta')}>
-                  {t.ejemploAnticipo(
-                    ejemplo.nombre,
-                    formatearMoneda(ejemplo.precio),
-                    formatearMoneda(ejemplo.anticipo),
-                  )}
-                </p>
-              </li>
-            ))}
-          </ul>
+          <div className="grid gap-3">
+            {vistaPrevia.valorReferencia ? (
+              <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
+                {t.ejemploPorDefecto(vistaPrevia.valorReferencia)}
+              </p>
+            ) : null}
+            <ul className="grid gap-3" aria-live="polite">
+              {vistaPrevia.ejemplos.map((ejemplo) => (
+                <li
+                  key={ejemplo.servicioId}
+                  className="grid gap-1 rounded-chico border border-borde bg-fondo/60 p-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={cn(tipografia.textoChico, 'text-texto-secundario')}>
+                      {ejemplo.etiqueta}
+                    </span>
+                    {ejemplo.excluido ? <Badge variant="neutra">{t.excluidoInsignia}</Badge> : null}
+                  </div>
+                  <p className={cn(tipografia.cuerpo, 'font-medium text-tinta tabular-nums')}>
+                    {t.ejemploAnticipo(
+                      ejemplo.nombre,
+                      formatearMoneda(ejemplo.precio),
+                      formatearMoneda(ejemplo.anticipo),
+                    )}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
           {t.detallePlazo(minutosPagoAnticipo)}

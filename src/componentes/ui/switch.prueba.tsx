@@ -25,11 +25,13 @@ describe('Switch (PNL-01)', () => {
     expect(interruptor).toHaveAttribute('aria-checked', 'false');
   });
 
-  it('deshabilitado no cambia', () => {
+  it('deshabilitado no cambia y encendido usa tinta en lugar de rojo (T8.64)', () => {
     render(<Switch aria-label="Activo" disabled />);
     const interruptor = screen.getByRole('switch', { name: 'Activo' });
     fireEvent.click(interruptor);
     expect(interruptor).toHaveAttribute('aria-checked', 'false');
     expect(interruptor).toBeDisabled();
+    expect(interruptor).toHaveClass('data-[state=checked]:bg-tinta');
+    expect(interruptor).not.toHaveClass('data-[state=checked]:bg-primario');
   });
 });

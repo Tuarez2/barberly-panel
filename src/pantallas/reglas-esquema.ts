@@ -31,6 +31,8 @@ export const MAX_CITAS_MIN = 1;
 export const MAX_CITAS_MAX = 10;
 export const PORCENTAJE_MIN = 1;
 export const PORCENTAJE_MAX = 100;
+export const MONTO_ANTICIPO_EJEMPLO = '2.00';
+export const PORCENTAJE_ANTICIPO_EJEMPLO = 20;
 
 export interface OpcionPlazo {
   valor: number;
@@ -105,7 +107,11 @@ export interface EjemploAnticipo {
 export type ResultadoVistaPrevia =
   | { estado: 'sin-servicios' }
   | { estado: 'incompleto' }
-  | { estado: 'listo'; ejemplos: EjemploAnticipo[] };
+  | {
+      estado: 'listo';
+      ejemplos: EjemploAnticipo[];
+      valorReferencia?: string;
+    };
 
 function aCentavosEnteros(precio: string): bigint {
   const [entero = '0', dec = '00'] = precio.split('.');
@@ -113,6 +119,8 @@ function aCentavosEnteros(precio: string): bigint {
 }
 
 // Vista previa con calcularMontoAnticipo sobre el servicio activo mas barato y el mas caro (D-61).
+// T8.64: si el campo del anticipo está vacío (sin configurar todavía), calcula con los valores por
+// defecto ($2,00 o 20%) para mostrar un ejemplo real sin error inicial antes de tocar nada.
 export function calcularVistaPreviaAnticipo(
   servicios: readonly ServicioGestion[],
   configuracion: {
@@ -132,20 +140,41 @@ export function calcularVistaPreviaAnticipo(
 
   if (activos.length === 0) return { estado: 'sin-servicios' };
 
-  const montoNormalizado = normalizarPrecio(configuracion.montoAnticipo.trim());
+  const montoVacio = configuracion.montoAnticipo.trim() === '';
+  const porcentajeVacio = configuracion.porcentajeAnticipo === undefined;
+  const montoEfectivo =
+    configuracion.tipoAnticipo === 'FIJO'
+      ? montoVacio
+        ? MONTO_ANTICIPO_EJEMPLO
+        : normalizarPrecio(configuracion.montoAnticipo.trim())
+      : null;
+  const porcentajeEfectivo =
+    configuracion.tipoAnticipo === 'PORCENTAJE'
+      ? porcentajeVacio
+        ? PORCENTAJE_ANTICIPO_EJEMPLO
+        : configuracion.porcentajeAnticipo
+      : null;
+
   const montoValido =
     configuracion.tipoAnticipo === 'FIJO'
-      ? campos.montoAnticipo.unwrap().safeParse(montoNormalizado).success
+      ? campos.montoAnticipo.unwrap().safeParse(montoEfectivo).success
       : true;
   const porcentajeValido =
     configuracion.tipoAnticipo === 'PORCENTAJE'
-      ? typeof configuracion.porcentajeAnticipo === 'number' &&
-        Number.isInteger(configuracion.porcentajeAnticipo) &&
-        configuracion.porcentajeAnticipo >= PORCENTAJE_MIN &&
-        configuracion.porcentajeAnticipo <= PORCENTAJE_MAX
+      ? typeof porcentajeEfectivo === 'number' &&
+        Number.isInteger(porcentajeEfectivo) &&
+        porcentajeEfectivo >= PORCENTAJE_MIN &&
+        porcentajeEfectivo <= PORCENTAJE_MAX
       : true;
 
   if (!montoValido || !porcentajeValido) return { estado: 'incompleto' };
+
+  const valorReferencia =
+    configuracion.tipoAnticipo === 'FIJO' && montoVacio
+      ? formatearMoneda(MONTO_ANTICIPO_EJEMPLO)
+      : configuracion.tipoAnticipo === 'PORCENTAJE' && porcentajeVacio
+        ? `${PORCENTAJE_ANTICIPO_EJEMPLO}%`
+        : undefined;
 
   const masBarato = activos[0]!;
   const masCaro = activos[activos.length - 1]!;
@@ -161,9 +190,8 @@ export function calcularVistaPreviaAnticipo(
   const ejemplos: EjemploAnticipo[] = seleccionados.map(({ servicio, etiqueta }) => {
     const anticipo = calcularMontoAnticipo(servicio.precio, {
       tipoAnticipo: configuracion.tipoAnticipo,
-      montoAnticipo: configuracion.tipoAnticipo === 'FIJO' ? montoNormalizado : null,
-      porcentajeAnticipo:
-        configuracion.tipoAnticipo === 'PORCENTAJE' ? configuracion.porcentajeAnticipo : null,
+      montoAnticipo: montoEfectivo,
+      porcentajeAnticipo: porcentajeEfectivo,
     });
     return {
       servicioId: servicio.id,
@@ -175,7 +203,7 @@ export function calcularVistaPreviaAnticipo(
     };
   });
 
-  return { estado: 'listo', ejemplos };
+  return { estado: 'listo', ejemplos, valorReferencia };
 }
 
 const montoOpcional = z

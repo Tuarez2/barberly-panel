@@ -1,12 +1,10 @@
-// Una fila de la grilla semanal de Horarios (ADM-05, RN-05, D-31, D-44): Abierto, apertura y cierre,
-// Pausa con su rango y Copiar a…. En la pestaña de un barbero muestra el horario de la barbería
-// como referencia en gris y un aviso si el barbero se sale de él.
-import { CircleAlert, Copy, TriangleAlert } from 'lucide-react';
-import { useId, useState } from 'react';
+// Una fila de la grilla semanal de Horarios (ADM-05, RN-05, D-31, D-44, E4B.P T8.64): interruptor
+// en tinta, apertura y cierre y Pausa con su rango (sin "Abierto" repetido ni "Copiar a…" por fila).
+// En la pestaña de un barbero muestra el horario de la barbería como referencia y avisos si se sale.
+import { CircleAlert, TriangleAlert } from 'lucide-react';
+import { useId } from 'react';
 
 import { SelectorHora } from '@/componentes/selector-hora';
-import { Button } from '@/componentes/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/componentes/ui/popover';
 import { Switch } from '@/componentes/ui/switch';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
@@ -35,85 +33,16 @@ function ErrorCampo({ id, mensaje }: { id: string; mensaje: string }) {
   );
 }
 
-function CopiarA({
-  origen,
-  alCopiar,
-}: {
-  origen: DiaGrilla['diaSemana'];
-  alCopiar: (destinos: number[]) => void;
-}) {
-  const [abierto, setAbierto] = useState(false);
-  const [elegidos, setElegidos] = useState<number[]>([]);
-  const nombre = DIAS.find((dia) => dia.numero === origen)?.nombre ?? '';
-
-  function alternar(numero: number) {
-    setElegidos((actuales) =>
-      actuales.includes(numero)
-        ? actuales.filter((otro) => otro !== numero)
-        : [...actuales, numero],
-    );
-  }
-
-  return (
-    <Popover
-      open={abierto}
-      onOpenChange={(valor) => {
-        setAbierto(valor);
-        if (valor) setElegidos([]);
-      }}
-    >
-      <PopoverTrigger asChild>
-        <Button type="button" variant="outline" aria-label={t.copiarDia(nombre)}>
-          <Copy aria-hidden="true" strokeWidth={1.75} />
-          {t.copiar}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="grid gap-3">
-        <fieldset className="grid gap-1">
-          <legend className={cn(tipografia.cuerpoFuerte, 'mb-1 text-tinta')}>
-            {t.copiarTitulo}
-          </legend>
-          {DIAS.filter((dia) => dia.numero !== origen).map((dia) => (
-            <label
-              key={dia.numero}
-              className={cn(tipografia.cuerpo, 'flex min-h-11 cursor-pointer items-center gap-3')}
-            >
-              <input
-                type="checkbox"
-                className="size-5 accent-primario"
-                checked={elegidos.includes(dia.numero)}
-                onChange={() => alternar(dia.numero)}
-              />
-              {dia.nombre}
-            </label>
-          ))}
-        </fieldset>
-        <Button
-          type="button"
-          disabled={elegidos.length === 0}
-          onClick={() => {
-            alCopiar(elegidos);
-            setAbierto(false);
-          }}
-        >
-          {t.copiarAplicar}
-        </Button>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
 interface Props {
   dia: DiaGrilla;
   errores: ErroresDia;
   alCambiar: CambioSemana;
-  alCopiar: (origen: number, destinos: number[]) => void;
   // Solo en la pestaña de un barbero.
   referencia?: string;
   salida?: SalidaDia;
 }
 
-export function FilaDia({ dia, errores, alCambiar, alCopiar, referencia, salida }: Props) {
+export function FilaDia({ dia, errores, alCambiar, referencia, salida }: Props) {
   const idAbierto = useId();
   const idPausa = useId();
   const idApertura = useId();
@@ -145,9 +74,11 @@ export function FilaDia({ dia, errores, alCambiar, alCopiar, referencia, salida 
             className="flex min-w-0 flex-1 cursor-pointer items-baseline gap-2"
           >
             <span className={cn(tipografia.cuerpoFuerte, 'text-tinta')}>{nombre}</span>
-            <span className={cn(tipografia.textoChico, 'text-texto-secundario')}>
-              {dia.abierto ? t.abierto : t.cerradoDia}
-            </span>
+            {dia.abierto ? null : (
+              <span className={cn(tipografia.textoChico, 'text-texto-secundario')}>
+                {t.cerradoDia}
+              </span>
+            )}
           </label>
         </div>
 
@@ -218,10 +149,6 @@ export function FilaDia({ dia, errores, alCambiar, alCopiar, referencia, salida 
             </div>
           </div>
         ) : null}
-
-        <div className="ml-auto shrink-0">
-          <CopiarA origen={n} alCopiar={(destinos) => alCopiar(n, destinos)} />
-        </div>
       </div>
 
       {listaErrores.length > 0 || referencia !== undefined || salida ? (
@@ -230,7 +157,9 @@ export function FilaDia({ dia, errores, alCambiar, alCopiar, referencia, salida 
             <ErrorCampo key={error.id} id={error.id} mensaje={error.mensaje} />
           ))}
           {referencia !== undefined ? (
-            <p className={cn(tipografia.textoChico, 'cifra text-texto-secundario')}>{referencia}</p>
+            <p className={cn(tipografia.textoChico, 'text-texto-secundario tabular-nums')}>
+              {referencia}
+            </p>
           ) : null}
           {salida ? (
             <p className={cn(tipografia.textoChico, 'flex items-center gap-1 text-aviso')}>
