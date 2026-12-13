@@ -17,7 +17,39 @@ export default tseslint.config(
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
-      // D-12: nada de HTML sin escapar.
+      // D-81: los correos de Firebase exponen la apiKey ligada a Gemini; deben enviarse desde la API.
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'firebase/auth',
+              importNames: ['sendEmailVerification', 'sendPasswordResetEmail'],
+              message:
+                'D-81: no uses sendEmailVerification ni sendPasswordResetEmail (exponen apiKey); usa POST /autenticacion/correo-verificacion o /recuperar-clave.',
+            },
+          ],
+        },
+      ],
+      // D-12 y D-81: nada de HTML sin escapar ni envios de correo directos desde Firebase.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+          message: 'D-12: no se usa dangerouslySetInnerHTML.',
+        },
+        {
+          selector:
+            'CallExpression[callee.name=/^(sendEmailVerification|sendPasswordResetEmail)$/], CallExpression[callee.property.name=/^(sendEmailVerification|sendPasswordResetEmail)$/]',
+          message:
+            'D-81: no llames a sendEmailVerification ni sendPasswordResetEmail; usa los endpoints propios de la API.',
+        },
+      ],
+    },
+  },
+  {
+    files: ['**/*.prueba.{ts,tsx}', 'src/pruebas/firebase-falso.ts'],
+    rules: {
       'no-restricted-syntax': [
         'error',
         {
