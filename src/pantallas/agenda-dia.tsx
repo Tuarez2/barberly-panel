@@ -1,14 +1,16 @@
-// Vista Día de la Agenda (AGE-01, AGE-02, AGE-11): una columna por barbero activo, línea de tiempo
-// cada 15 min desde la apertura del horario general del día, citas coloreadas por estado, bloqueos
-// en gris y la franja "ahora" (con auto-scroll inicial) solo si la fecha es hoy en la zona de la barbería.
+// Vista Día de la Agenda (AGE-01, AGE-02, AGE-11, E4B.P T8.63): una columna por barbero activo con
+// su foto, línea de tiempo cada 15 min, tarjetas coloreadas por borde lateral de estado sin recortar
+// el nombre, "+" accesible con ratón y teclado en huecos libres, bloqueos en gris y franja "ahora".
+import { Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
+import { urlArchivo } from '@/api/cliente';
 import type { Bloqueo, CitaAgenda, DiaAgenda, EstadoCita } from '@/api/contrato';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { cn } from '@/utilidades/cn';
 
-import { InsigniaEstado, IndicadorPorCerrar } from './agenda-estado';
+import { ESTILO_TARJETA_ESTADO, IndicadorPorCerrar } from './agenda-estado';
 import type { BarberoColumna } from './agenda-controles';
 import {
   horaLocal,
@@ -21,7 +23,7 @@ import {
 
 const t = textos.agenda;
 const ALTURA_ESPACIO = 32; // px por cada 15 min
-const ALTURA_ENCABEZADO = 40; // px (h-10) del encabezado de barberos
+const ALTURA_ENCABEZADO = 48; // px (h-12) del encabezado de barberos
 const MARGEN_SCROLL_AHORA = 96; // px de contexto sobre la línea de "ahora"
 const ANCHO_HORAS = '4rem';
 const INICIO_MINIMO = 8 * 60;
@@ -63,6 +65,30 @@ function useMinutosAhora(zona: string, activo: boolean): number | null {
   return activo ? minutosAhora(zona) : null;
 }
 
+function AvatarColumna({ barbero }: { barbero: BarberoColumna }) {
+  if (barbero.urlFoto) {
+    return (
+      <img
+        src={urlArchivo(barbero.urlFoto)}
+        alt=""
+        aria-hidden="true"
+        className="size-7 shrink-0 rounded-total border border-borde object-cover"
+      />
+    );
+  }
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        tipografia.textoChico,
+        'flex size-7 shrink-0 items-center justify-center rounded-total border border-borde bg-fondo font-semibold text-texto-secundario',
+      )}
+    >
+      {barbero.nombre.charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
 function BloqueCita({
   cita,
   fecha,
@@ -83,6 +109,8 @@ function BloqueCita({
   const cliente = cita.cliente.nombre ?? t.sinNombre;
   const horaInicio = horaLocal(cita.iniciaEn, zona);
   const horaFin = horaLocal(cita.terminaEn, zona);
+  const textoEstado = t.estados[cita.estado];
+
   return (
     <button
       type="button"
@@ -92,26 +120,24 @@ function BloqueCita({
         cita.barbero.nombreVisible,
         horaInicio,
         horaFin,
-        t.estados[cita.estado] + (cita.pendienteDeCierre ? `, ${t.porCerrar}` : ''),
+        textoEstado + (cita.pendienteDeCierre ? `, ${t.porCerrar}` : ''),
       )}
+      title={`${cliente} · ${cita.servicio.nombre} · ${textoEstado}`}
       onClick={() => alAbrir(cita.id)}
       data-cita-id={cita.id}
+      data-estado={cita.estado}
       style={{ top: px(inicio, inicioDia), height: alto }}
       className={cn(
-        'absolute inset-x-1 z-10 flex cursor-pointer gap-1 overflow-hidden rounded-chico border border-borde bg-superficie px-2 py-0.5 text-left outline-none transition-colors duration-(--duracion-rapida) ease-(--curva-salida) hover:bg-fondo focus-visible:ring-[3px] focus-visible:ring-ring',
+        'absolute inset-x-1 z-10 flex cursor-pointer gap-0.5 overflow-hidden rounded-chico border border-borde px-2 py-0.5 text-left outline-none transition-colors duration-(--duracion-rapida) ease-(--curva-salida) focus-visible:ring-[3px] focus-visible:ring-ring',
+        ESTILO_TARJETA_ESTADO[cita.estado],
         compacto ? 'items-center' : 'flex-col',
-        cita.estado === 'CANCELADA' && 'opacity-75',
       )}
     >
-      <span className="flex min-w-0 items-center gap-1">
-        <span className={cn(tipografia.cuerpoFuerte, 'min-w-0 flex-1 truncate text-tinta')}>
-          {compacto ? `${horaInicio} ` : null}
-          <span className={cita.estado === 'CANCELADA' ? 'line-through' : undefined}>
-            {cliente}
-          </span>
-        </span>
-        <InsigniaEstado estado={cita.estado} soloIcono={alto < ALTURA_ESPACIO * 3} />
+      <span className={cn(tipografia.cuerpoFuerte, 'min-w-0 truncate text-tinta')}>
+        {compacto ? `${horaInicio} ` : null}
+        <span className={cita.estado === 'CANCELADA' ? 'line-through' : undefined}>{cliente}</span>
       </span>
+      <span className="sr-only">{textoEstado}</span>
       {compacto ? null : (
         <>
           <span className={cn(tipografia.textoChico, 'truncate text-texto-secundario')}>
@@ -251,17 +277,17 @@ export function AgendaDia({
             gridTemplateColumns: `${ANCHO_HORAS} repeat(${barberos.length}, minmax(10rem, 1fr))`,
           }}
         >
-          <div className="sticky top-0 z-20 h-10 border-b border-borde bg-superficie" />
+          <div className="sticky top-0 z-20 h-12 border-b border-borde bg-superficie" />
           {barberos.map((barbero) => (
-            <h2
+            <div
               key={barbero.id}
-              className={cn(
-                tipografia.cuerpoFuerte,
-                'sticky top-0 z-20 h-10 truncate border-b border-l border-borde bg-superficie px-3 py-2 text-tinta',
-              )}
+              className="sticky top-0 z-20 flex h-12 items-center gap-2 border-b border-l border-borde bg-superficie px-3"
             >
-              {barbero.nombre}
-            </h2>
+              <AvatarColumna barbero={barbero} />
+              <h2 className={cn(tipografia.cuerpoFuerte, 'min-w-0 truncate text-tinta')}>
+                {barbero.nombre}
+              </h2>
+            </div>
           ))}
 
           <div className="relative" style={{ height: alto }} aria-hidden="true">
@@ -313,8 +339,14 @@ export function AgendaDia({
                       aria-label={t.espacioLibre(barbero.nombre, textoMinutos(s))}
                       onClick={() => alRegistrar(barbero.id, textoMinutos(s))}
                       style={{ top: px(s, inicioDia), height: ALTURA_ESPACIO }}
-                      className="absolute inset-x-0 cursor-pointer outline-none hover:bg-primario/10 focus-visible:z-20 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset"
-                    />
+                      className="group absolute inset-x-0 flex cursor-pointer items-center justify-center outline-none transition-colors duration-(--duracion-rapida) hover:bg-primario/10 focus-visible:z-20 focus-visible:bg-primario/10 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset"
+                    >
+                      <Plus
+                        aria-hidden="true"
+                        strokeWidth={2}
+                        className="size-4 text-primario opacity-0 transition-opacity duration-(--duracion-rapida) group-hover:opacity-100 group-focus-visible:opacity-100"
+                      />
+                    </button>
                   ))}
                 {suyosBloqueos.map((b) => (
                   <BloqueBloqueo
