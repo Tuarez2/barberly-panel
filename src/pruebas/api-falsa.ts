@@ -1,5 +1,6 @@
 // API falsa para las pruebas: responde por "METODO /ruta" (sin /api/v1). Cada respuesta encolada se
-// usa una vez; la ultima se repite.
+// usa una vez; la ultima se repite. Una clave con consulta ("METODO /ruta?a=1") tiene prioridad
+// cuando la URL trae esos parametros con esos valores (p. ej. los bloqueos PENDIENTE, D-80).
 import { vi } from 'vitest';
 
 export interface Solicitud {
@@ -31,8 +32,15 @@ export function crearApiFalsa() {
   const orden: string[] = [];
 
   const fetchFalso = vi.fn<typeof fetch>(async (entrada, init) => {
-    const ruta = new URL(String(entrada)).pathname.replace(/^\/api\/v1/, '');
-    const clave = `${init?.method ?? 'GET'} ${ruta}`;
+    const url = new URL(String(entrada));
+    const ruta = url.pathname.replace(/^\/api\/v1/, '');
+    const base = `${init?.method ?? 'GET'} ${ruta}`;
+    const conConsulta = [...manejadores.keys()].find((registrada) => {
+      if (!registrada.startsWith(`${base}?`)) return false;
+      const pedidos = new URLSearchParams(registrada.slice(base.length + 1));
+      return [...pedidos].every(([nombre, valor]) => url.searchParams.get(nombre) === valor);
+    });
+    const clave = conConsulta ?? base;
     const cabeceras = (init?.headers ?? {}) as Record<string, string>;
     const solicitud: Solicitud = {
       cuerpo:

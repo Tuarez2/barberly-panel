@@ -21,6 +21,7 @@ import {
 import { useState } from 'react';
 import { type Blocker, NavLink, Outlet, useLocation } from 'react-router';
 
+import { usePendientes } from '@/api/bloqueos';
 import { useConfiguracion } from '@/api/panel';
 import { ConfirmarSalida, useHayCambiosPendientes } from '@/componentes/barra-cambios';
 import { BotonCerrarSesion } from '@/componentes/boton-cerrar-sesion';
@@ -41,6 +42,9 @@ interface Enlace {
   texto: string;
   Icono: LucideIcon;
 }
+
+// D-80: bloqueos de los barberos que esperan aprobación, junto a Horarios y cierres.
+const RUTA_CON_PENDIENTES = '/horarios';
 
 const GRUPOS: { titulo: string; enlaces: Enlace[] }[] = [
   {
@@ -189,16 +193,19 @@ function ItemMenu({
   enlace,
   compacto,
   alNavegar,
+  contador = 0,
 }: {
   enlace: Enlace;
   compacto: boolean;
   alNavegar?: () => void;
+  contador?: number;
 }) {
   const { ruta, texto, Icono } = enlace;
+  const etiquetaContador = contador > 0 ? textos.panel.porAprobar(contador) : null;
   const vinculo = (
     <NavLink
       to={ruta}
-      aria-label={compacto ? texto : undefined}
+      aria-label={compacto ? [texto, etiquetaContador].filter(Boolean).join(', ') : undefined}
       onClick={alNavegar}
       className={({ isActive }) =>
         cn(
@@ -223,6 +230,21 @@ function ItemMenu({
             className={cn('size-5 shrink-0', isActive && 'text-primario')}
           />
           {compacto ? null : texto}
+          {etiquetaContador ? (
+            compacto ? (
+              <span
+                aria-hidden="true"
+                className="absolute top-2 right-2 size-2 rounded-total bg-acento"
+              />
+            ) : (
+              <span
+                aria-label={etiquetaContador}
+                className="ml-auto inline-flex min-w-5 items-center justify-center rounded-total bg-acento px-1.5 text-tinta"
+              >
+                <span aria-hidden="true">{contador}</span>
+              </span>
+            )
+          ) : null}
         </>
       )}
     </NavLink>
@@ -242,6 +264,8 @@ function Menu({ compacto, alNavegar }: { compacto: boolean; alNavegar?: () => vo
   // Misma consulta que Resumen y /configurar: pasos requeridos pendientes junto a Configuración.
   const { data } = useConfiguracion();
   const pendientes = data ? Math.max(0, data.progreso.total - data.progreso.completos) : 0;
+  const { barberiaId } = useBarberiaActiva();
+  const porAprobar = usePendientes(barberiaId).data?.total ?? 0;
   return (
     <>
       <Conmutador compacto={compacto} />
@@ -273,6 +297,7 @@ function Menu({ compacto, alNavegar }: { compacto: boolean; alNavegar?: () => vo
                   enlace={enlace}
                   compacto={compacto}
                   alNavegar={alNavegar}
+                  contador={enlace.ruta === RUTA_CON_PENDIENTES ? porAprobar : 0}
                 />
               ))}
             </ul>

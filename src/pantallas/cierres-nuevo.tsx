@@ -1,15 +1,17 @@
 // /horarios/cierres/nuevo (ADM-07, AGE-08, AGE-09, RN-10, RN-26, D-42; nodo 23:2085): agregar un
 // cierre de toda la barbería o, con ?barbero=<id>, un bloqueo o día libre de un barbero (Hueco 7).
-// POST /bloqueos directo: si hay citas, HORARIO_OCUPADO abre el diálogo de choque.
+// POST /bloqueos directo: si hay citas, HORARIO_OCUPADO abre el diálogo de choque. D-80: en
+// /horarios/cierres/:bloqueoId/editar el mismo formulario edita (PATCH) el bloqueo que llega en el
+// estado de la navegación desde la lista; sin él (p. ej. al recargar) se vuelve a la lista.
 import { UserX } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 
-import { useCrearBloqueo } from '@/api/bloqueos';
+import { useCrearBloqueo, useEditarBloqueo } from '@/api/bloqueos';
 import { useAgenda } from '@/api/citas';
 import { useBarberiaGestion } from '@/api/gestion';
 import { usePersonal } from '@/api/personal';
-import type { CrearBloqueo } from '@/api/contrato';
+import type { Bloqueo, CrearBloqueo, EditarBloqueo } from '@/api/contrato';
 import { AvisoError } from '@/componentes/aviso-error';
 import { avisarExito } from '@/componentes/avisos';
 import { EstadoError } from '@/componentes/estado-error';
@@ -37,6 +39,7 @@ import {
   resolverCierre,
   textoErrorCierre,
   type ValoresCierre,
+  valoresDeBloqueo,
 } from './cierres-utilidades';
 
 const t = textos.cierres;
@@ -46,12 +49,19 @@ export function CierresNuevo() {
   const { barberiaId } = useBarberiaActiva();
   const navegar = useNavigate();
   const [parametros] = useSearchParams();
+  const { bloqueoId } = useParams();
+  const estadoNavegacion = useLocation().state as { bloqueo?: Bloqueo } | null;
   const barberia = useBarberiaGestion();
   const personal = usePersonal();
   const crear = useCrearBloqueo(barberiaId ?? '');
+  const editar = useEditarBloqueo(barberiaId ?? '');
   const zona = barberia.data?.zonaHoraria ?? null;
 
-  const pedido = parametros.get('barbero');
+  const edicion = bloqueoId !== undefined;
+  const original =
+    edicion && estadoNavegacion?.bloqueo?.id === bloqueoId ? estadoNavegacion.bloqueo : null;
+  const guardando = crear.isPending || editar.isPending;
+  const pedido = edicion ? (original?.barberoId ?? null) : parametros.get('barbero');
   const barbero = (personal.data?.datos ?? []).find(
     (elemento) => elemento.estado === 'ACTIVO' && elemento.barbero?.id === pedido,
   )?.barbero;
@@ -61,12 +71,13 @@ export function CierresNuevo() {
   const [intento, setIntento] = useState(false);
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
   const [choque, setChoque] = useState<CitaChoque[] | null>(null);
-  const [pendiente, setPendiente] = useState<CrearBloqueo | null>(null);
+  const [pendiente, setPendiente] = useState<CrearBloqueo | EditarBloqueo | null>(null);
 
   const error = barberia.isError ? barberia : personal.isError ? personal : null;
   const datos: ValoresCierre | null =
     valores ??
-    (zona
+    (zona && original ? valoresDeBloqueo(original, zona) : null) ??
+    (zona && !edicion
       ? {
           todoElDia: true,
           desde: hoyEnBarberia(zona),
@@ -97,9 +108,23 @@ export function CierresNuevo() {
     return mapa;
   }, [agenda.data]);
 
+  const titulo = edicion ? t.tituloEditar : t.agregar;
+
+  if (edicion && !original) {
+    return (
+      <Pagina titulo={titulo}>
+        <EstadoVacio
+          icono={UserX}
+          texto={t.cierreNoEncontrado}
+          textoAccion={t.verCierres}
+          alAccion={() => void navegar(RUTA_LISTA)}
+        />
+      </Pagina>
+    );
+  }
   if (error) {
     return (
-      <Pagina titulo={t.agregar}>
+      <Pagina titulo={titulo}>
         <EstadoError
           mensaje={`${t.errorCarga} ${mensajeDeError(error.error)}`}
           textoReintentar={t.reintentar}
@@ -110,7 +135,7 @@ export function CierresNuevo() {
   }
   if (!datos || !zona || !barberiaId || personal.isPending) {
     return (
-      <Pagina titulo={t.agregar}>
+      <Pagina titulo={titulo}>
         <div role="status" aria-label={t.cargandoFormulario} className="grid gap-3">
           <Skeleton className="h-11 w-full" />
           <Skeleton className="h-11 w-full" />
@@ -118,9 +143,9 @@ export function CierresNuevo() {
       </Pagina>
     );
   }
-  if (pedido && !barbero) {
+  if (pedido && !barbero && !edicion) {
     return (
-      <Pagina titulo={t.agregar}>
+      <Pagina titulo={titulo}>
         <EstadoVacio
           icono={UserX}
           texto={t.barberoNoEncontrado}
@@ -134,13 +159,18 @@ export function CierresNuevo() {
   const errores: ErroresCierre = intento ? resolverCierre(datos, zona).errores : {};
   const cambiar = (cambio: Partial<ValoresCierre>) => setValores({ ...datos, ...cambio });
 
-  function enviar(entrada: CrearBloqueo, trasCancelar = 0) {
+  function enviar(entrada: CrearBloqueo | EditarBloqueo, trasCancelar = 0) {
     setErrorGeneral(null);
-    return crear
-      .mutateAsync(entrada)
+    const guardar =
+      edicion && bloqueoId
+        ? editar.mutateAsync({ bloqueoId, entrada })
+        : crear.mutateAsync(entrada as CrearBloqueo);
+    return guardar
       .then(() => {
         setChoque(null);
-        avisarExito(trasCancelar > 0 ? t.creadoTrasCancelar(trasCancelar) : t.creado);
+        avisarExito(
+          trasCancelar > 0 ? t.creadoTrasCancelar(trasCancelar) : edicion ? t.editado : t.creado,
+        );
         void navegar(RUTA_LISTA);
       })
       .catch((e: unknown) => {
@@ -156,18 +186,21 @@ export function CierresNuevo() {
     const { rango } = resolverCierre(datos as ValoresCierre, zona as string);
     if (!rango) return;
     const motivo = (datos as ValoresCierre).motivo.trim();
-    const entrada: CrearBloqueo = {
-      ...(barbero ? { barberoId: barbero.id } : {}),
-      iniciaEn: rango.iniciaEn,
-      terminaEn: rango.terminaEn,
-      ...(motivo ? { motivo } : {}),
-    };
+    // Al editar no cambia el barbero; motivo vacío lo borra (null).
+    const entrada: CrearBloqueo | EditarBloqueo = edicion
+      ? { iniciaEn: rango.iniciaEn, terminaEn: rango.terminaEn, motivo: motivo || null }
+      : {
+          ...(barbero ? { barberoId: barbero.id } : {}),
+          iniciaEn: rango.iniciaEn,
+          terminaEn: rango.terminaEn,
+          ...(motivo ? { motivo } : {}),
+        };
     setPendiente(entrada);
     void enviar(entrada);
   }
 
   return (
-    <Pagina titulo={barbero ? t.tituloBarbero(barbero.nombreVisible) : t.agregar}>
+    <Pagina titulo={edicion ? titulo : barbero ? t.tituloBarbero(barbero.nombreVisible) : titulo}>
       <form onSubmit={alEnviar} noValidate className="grid max-w-xl gap-5">
         {errorGeneral ? <AvisoError mensaje={errorGeneral} /> : null}
 
@@ -257,8 +290,8 @@ export function CierresNuevo() {
         </Campo>
 
         <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={crear.isPending}>
-            {crear.isPending ? t.guardando : t.guardar}
+          <Button type="submit" disabled={guardando}>
+            {guardando ? t.guardando : t.guardar}
           </Button>
           <Button asChild variant="outline">
             <Link to={RUTA_LISTA}>{t.cancelar}</Link>

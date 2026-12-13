@@ -162,6 +162,12 @@ export const rutas: RouteObject[] = [
                 Component: CierresNuevo,
                 handle: migas(m.horarios, '/horarios', textos.cierres.migaAgregar),
               },
+              {
+                // D-80: editar un bloqueo (llega en el estado de la navegación desde la lista).
+                path: '/horarios/cierres/:bloqueoId/editar',
+                Component: CierresNuevo,
+                handle: migas(m.horarios, '/horarios', textos.cierres.tituloEditar),
+              },
               { path: '/equipo', Component: GestionPersonal, handle: migas(m.equipo) },
               {
                 path: '/equipo/invitar',

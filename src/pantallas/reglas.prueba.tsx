@@ -42,6 +42,7 @@ function reglasBase(cambios: Partial<ReglasBarberia> = {}): ReglasBarberia {
     alcanceAnticipo: 'TODOS',
     serviciosSinAnticipo: [],
     anticipoDisponible: false,
+    modoBloqueos: 'AVISAR',
     ...cambios,
   };
 }
@@ -239,6 +240,28 @@ describe('Reglas y anticipo (/reglas, ADM-10, ADM-15, D-61 a D-65)', () => {
       serviciosSinAnticipo: [ID_BARBA],
     });
     expect(solicitud?.cuerpo).not.toHaveProperty('anticipoActivo');
+  });
+
+  it('D-80: el modo de los bloqueos del equipo se elige en palabras y se envía solo', async () => {
+    const { api } = await abrir();
+    api.responder(PATCH_REGLAS, () => json({ datos: reglasBase({ modoBloqueos: 'APROBAR' }) }));
+
+    expect(screen.getByText('Bloqueos de tu equipo')).toBeInTheDocument();
+    const selector = screen.getByRole('combobox', { name: 'Cuando un barbero bloquea su agenda' });
+    expect(selector).toHaveTextContent('Avisarme');
+    expect(
+      screen.getByText(
+        'Si vuelves a «Avisarme», los bloqueos que esperan tu aprobación se aprueban solos.',
+      ),
+    ).toBeInTheDocument();
+
+    elegirEnSelect('Cuando un barbero bloquea su agenda', 'Pedir mi aprobación');
+    guardar();
+
+    expect(await screen.findByText('Guardamos las reglas y el anticipo.')).toBeInTheDocument();
+    expect(api.solicitudes(PATCH_REGLAS).map((solicitud) => solicitud.cuerpo)).toEqual([
+      { modoBloqueos: 'APROBAR' },
+    ]);
   });
 
   it('D-61: la vista previa usa calcularMontoAnticipo sobre el servicio activo mas barato y el mas caro', async () => {

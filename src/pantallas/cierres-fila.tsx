@@ -1,7 +1,9 @@
 // Fila de un cierre (nodo 23:2063, FilaBloqueo): ícono CalendarOff (toda la barbería) o UserX (un
-// barbero), fecha u horas, motivo y Quitar con AlertDialog (AGE-08).
+// barbero), fecha u horas, motivo, Editar (D-80), "Pendiente de aprobación" si aplica y Quitar con
+// AlertDialog (AGE-08).
 import { CalendarOff, UserX } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router';
 
 import { useQuitarBloqueo } from '@/api/bloqueos';
 import type { Bloqueo } from '@/api/contrato';
@@ -17,12 +19,13 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/componentes/ui/alert-dialog';
+import { Badge } from '@/componentes/ui/badge';
 import { Button } from '@/componentes/ui/button';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { cn } from '@/utilidades/cn';
 
-import { etiquetaCierre, textoErrorCierre } from './cierres-utilidades';
+import { etiquetaCierre, rutaEditarCierre, textoErrorCierre } from './cierres-utilidades';
 
 const t = textos.cierres;
 
@@ -69,7 +72,21 @@ export function FilaCierre({ bloqueo, barberiaId, zona, nombreBarbero, alQuitar 
         <span className={cn(tipografia.textoChico, 'text-texto-secundario')}>
           {bloqueo.motivo ?? t.sinMotivo} · {quien}
         </span>
+        {bloqueo.estado === 'PENDIENTE' ? (
+          <Badge variant="acento" className="mt-1 justify-self-start">
+            {t.pendiente}
+          </Badge>
+        ) : null}
       </div>
+      <Button asChild variant="ghost" className="text-primario">
+        <Link
+          to={rutaEditarCierre(bloqueo.id)}
+          state={{ bloqueo }}
+          aria-label={t.editarDe(etiqueta)}
+        >
+          {t.editar}
+        </Link>
+      </Button>
       <AlertDialog
         open={abierto}
         onOpenChange={(valor) => {

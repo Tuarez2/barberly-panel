@@ -196,7 +196,8 @@ export const textos = {
     noVisible: 'Tus clientes aún no pueden verte.',
     visibleTitulo: 'Tu barbería es visible',
     visibleTexto: 'Los clientes ya pueden verte y reservar.',
-    ocultar: 'Ocultar',
+    // PNL-02, E4B.L: cierra el aviso; no oculta la barbería a los clientes.
+    entendido: 'Entendido',
     hecho: 'Hecho',
     pendiente: 'Pendiente',
     requerido: 'Requerido',
@@ -248,6 +249,9 @@ export const textos = {
         : String(n),
   },
   resumen: {
+    // D-80: tarjeta de bloqueos por aprobar.
+    porAprobarTexto: 'Tu equipo pidió bloquear horarios. Apruébalos o recházalos.',
+    revisarBloqueos: 'Revisar',
     metricas: {
       citas: 'Citas hoy',
       ingresos: 'Ingresos hoy',
@@ -292,6 +296,9 @@ export const textos = {
     barberia: 'Barbería',
     servicios: 'Servicios',
     horarios: 'Horarios y cierres',
+    // D-80: contador junto a Horarios y cierres.
+    porAprobar: (cantidad: number) =>
+      cantidad === 1 ? '1 bloqueo por aprobar' : `${cantidad} bloqueos por aprobar`,
     equipo: 'Equipo',
     reglas: 'Reglas y anticipo',
     perfil: 'Perfil',
@@ -789,6 +796,33 @@ export const textos = {
     anterior: 'Página anterior',
     siguiente: 'Página siguiente',
     paginaDe: (actual: number, total: number) => `Página ${actual} de ${total}`,
+    // Por aprobar y edición (O1, D-80).
+    porAprobarTitulo: 'Por aprobar',
+    porAprobarAyuda:
+      'Tu equipo pidió bloquear estos horarios. Mientras decides, nadie puede reservarlos.',
+    porAprobarLista: 'Bloqueos por aprobar',
+    pendiente: 'Pendiente de aprobación',
+    aprobar: 'Aprobar',
+    aprobarDe: (fecha: string) => `Aprobar el bloqueo del ${fecha}`,
+    aprobando: 'Aprobando…',
+    aprobado: 'Aprobamos el bloqueo.',
+    rechazar: 'Rechazar',
+    rechazarDe: (fecha: string) => `Rechazar el bloqueo del ${fecha}`,
+    rechazarTitulo: '¿Rechazar este bloqueo?',
+    rechazarDescripcion: 'El horario vuelve a estar disponible y le avisamos al barbero.',
+    rechazarConfirmar: 'Rechazar bloqueo',
+    rechazando: 'Rechazando…',
+    rechazado: 'Rechazamos el bloqueo y le avisamos al barbero.',
+    erroresDecision: {
+      TRANSICION_INVALIDA: 'Ese bloqueo ya no espera aprobación. Actualizamos la lista.',
+      NO_ENCONTRADO: 'Ese bloqueo ya no existe. Actualizamos la lista.',
+      DEFECTO: 'No pudimos completar la acción. Inténtalo de nuevo.',
+    } as Record<string, string>,
+    editar: 'Editar',
+    editarDe: (fecha: string) => `Editar el cierre del ${fecha}`,
+    tituloEditar: 'Editar cierre',
+    editado: 'Guardamos los cambios del cierre.',
+    cierreNoEncontrado: 'Abre el cierre que quieres editar desde la lista.',
     errores: {
       NO_ENCONTRADO: 'Ese cierre ya no existe. Actualizamos la lista.',
       ACCESO_DENEGADO: 'No tienes permiso para quitar este cierre.',
@@ -1028,6 +1062,17 @@ export const textos = {
     unidadCitas: 'citas',
     menosCitas: 'Quitar 1 cita activa',
     masCitas: 'Sumar 1 cita activa',
+    // Bloqueos del equipo (O1, D-80).
+    seccionBloqueos: 'Bloqueos de tu equipo',
+    modoBloqueos: 'Cuando un barbero bloquea su agenda',
+    ayudaModoBloqueos:
+      'Con «Avisarme», el bloqueo se aplica de inmediato y te avisamos. Con «Pedir mi aprobación», el horario queda apartado hasta que lo apruebes o rechaces en Horarios y cierres.',
+    opcionesModoBloqueos: {
+      AVISAR: 'Avisarme',
+      APROBAR: 'Pedir mi aprobación',
+    } as const,
+    notaModoBloqueos:
+      'Si vuelves a «Avisarme», los bloqueos que esperan tu aprobación se aprueban solos.',
     sinMinimo: 'Sin mínimo',
     resumenTitulo: 'Resumen en vivo',
     avisoHaciaAdelante:
