@@ -8,6 +8,7 @@ import { type FormEvent, useRef, useState } from 'react';
 import { urlWhatsapp, useClientesInactivos } from '@/api/clientes-inactivos';
 import type { ClienteInactivo, OrdenClientesInactivos } from '@/api/contrato';
 import { useBarberiaGestion } from '@/api/gestion';
+import { Chip } from '@/componentes/chip';
 import { EstadoError } from '@/componentes/estado-error';
 import { EstadoVacio } from '@/componentes/estado-vacio';
 import { Pagina } from '@/componentes/pagina';
@@ -115,26 +116,18 @@ export function ClientesInactivos() {
       className="flex flex-wrap items-center gap-2"
       data-testid="selector-orden-inactivos"
     >
-      <Button
-        type="button"
-        size="sm"
-        variant={orden === 'recientes' ? 'default' : 'outline'}
-        aria-pressed={orden === 'recientes'}
-        onClick={() => cambiarOrden('recientes')}
+      <Chip
+        etiqueta={t.ordenes.recientes}
+        seleccionado={orden === 'recientes'}
+        alPresionar={() => cambiarOrden('recientes')}
         data-testid="orden-recientes"
-      >
-        {t.ordenes.recientes}
-      </Button>
-      <Button
-        type="button"
-        size="sm"
-        variant={orden === 'mas_dias' ? 'default' : 'outline'}
-        aria-pressed={orden === 'mas_dias'}
-        onClick={() => cambiarOrden('mas_dias')}
+      />
+      <Chip
+        etiqueta={t.ordenes.mas_dias}
+        seleccionado={orden === 'mas_dias'}
+        alPresionar={() => cambiarOrden('mas_dias')}
         data-testid="orden-mas-dias"
-      >
-        {t.ordenes.mas_dias}
-      </Button>
+      />
     </div>
   );
 

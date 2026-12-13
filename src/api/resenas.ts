@@ -1,24 +1,43 @@
-// Reseñas de la barberia y reportes del propietario (E4B.F, T8.17, D-57, RN-RES-C).
-import { useMutation, useQuery } from '@tanstack/react-query';
+// Reseñas de la barberia y reportes del propietario (E4B.F, T8.17, E4B.P T8.63/T8.65, D-57, RN-RES-C).
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 
 import { pedir } from './cliente';
 import { LIMITE_RESENAS_DEFECTO, type ReporteResena, type RespuestaResenas } from './contrato';
 
-export const claveResenasBarberia = (barberiaId: string, pagina: number) =>
-  ['barberia', barberiaId, 'resenas', pagina] as const;
+export interface FiltrosResenas {
+  barberoId?: string;
+  calificacion?: number;
+}
+
+export const claveResenasBarberia = (
+  barberiaId: string,
+  pagina: number,
+  filtros?: FiltrosResenas,
+) =>
+  [
+    'barberia',
+    barberiaId,
+    'resenas',
+    pagina,
+    filtros?.barberoId ?? null,
+    filtros?.calificacion ?? null,
+  ] as const;
 
 export async function listarResenasBarberia(
   barberiaId: string,
   pagina = 1,
   limite = LIMITE_RESENAS_DEFECTO,
+  filtros?: FiltrosResenas,
   senal?: AbortSignal,
 ): Promise<RespuestaResenas> {
-  const consulta = new URLSearchParams({
+  const params = new URLSearchParams({
     pagina: String(pagina),
     limite: String(limite),
-  }).toString();
+  });
+  if (filtros?.barberoId) params.set('barberoId', filtros.barberoId);
+  if (filtros?.calificacion !== undefined) params.set('calificacion', String(filtros.calificacion));
   const respuesta = await pedir<RespuestaResenas['datos']>(
-    `/barberias/${encodeURIComponent(barberiaId)}/resenas?${consulta}`,
+    `/barberias/${encodeURIComponent(barberiaId)}/resenas?${params.toString()}`,
     { autenticado: true, senal },
   );
   const meta = (respuesta as unknown as RespuestaResenas).meta;
@@ -52,12 +71,18 @@ export async function reportarResena(
   return datos;
 }
 
-export function useResenasBarberia(barberiaId: string | null, pagina: number) {
+export function useResenasBarberia(
+  barberiaId: string | null,
+  pagina: number,
+  filtros?: FiltrosResenas,
+) {
   const id = barberiaId ?? '';
   return useQuery({
-    queryKey: claveResenasBarberia(id, pagina),
-    queryFn: ({ signal }) => listarResenasBarberia(id, pagina, LIMITE_RESENAS_DEFECTO, signal),
+    queryKey: claveResenasBarberia(id, pagina, filtros),
+    queryFn: ({ signal }) =>
+      listarResenasBarberia(id, pagina, LIMITE_RESENAS_DEFECTO, filtros, signal),
     enabled: barberiaId !== null,
+    placeholderData: keepPreviousData,
   });
 }
 

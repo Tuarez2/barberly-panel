@@ -86,6 +86,8 @@ describe('Clientes que no vuelven (E4D.B, T10.8)', () => {
     renderizarPanel('/clientes-inactivos');
 
     const filaDiego = await screen.findByTestId(`fila-inactivo-${DIEGO.clave}`);
+    expect(screen.getByRole('heading', { name: 'Por recuperar' })).toBeInTheDocument();
+    expect(screen.getByTestId('orden-recientes')).not.toHaveAttribute('data-variant', 'default');
     expect(within(filaDiego).getByText('Diego Vera')).toBeInTheDocument();
     expect(within(filaDiego).getByText('Corte clásico')).toBeInTheDocument();
     expect(within(filaDiego).getByText('31 días')).toBeInTheDocument();
