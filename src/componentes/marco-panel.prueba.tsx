@@ -134,7 +134,7 @@ describe('Marco del panel', () => {
     );
   });
 
-  it('muestra el icono decorativo de marca a 32 px junto a Barlis y Por recuperar en el menú (T8.62)', async () => {
+  it('muestra el wordmark Barlis y Por recuperar en el menú, con la barra fija a la altura de la ventana (T8.62, T8.67)', async () => {
     simularAncho(1280);
     conSesionGuardada(
       perfilCon([membresia('PROPIETARIO', 'Barbería Artesanal del Centro Histórico', 1)]),
@@ -142,12 +142,14 @@ describe('Marco del panel', () => {
     const { container } = renderizarPanel('/resumen');
     const menu = await screen.findByRole('navigation', { name: 'Menú del panel' });
 
-    const icono = container.querySelector('aside img[src="/icono-web-192.png"]');
-    expect(icono).toBeInTheDocument();
-    expect(icono).toHaveAttribute('alt', '');
-    expect(icono).toHaveAttribute('aria-hidden', 'true');
-    expect(icono).toHaveAttribute('width', '32');
-    expect(icono).toHaveAttribute('height', '32');
+    const aside = container.querySelector('aside');
+    expect(aside).toBeInTheDocument();
+    expect(within(aside as HTMLElement).getByRole('img', { name: 'Barlis' })).toBeInTheDocument();
+    expect(container.querySelector('aside img[src="/icono-web-192.png"]')).not.toBeInTheDocument();
+    expect(aside).toHaveClass('sticky', 'top-0', 'h-dvh', 'overflow-hidden');
+    expect(menu).toHaveClass('overflow-y-auto');
+    expect(aside).toContainElement(screen.getByRole('button', { name: 'Cerrar sesión' }));
+    expect(within(aside as HTMLElement).getByRole('link', { name: /Perfil/ })).toBeInTheDocument();
     expect(within(menu).getByRole('link', { name: 'Por recuperar' })).toBeInTheDocument();
     const botonBarberia = screen.getByRole('button', {
       name: /Barbería Artesanal del Centro Histórico/,

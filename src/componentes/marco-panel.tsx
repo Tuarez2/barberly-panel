@@ -29,6 +29,7 @@ import { Button } from '@/componentes/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/componentes/ui/popover';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/componentes/ui/sheet';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/componentes/ui/tooltip';
+import { WordmarkBarlis } from '@/componentes/wordmark-barlis';
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
@@ -86,18 +87,10 @@ function Marca({ compacta }: { compacta: boolean }) {
     );
   }
   return (
-    <div>
+    <div className="shrink-0">
       <p className={cn(tipografia.etiqueta, 'text-acento-texto')}>{textos.marca.etiqueta}</p>
-      <div className="mt-1 flex items-center gap-2">
-        <img
-          src="/icono-web-192.png"
-          alt=""
-          aria-hidden="true"
-          width={32}
-          height={32}
-          className="size-8 shrink-0 rounded-chico"
-        />
-        <p className={cn(tipografia.titulo, 'text-tinta')}>{textos.marca.nombre}</p>
+      <div className="mt-1.5">
+        <WordmarkBarlis className="h-8" etiqueta={textos.marca.nombre} />
       </div>
     </div>
   );
@@ -275,43 +268,47 @@ function Menu({ compacto, alNavegar }: { compacto: boolean; alNavegar?: () => vo
   const porAprobar = usePendientes(barberiaId).data?.total ?? 0;
   return (
     <>
-      <Conmutador compacto={compacto} />
-      <nav aria-label={t.menu} className="grid gap-5">
-        {GRUPOS.map((grupo) => (
-          <div key={grupo.titulo}>
-            {compacto ? null : (
-              <p
-                className={cn(
-                  tipografia.etiqueta,
-                  'mb-1 flex items-center gap-2 px-3 text-texto-secundario',
-                )}
-              >
-                {grupo.titulo}
-                {grupo.titulo === t.configuracion && pendientes > 0 ? (
-                  <span
-                    aria-label={textos.configuracion.pendientes(pendientes)}
-                    className="inline-flex min-w-5 items-center justify-center rounded-total bg-acento px-1.5 text-tinta"
-                  >
-                    <span aria-hidden="true">{pendientes}</span>
-                  </span>
-                ) : null}
-              </p>
-            )}
-            <ul className="grid gap-1">
-              {grupo.enlaces.map((enlace) => (
-                <ItemMenu
-                  key={enlace.ruta}
-                  enlace={enlace}
-                  compacto={compacto}
-                  alNavegar={alNavegar}
-                  contador={enlace.ruta === RUTA_CON_PENDIENTES ? porAprobar : 0}
-                />
-              ))}
-            </ul>
-          </div>
-        ))}
+      <div className="shrink-0">
+        <Conmutador compacto={compacto} />
+      </div>
+      <nav aria-label={t.menu} className="min-h-0 flex-1 overflow-y-auto pr-0.5">
+        <div className="grid gap-5">
+          {GRUPOS.map((grupo) => (
+            <div key={grupo.titulo}>
+              {compacto ? null : (
+                <p
+                  className={cn(
+                    tipografia.etiqueta,
+                    'mb-1 flex items-center gap-2 px-3 text-texto-secundario',
+                  )}
+                >
+                  {grupo.titulo}
+                  {grupo.titulo === t.configuracion && pendientes > 0 ? (
+                    <span
+                      aria-label={textos.configuracion.pendientes(pendientes)}
+                      className="inline-flex min-w-5 items-center justify-center rounded-total bg-acento px-1.5 text-tinta"
+                    >
+                      <span aria-hidden="true">{pendientes}</span>
+                    </span>
+                  ) : null}
+                </p>
+              )}
+              <ul className="grid gap-1">
+                {grupo.enlaces.map((enlace) => (
+                  <ItemMenu
+                    key={enlace.ruta}
+                    enlace={enlace}
+                    compacto={compacto}
+                    alNavegar={alNavegar}
+                    contador={enlace.ruta === RUTA_CON_PENDIENTES ? porAprobar : 0}
+                  />
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
       </nav>
-      <div className="mt-auto grid gap-2 border-t border-borde pt-4">
+      <div className="mt-auto grid shrink-0 gap-2 border-t border-borde pt-4">
         <ul>
           <ItemMenu enlace={PERFIL} compacto={compacto} alNavegar={alNavegar} />
         </ul>
@@ -344,39 +341,24 @@ export function MarcoPanel() {
                 <IconoMenu aria-hidden="true" strokeWidth={1.75} />
               </Button>
             </SheetTrigger>
-            <SheetContent aria-describedby={undefined}>
-              <SheetHeader>
-                <SheetTitle className="flex items-center gap-2">
-                  <img
-                    src="/icono-web-192.png"
-                    alt=""
-                    aria-hidden="true"
-                    width={32}
-                    height={32}
-                    className="size-8 shrink-0 rounded-chico"
-                  />
-                  {textos.marca.nombre}
+            <SheetContent
+              aria-describedby={undefined}
+              className="flex h-dvh flex-col overflow-hidden"
+            >
+              <SheetHeader className="shrink-0">
+                <SheetTitle className="flex items-center">
+                  <WordmarkBarlis className="h-7" etiqueta={textos.marca.nombre} />
                 </SheetTitle>
               </SheetHeader>
               <Menu compacto={false} alNavegar={() => setHojaAbierta(false)} />
             </SheetContent>
           </Sheet>
-          <div className="flex items-center gap-2">
-            <img
-              src="/icono-web-192.png"
-              alt=""
-              aria-hidden="true"
-              width={32}
-              height={32}
-              className="size-8 shrink-0 rounded-chico"
-            />
-            <p className={cn(tipografia.subtitulo, 'text-tinta')}>{textos.marca.nombre}</p>
-          </div>
+          <WordmarkBarlis className="h-7" etiqueta={textos.marca.nombre} />
         </header>
       ) : (
         <aside
           className={cn(
-            'sticky top-0 flex h-dvh shrink-0 flex-col gap-6 border-r border-borde bg-superficie py-6',
+            'sticky top-0 flex h-dvh shrink-0 flex-col gap-5 overflow-hidden border-r border-borde bg-superficie py-6',
             modo === 'completo' ? 'w-60 px-4' : 'w-16 px-2',
           )}
         >

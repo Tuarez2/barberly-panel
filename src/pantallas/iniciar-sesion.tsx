@@ -1,6 +1,6 @@
-// /iniciar-sesion (HU-AUT-02, AUT-02, D-40; nodo 67:172): con Google o con correo y contraseña en
-// Firebase, y canje del ID token. Al entrar, la proteccion de rutas decide entre /completar-perfil,
-// / y /sin-acceso.
+// /iniciar-sesion (HU-AUT-02, AUT-02, D-40, E4B.P T8.67; nodo 67:172): con Google o con correo y
+// contraseña en Firebase, y canje del ID token. El formulario de correo sigue usable mientras la
+// ventana de Google está abierta; cerrar la ventana de cuentas no muestra error.
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router';
@@ -13,7 +13,7 @@ import { MarcoAcceso } from '@/componentes/marco-acceso';
 import { Button } from '@/componentes/ui/button';
 import { Form } from '@/componentes/ui/form';
 import { entrarConCorreo, entrarConGoogle } from '@/firebase/acceso';
-import { esCorreoNoVerificado, useAccesoFirebase } from '@/sesion/acceso-firebase';
+import { useAccesoFirebase } from '@/sesion/acceso-firebase';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { mensajeDeAcceso } from '@/textos/errores';
@@ -38,7 +38,6 @@ export function IniciarSesion() {
     defaultValues: { correo: '', clave: '' },
   });
   const t = textos.inicioSesion;
-  const conError = acceso.isError && !esCorreoNoVerificado(acceso.error);
 
   return (
     <MarcoAcceso titulo={t.titulo} subtitulo={t.subtitulo} dividido>
@@ -47,15 +46,17 @@ export function IniciarSesion() {
           noValidate
           className="grid gap-4"
           onSubmit={formulario.handleSubmit(({ correo, clave }) =>
-            acceso.mutate(() => entrarConCorreo(correo, clave)),
+            acceso.entrarConCorreo(() => entrarConCorreo(correo, clave)),
           )}
         >
-          {conError ? <AvisoError mensaje={mensajeDeAcceso(acceso.error)} /> : null}
+          {acceso.errorVisible ? (
+            <AvisoError mensaje={mensajeDeAcceso(acceso.errorVisible)} />
+          ) : null}
           <AccesoGoogle
             texto={t.google}
             separador={t.separador}
-            ocupado={acceso.isPending}
-            alPulsar={() => acceso.mutate(entrarConGoogle)}
+            ocupado={acceso.googleOcupado || acceso.correoPendiente}
+            alPulsar={() => acceso.entrarConGoogle(entrarConGoogle)}
           />
           <CampoTexto
             control={formulario.control}
@@ -71,8 +72,12 @@ export function IniciarSesion() {
             type="password"
             autoComplete="current-password"
           />
-          <Button type="submit" disabled={acceso.isPending} aria-busy={acceso.isPending}>
-            {acceso.isPending ? t.entrando : t.entrar}
+          <Button
+            type="submit"
+            disabled={acceso.correoPendiente}
+            aria-busy={acceso.correoPendiente}
+          >
+            {acceso.correoPendiente ? t.entrando : t.entrar}
           </Button>
           <p className={cn(tipografia.textoChico, 'text-center')}>
             <Link to="/recuperar-clave" className={ENLACE}>

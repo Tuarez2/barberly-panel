@@ -15,7 +15,7 @@ import { MarcoAcceso } from '@/componentes/marco-acceso';
 import { Button } from '@/componentes/ui/button';
 import { Form } from '@/componentes/ui/form';
 import { crearCuenta, entrarConGoogle } from '@/firebase/acceso';
-import { esCorreoNoVerificado, useAccesoFirebase } from '@/sesion/acceso-firebase';
+import { useAccesoFirebase } from '@/sesion/acceso-firebase';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { mensajeDeAcceso } from '@/textos/errores';
@@ -45,7 +45,6 @@ export function Registro() {
     defaultValues: { nombre: '', correo: '', clave: '', aceptarTerminos: false },
   });
   const t = textos.registro;
-  const conError = acceso.isError && !esCorreoNoVerificado(acceso.error);
 
   return (
     <MarcoAcceso titulo={t.titulo} subtitulo={t.subtitulo}>
@@ -54,18 +53,20 @@ export function Registro() {
           noValidate
           className="grid gap-4"
           onSubmit={formulario.handleSubmit(({ nombre, correo, clave }) =>
-            acceso.mutate({
+            acceso.entrarConCorreo({
               iniciar: () => crearCuenta(nombre, correo, clave),
               aceptarTerminos: true,
             }),
           )}
         >
-          {conError ? <AvisoError mensaje={mensajeDeAcceso(acceso.error)} /> : null}
+          {acceso.errorVisible ? (
+            <AvisoError mensaje={mensajeDeAcceso(acceso.errorVisible)} />
+          ) : null}
           <AccesoGoogle
             texto={t.google}
             separador={t.separador}
-            ocupado={acceso.isPending}
-            alPulsar={() => acceso.mutate(entrarConGoogle)}
+            ocupado={acceso.googleOcupado || acceso.correoPendiente}
+            alPulsar={() => acceso.entrarConGoogle(entrarConGoogle)}
           />
           <CampoTexto
             control={formulario.control}
@@ -97,12 +98,16 @@ export function Registro() {
                 marcado={field.value}
                 alCambiar={field.onChange}
                 error={fieldState.error?.message}
-                deshabilitado={acceso.isPending}
+                deshabilitado={acceso.correoPendiente}
               />
             )}
           />
-          <Button type="submit" disabled={acceso.isPending} aria-busy={acceso.isPending}>
-            {acceso.isPending ? t.creando : t.crear}
+          <Button
+            type="submit"
+            disabled={acceso.correoPendiente}
+            aria-busy={acceso.correoPendiente}
+          >
+            {acceso.correoPendiente ? t.creando : t.crear}
           </Button>
           <p className={cn(tipografia.textoChico, 'text-center text-texto-secundario')}>
             {t.conCuenta}{' '}
