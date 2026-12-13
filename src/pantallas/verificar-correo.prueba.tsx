@@ -20,6 +20,10 @@ async function llegarAVerificar(...respuestasCanje: Parameters<typeof canjeCorre
     () => errorApi('CORREO_NO_VERIFICADO', 403),
     ...respuestasCanje.map((argumentos) => canjeCorrecto(...argumentos)),
   );
+  api.responder(
+    'POST /autenticacion/correo-verificacion',
+    () => new Response(null, { status: 204 }),
+  );
   api.responder('GET /usuarios/yo', () => json({ datos: perfil(['PROPIETARIO']) }));
   const { enrutador } = renderizarPanel('/iniciar-sesion');
   await screen.findByRole('heading', { name: 'Hola de nuevo' });
@@ -69,15 +73,16 @@ describe('Verifica tu correo (D-40, AUT-01)', () => {
     expect(signOut).not.toHaveBeenCalled();
   });
 
-  it('"Reenviar correo" envia otro enlace', async () => {
-    await llegarAVerificar();
+  it('"Reenviar correo" solicita otro enlace a la API', async () => {
+    const { api } = await llegarAVerificar();
 
     fireEvent.click(screen.getByRole('button', { name: 'Reenviar correo' }));
 
     expect(
       await screen.findByText('Te enviamos otro correo. Revisa también la carpeta de spam.'),
     ).toBeInTheDocument();
-    expect(sendEmailVerification).toHaveBeenCalledTimes(2);
+    expect(api.solicitudes('POST /autenticacion/correo-verificacion')).toHaveLength(2);
+    expect(sendEmailVerification).not.toHaveBeenCalled();
   });
 
   it('"Usar otra cuenta" cierra Firebase y vuelve a /iniciar-sesion', async () => {
@@ -103,7 +108,8 @@ describe('Verifica tu correo (D-40, AUT-01)', () => {
     expect(usuario.reload).toHaveBeenCalledTimes(1);
     expect(usuario.getIdToken).toHaveBeenLastCalledWith(true);
     expect(api.solicitudes('POST /autenticacion/firebase')).toHaveLength(2);
-    expect(sendEmailVerification).toHaveBeenCalledTimes(1);
+    expect(api.solicitudes('POST /autenticacion/correo-verificacion')).toHaveLength(1);
+    expect(sendEmailVerification).not.toHaveBeenCalled();
   });
 
   it('D-81: al volver visible la pestaña (visibilitychange) comprueba sola y entra', async () => {
@@ -123,7 +129,7 @@ describe('Verifica tu correo (D-40, AUT-01)', () => {
   });
 
   it('D-81: si al volver a la pestaña sigue sin verificar, no muestra error ni reenvía correo', async () => {
-    const { usuario, enrutador } = await llegarAVerificar();
+    const { api, usuario, enrutador } = await llegarAVerificar();
 
     act(() => {
       window.dispatchEvent(new Event('focus'));
@@ -132,7 +138,8 @@ describe('Verifica tu correo (D-40, AUT-01)', () => {
     await waitFor(() => expect(usuario.reload).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(rutaActual(enrutador)).toBe('/verificar-correo');
-    expect(sendEmailVerification).toHaveBeenCalledTimes(1);
+    expect(api.solicitudes('POST /autenticacion/correo-verificacion')).toHaveLength(1);
+    expect(sendEmailVerification).not.toHaveBeenCalled();
   });
 
   it('D-81: respeta el intervalo mínimo de 5 s entre comprobaciones automáticas', async () => {

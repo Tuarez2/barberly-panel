@@ -140,9 +140,13 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
     expect(rutaActual(enrutador)).toBe('/completar-perfil');
   });
 
-  it('CORREO_NO_VERIFICADO: envia el enlace, conserva Firebase y pasa a "Verifica tu correo"', async () => {
+  it('CORREO_NO_VERIFICADO: solicita el correo a la API, conserva Firebase y pasa a "Verifica tu correo"', async () => {
     const api = crearApiFalsa();
     api.responder('POST /autenticacion/firebase', () => errorApi('CORREO_NO_VERIFICADO', 403));
+    api.responder(
+      'POST /autenticacion/correo-verificacion',
+      () => new Response(null, { status: 204 }),
+    );
     const { enrutador } = renderizarPanel('/iniciar-sesion');
 
     await iniciar();
@@ -150,7 +154,11 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
     expect(await screen.findByRole('heading', { name: 'Verifica tu correo' })).toBeInTheDocument();
     expect(rutaActual(enrutador)).toBe('/verificar-correo');
     expect(screen.getByText(/ana@correo\.com/)).toBeInTheDocument();
-    expect(sendEmailVerification).toHaveBeenCalledTimes(1);
+    expect(api.solicitudes('POST /autenticacion/correo-verificacion')).toHaveLength(1);
+    expect(api.solicitudes('POST /autenticacion/correo-verificacion')[0]?.cuerpo).toEqual({
+      idToken: 'id-token-firebase',
+    });
+    expect(sendEmailVerification).not.toHaveBeenCalled();
     expect(signOut).not.toHaveBeenCalled();
     expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
   });

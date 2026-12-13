@@ -8,8 +8,6 @@ import {
   EmailAuthProvider,
   GoogleAuthProvider,
   reauthenticateWithCredential,
-  sendEmailVerification,
-  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -18,6 +16,8 @@ import {
   type User,
   verifyPasswordResetCode,
 } from 'firebase/auth';
+
+import { solicitarCorreoVerificacion, solicitarRecuperacionClave } from '@/api/autenticacion';
 
 import { autenticacionFirebase } from './config';
 
@@ -47,13 +47,15 @@ export function usuarioActual(): User | null {
   return autenticacionFirebase().currentUser;
 }
 
-export function enviarVerificacion(usuario: User): Promise<void> {
-  return sendEmailVerification(usuario);
+// D-81: la API genera el enlace con firebase-admin y envia el correo propio hacia /accion-cuenta.
+export async function enviarVerificacion(usuario: User): Promise<void> {
+  const idToken = await usuario.getIdToken();
+  await solicitarCorreoVerificacion(idToken);
 }
 
-// AUT-07: sin endpoint de la API; Firebase envia el enlace.
+// AUT-07, D-81: la API responde 202 neutro y envia el correo propio hacia /accion-cuenta.
 export function enviarRecuperacion(correo: string): Promise<void> {
-  return sendPasswordResetEmail(autenticacionFirebase(), correo);
+  return solicitarRecuperacionClave(correo);
 }
 
 // D-81: acciones de cuenta en /accion-cuenta usando siempre la configuracion fija del panel

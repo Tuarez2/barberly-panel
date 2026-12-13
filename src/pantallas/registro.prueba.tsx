@@ -85,6 +85,10 @@ describe('Registro con Firebase (HU-AUT-01, AUT-01, D-40)', () => {
   it('HU-AUT-01: crea la cuenta en Firebase con el nombre y, sin verificar, pasa a "Verifica tu correo"', async () => {
     const api = crearApiFalsa();
     api.responder('POST /autenticacion/firebase', () => errorApi('CORREO_NO_VERIFICADO', 403));
+    api.responder(
+      'POST /autenticacion/correo-verificacion',
+      () => new Response(null, { status: 204 }),
+    );
     const { enrutador } = renderizarPanel('/registro');
 
     await registrar();
@@ -102,7 +106,8 @@ describe('Registro con Firebase (HU-AUT-01, AUT-01, D-40)', () => {
       dispositivo: 'panel web',
       aceptarTerminos: true,
     });
-    expect(sendEmailVerification).toHaveBeenCalledTimes(1);
+    expect(api.solicitudes('POST /autenticacion/correo-verificacion')).toHaveLength(1);
+    expect(sendEmailVerification).not.toHaveBeenCalled();
     expect(signOut).not.toHaveBeenCalled();
     expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
   });
