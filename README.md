@@ -53,3 +53,25 @@ bash .claude/scripts/verificar.sh web
 ```
 
 También puedes correr en `web/`: `npm run formato && npx prettier --check .`, `npm run lint`, `npm run typecheck` y `npm run test`.
+
+## Capturas UX y accesibilidad (Playwright + axe-core)
+
+El script `npm run capturas` (en `pruebas-e2e/capturas.mjs`, D-25) recorre las rutas del panel en `1440×900` y `390×844`, en modo claro y oscuro, genera capturas PNG y ejecuta `@axe-core/playwright` (WCAG 2.1 AA). Los archivos salen en `pruebas-e2e/capturas/` (ignorado por Git).
+
+1. Instala el navegador de Chromium una sola vez:
+
+```bash
+npx playwright install chromium
+```
+
+2. Asegúrate de tener corriendo la API (`http://localhost:3000`) y el panel (`npm run dev`, `http://localhost:5173`). El script **no** levanta servidores; si alguno no responde, avisa y termina.
+
+3. Ejecuta las capturas pasando las credenciales del propietario de la semilla por variables de entorno (nunca desde `.env`):
+
+```bash
+AUDITORIA_PROPIETARIO_CORREO=propietario@ejemplo.com \
+AUDITORIA_PROPIETARIO_CLAVE=tu_clave_de_prueba \
+npm run capturas
+```
+
+Variables opcionales: `AUDITORIA_URL_PANEL` (por defecto `http://localhost:5173`) y `AUDITORIA_URL_API` (por defecto `http://localhost:3000`). Las rutas dinámicas (`:id`, `:servicioId`, `:membresiaId`) se obtienen directamente desde la sesión activa sin inventar identificadores.

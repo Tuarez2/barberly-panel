@@ -15,7 +15,7 @@ const reglasA11yAviso = Object.fromEntries(
 );
 
 export default tseslint.config(
-  { ignores: ['**/node_modules/', '**/dist/', '**/coverage/'] },
+  { ignores: ['**/node_modules/', '**/dist/', '**/coverage/', 'pruebas-e2e/capturas/'] },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
@@ -73,6 +73,9 @@ export default tseslint.config(
       ],
     },
   },
-  { files: ['*.config.{ts,mjs}'], languageOptions: { globals: globals.node } },
+  {
+    files: ['*.config.{ts,mjs}', 'pruebas-e2e/**/*.mjs'],
+    languageOptions: { globals: globals.node },
+  },
   prettier,
 );
