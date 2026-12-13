@@ -70,7 +70,10 @@ export const firebaseFalso = {
       | 'deleteUser'
       | 'reauthenticateWithCredential'
       | 'sendEmailVerification'
-      | 'sendPasswordResetEmail',
+      | 'sendPasswordResetEmail'
+      | 'applyActionCode'
+      | 'verifyPasswordResetCode'
+      | 'confirmPasswordReset',
     codigo: string,
   ) {
     if (funcion === 'iniciar') {
@@ -148,6 +151,17 @@ export const sendEmailVerification = vi.fn(async (_usuario: UsuarioFalso) =>
 export const sendPasswordResetEmail = vi.fn(async (_auth: unknown, _correo: string) =>
   quizaFalla('sendPasswordResetEmail'),
 );
+export const applyActionCode = vi.fn(async (_auth: unknown, _codigo: string) =>
+  quizaFalla('applyActionCode'),
+);
+export const verifyPasswordResetCode = vi.fn(async (_auth: unknown, _codigo: string) => {
+  await quizaFalla('verifyPasswordResetCode');
+  return 'ana@correo.com';
+});
+export const confirmPasswordReset = vi.fn(
+  async (_auth: unknown, _codigo: string, _claveNueva: string) =>
+    quizaFalla('confirmPasswordReset'),
+);
 export const signOut = vi.fn(async () => {
   auth.currentUser = null;
 });
@@ -165,5 +179,8 @@ const FUNCIONES = [
   updateProfile,
   sendEmailVerification,
   sendPasswordResetEmail,
+  applyActionCode,
+  verifyPasswordResetCode,
+  confirmPasswordReset,
   signOut,
 ];
