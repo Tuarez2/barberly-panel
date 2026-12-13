@@ -103,6 +103,7 @@ export function GestionServicioNuevo() {
             formulario={formulario}
             etiqueta={t.tituloNuevo}
             alEnviar={enviar}
+            barberiaId={barberiaId}
             avisos={
               mutacion.isError ? <AvisoError mensaje={mensajeDeError(mutacion.error)} /> : null
             }

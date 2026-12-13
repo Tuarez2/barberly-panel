@@ -219,6 +219,7 @@ function EdicionServicio({
             formulario={formulario}
             etiqueta={t.tituloEditar}
             alEnviar={enviar}
+            barberiaId={barberiaId}
             avisos={errorGeneral ? <AvisoError mensaje={errorGeneral} /> : null}
             mostrarSinAnticipo
           />

@@ -7,8 +7,10 @@ import type {
   EntradaEdicionBarberia,
   EntradaEdicionReglas,
   EntradaRegistroBarberia,
+  EntradaSugerirDescripcionBarberia,
   PortadaBarberia,
   ReglasBarberia,
+  SugerenciaDescripcion,
 } from './contrato';
 
 // AUT-10: crea la barberia sin publicar y la membresia PROPIETARIO ACTIVO del usuario autenticado.
@@ -95,5 +97,23 @@ export async function editarReglas(
     cuerpo: cambios,
     autenticado: true,
   });
+  return datos;
+}
+
+// D-77, I1, S2: POST /barberias/:id/sugerir-descripcion (solo P; nunca guarda).
+export async function sugerirDescripcionBarberia(
+  barberiaId: string,
+  entrada: EntradaSugerirDescripcionBarberia,
+  senal?: AbortSignal,
+): Promise<SugerenciaDescripcion> {
+  const { datos } = await pedir<SugerenciaDescripcion>(
+    `/barberias/${barberiaId}/sugerir-descripcion`,
+    {
+      metodo: 'POST',
+      cuerpo: entrada,
+      autenticado: true,
+      senal,
+    },
+  );
   return datos;
 }
