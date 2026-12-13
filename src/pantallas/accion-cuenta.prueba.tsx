@@ -1,0 +1,257 @@
+import { StrictMode } from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+
+import { crearClienteConsultas } from '@/api/cliente-consultas';
+import { conSesionGuardada, crearApiFalsa, perfil } from '@/pruebas/api-falsa';
+import {
+  applyActionCode,
+  confirmPasswordReset,
+  firebaseFalso,
+  initializeApp,
+  verifyPasswordResetCode,
+} from '@/pruebas/firebase-falso';
+import { renderizarPanel, rutaActual } from '@/pruebas/renderizar';
+import { rutas } from '@/rutas';
+import { ProveedorSesion } from '@/sesion/proveedor-sesion';
+
+describe('Acciones de cuenta Firebase en /accion-cuenta (AUT-01, AUT-07, D-40, D-81)', () => {
+  it('verifyEmail: aplica applyActionCode con la configuración fija, muestra el mensaje, limpia oobCode de la URL y no guarda ni registra nada', async () => {
+    crearApiFalsa();
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const codigoSecreto = 'OOB-SECRETO-VERIFICAR-123';
+
+    const { enrutador } = renderizarPanel(
+      `/accion-cuenta?mode=verifyEmail&oobCode=${codigoSecreto}&apiKey=CLAVE-AJENA&continueUrl=https://malicioso.ejemplo`,
+    );
+
+    expect(
+      await screen.findByText("Tu correo quedó verificado. Vuelve a la app y toca 'Ya verifiqué'."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Barlis' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ir a iniciar sesión' })).toHaveAttribute(
+      'href',
+      '/iniciar-sesion',
+    );
+    expect(applyActionCode).toHaveBeenCalledTimes(1);
+    expect(applyActionCode).toHaveBeenCalledWith(firebaseFalso.auth, codigoSecreto);
+
+    // Nunca usa el apiKey de la URL.
+    expect(JSON.stringify(initializeApp.mock.calls)).not.toContain('CLAVE-AJENA');
+
+    // Limpia la query de la URL para no dejar oobCode ni continueUrl en historial.
+    await waitFor(() => {
+      expect(enrutador.state.location.pathname).toBe('/accion-cuenta');
+      expect(enrutador.state.location.search).toBe('');
+    });
+
+    // No persiste ni registra oobCode en almacenamiento ni consola.
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
+    expect(document.cookie).not.toContain(codigoSecreto);
+    const salidaConsola = [...log.mock.calls, ...error.mock.calls, ...warn.mock.calls]
+      .flat()
+      .map(String)
+      .join('|');
+    expect(salidaConsola).not.toContain(codigoSecreto);
+  });
+
+  it('verifyEmail en React StrictMode: llama applyActionCode una sola vez sin quemar el código', async () => {
+    crearApiFalsa();
+    const cliente = crearClienteConsultas();
+    const enrutador = createMemoryRouter(rutas, {
+      initialEntries: ['/accion-cuenta?mode=verifyEmail&oobCode=OOB-STRICT-1'],
+    });
+
+    render(
+      <StrictMode>
+        <QueryClientProvider client={cliente}>
+          <ProveedorSesion>
+            <RouterProvider router={enrutador} />
+          </ProveedorSesion>
+        </QueryClientProvider>
+      </StrictMode>,
+    );
+
+    expect(
+      await screen.findByText("Tu correo quedó verificado. Vuelve a la app y toca 'Ya verifiqué'."),
+    ).toBeInTheDocument();
+    expect(applyActionCode).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['auth/expired-action-code', 'Este enlace ya venció. Pide uno nuevo e intenta de nuevo.'],
+    [
+      'auth/invalid-action-code',
+      'Este enlace ya se usó o no es válido. Pide uno nuevo e intenta de nuevo.',
+    ],
+  ])(
+    'verifyEmail con %s: explica cómo pedir otro y en DEV muestra el código exacto sin oobCode',
+    async (codigoError, mensaje) => {
+      crearApiFalsa();
+      firebaseFalso.fallar('applyActionCode', codigoError);
+      const oob = 'OOB-SECRETO-VENCIDO';
+
+      renderizarPanel(`/accion-cuenta?mode=verifyEmail&oobCode=${oob}`);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(mensaje);
+      expect(screen.getByText(/Reenviar correo/)).toBeInTheDocument();
+      const diagnostico = screen.getByTestId('diagnostico-firebase');
+      expect(diagnostico).toHaveTextContent(codigoError);
+      expect(diagnostico.textContent).not.toContain(oob);
+    },
+  );
+
+  it('diagnóstico: con auth/requests-from-referer-blocked muestra el código en DEV y lo oculta en producción', async () => {
+    crearApiFalsa();
+    firebaseFalso.fallar('applyActionCode', 'auth/requests-from-referer-blocked');
+
+    // En desarrollo (DEV=true por defecto en Vitest) aparece el código para diagnóstico.
+    const { unmount } = renderizarPanel('/accion-cuenta?mode=verifyEmail&oobCode=OOB-REF-1');
+    expect(await screen.findByTestId('diagnostico-firebase')).toHaveTextContent(
+      'auth/requests-from-referer-blocked',
+    );
+    unmount();
+
+    // En producción (DEV=false) solo muestra el mensaje claro, sin el código interno de Firebase.
+    vi.stubEnv('DEV', false);
+    renderizarPanel('/accion-cuenta?mode=verifyEmail&oobCode=OOB-REF-2');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No pudimos completar la acción. Intenta de nuevo.',
+    );
+    expect(screen.queryByTestId('diagnostico-firebase')).not.toBeInTheDocument();
+  });
+
+  it('resetPassword: verifica el código, valida la nueva contraseña con la regla de la app y llama confirmPasswordReset', async () => {
+    crearApiFalsa();
+    const oob = 'OOB-RESET-123';
+    const { enrutador } = renderizarPanel(`/accion-cuenta?mode=resetPassword&oobCode=${oob}`);
+
+    const campoNueva = await screen.findByLabelText('Nueva contraseña');
+    const campoConfirmar = screen.getByLabelText('Confirmar contraseña');
+    expect(verifyPasswordResetCode).toHaveBeenCalledWith(firebaseFalso.auth, oob);
+    await waitFor(() => expect(enrutador.state.location.search).toBe(''));
+
+    // Contraseña sin número ni longitud suficiente.
+    fireEvent.change(campoNueva, { target: { value: 'corta' } });
+    fireEvent.change(campoConfirmar, { target: { value: 'otra' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar nueva contraseña' }));
+    expect(
+      await screen.findByText('La contraseña debe tener al menos 8 caracteres'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Las contraseñas no coinciden')).toBeInTheDocument();
+    expect(confirmPasswordReset).not.toHaveBeenCalled();
+
+    // Sin número.
+    fireEvent.change(campoNueva, { target: { value: 'SoloLetras' } });
+    fireEvent.change(campoConfirmar, { target: { value: 'SoloLetras' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar nueva contraseña' }));
+    expect(
+      await screen.findByText('La contraseña debe tener al menos un número'),
+    ).toBeInTheDocument();
+    expect(confirmPasswordReset).not.toHaveBeenCalled();
+
+    // Contraseña válida según esquemaClave.
+    fireEvent.change(campoNueva, { target: { value: 'Barlis2026' } });
+    fireEvent.change(campoConfirmar, { target: { value: 'Barlis2026' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar nueva contraseña' }));
+
+    expect(
+      await screen.findByText(
+        'Tu contraseña quedó actualizada. Ya puedes iniciar sesión con tu nueva contraseña.',
+      ),
+    ).toBeInTheDocument();
+    expect(confirmPasswordReset).toHaveBeenCalledWith(firebaseFalso.auth, oob, 'Barlis2026');
+    expect(screen.getByRole('link', { name: 'Ir a iniciar sesión' })).toHaveAttribute(
+      'href',
+      '/iniciar-sesion',
+    );
+  });
+
+  it('resetPassword con código vencido o usado: muestra mensaje claro y enlace para pedir otro', async () => {
+    crearApiFalsa();
+    firebaseFalso.fallar('verifyPasswordResetCode', 'auth/expired-action-code');
+
+    renderizarPanel('/accion-cuenta?mode=resetPassword&oobCode=OOB-VENCIDO');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Este enlace ya venció. Pide uno nuevo e intenta de nuevo.',
+    );
+    expect(screen.getByRole('link', { name: 'Pedir un nuevo enlace' })).toHaveAttribute(
+      'href',
+      '/recuperar-clave',
+    );
+    expect(screen.getByTestId('diagnostico-firebase')).toHaveTextContent(
+      'auth/expired-action-code',
+    );
+  });
+
+  it('resetPassword: si confirmPasswordReset falla con auth/invalid-action-code indica cómo pedir otro', async () => {
+    crearApiFalsa();
+    firebaseFalso.fallar('confirmPasswordReset', 'auth/invalid-action-code');
+
+    renderizarPanel('/accion-cuenta?mode=resetPassword&oobCode=OOB-USADO');
+    fireEvent.change(await screen.findByLabelText('Nueva contraseña'), {
+      target: { value: 'Barlis2026' },
+    });
+    fireEvent.change(screen.getByLabelText('Confirmar contraseña'), {
+      target: { value: 'Barlis2026' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar nueva contraseña' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Este enlace ya se usó o no es válido. Pide uno nuevo e intenta de nuevo.',
+    );
+    expect(screen.getByRole('link', { name: 'Pedir un nuevo enlace' })).toHaveAttribute(
+      'href',
+      '/recuperar-clave',
+    );
+  });
+
+  it.each(['recoverEmail', 'verifyAndChangeEmail', 'modoDesconocido'])(
+    'mode=%s: muestra "Este enlace no se puede usar aquí" con enlace a iniciar sesión y sin llamar a Firebase',
+    async (modo) => {
+      crearApiFalsa();
+
+      renderizarPanel(`/accion-cuenta?mode=${modo}&oobCode=OOB-CUALQUIERA`);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Este enlace no se puede usar aquí',
+      );
+      expect(screen.getByRole('link', { name: 'Ir a iniciar sesión' })).toHaveAttribute(
+        'href',
+        '/iniciar-sesion',
+      );
+      expect(applyActionCode).not.toHaveBeenCalled();
+      expect(verifyPasswordResetCode).not.toHaveBeenCalled();
+      expect(confirmPasswordReset).not.toHaveBeenCalled();
+    },
+  );
+
+  it('sin oobCode: muestra enlace incompleto y no llama a Firebase', async () => {
+    crearApiFalsa();
+
+    renderizarPanel('/accion-cuenta?mode=verifyEmail');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Este enlace está incompleto o no es válido.',
+    );
+    expect(screen.getByText(/Reenviar correo/)).toBeInTheDocument();
+    expect(applyActionCode).not.toHaveBeenCalled();
+  });
+
+  it('es ruta pública: funciona incluso cuando ya hay una sesión guardada en el panel', async () => {
+    conSesionGuardada(perfil(['PROPIETARIO']));
+
+    const { enrutador } = renderizarPanel('/accion-cuenta?mode=verifyEmail&oobCode=OOB-PUBLICA');
+
+    expect(
+      await screen.findByText("Tu correo quedó verificado. Vuelve a la app y toca 'Ya verifiqué'."),
+    ).toBeInTheDocument();
+    expect(rutaActual(enrutador)).toBe('/accion-cuenta');
+  });
+});

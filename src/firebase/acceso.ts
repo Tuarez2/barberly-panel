@@ -1,6 +1,8 @@
 // Acciones de Firebase Authentication que usa el panel (D-40, AUT-01, AUT-02, AUT-07). Los errores
 // salen tal cual (FirebaseError con code 'auth/...'); los traduce textos/errores.ts.
 import {
+  applyActionCode,
+  confirmPasswordReset,
   createUserWithEmailAndPassword,
   deleteUser,
   EmailAuthProvider,
@@ -14,6 +16,7 @@ import {
   updatePassword,
   updateProfile,
   type User,
+  verifyPasswordResetCode,
 } from 'firebase/auth';
 
 import { autenticacionFirebase } from './config';
@@ -51,6 +54,20 @@ export function enviarVerificacion(usuario: User): Promise<void> {
 // AUT-07: sin endpoint de la API; Firebase envia el enlace.
 export function enviarRecuperacion(correo: string): Promise<void> {
   return sendPasswordResetEmail(autenticacionFirebase(), correo);
+}
+
+// D-81: acciones de cuenta en /accion-cuenta usando siempre la configuracion fija del panel
+// (nunca el apiKey que pueda llegar en la URL).
+export function aplicarVerificacionCorreo(codigo: string): Promise<void> {
+  return applyActionCode(autenticacionFirebase(), codigo);
+}
+
+export function comprobarCodigoRecuperacion(codigo: string): Promise<string> {
+  return verifyPasswordResetCode(autenticacionFirebase(), codigo);
+}
+
+export function confirmarNuevaClave(codigo: string, claveNueva: string): Promise<void> {
+  return confirmPasswordReset(autenticacionFirebase(), codigo, claveNueva);
 }
 
 // Tras el canje la sesion es solo la de la API: la de Firebase se cierra (un fallo no importa, vive

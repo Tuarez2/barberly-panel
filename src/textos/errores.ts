@@ -67,6 +67,10 @@ const MENSAJES_FIREBASE: Record<string, string> = {
     'Esta cuenta usa inicio de sesión con Google. Administra tu contraseña desde tu cuenta de Google.',
   'auth/requires-recent-login':
     'Tu confirmación venció. Vuelve a confirmar tu identidad e intenta de nuevo.',
+  'auth/expired-action-code': 'Este enlace ya venció. Pide uno nuevo e intenta de nuevo.',
+  'auth/invalid-action-code':
+    'Este enlace ya se usó o no es válido. Pide uno nuevo e intenta de nuevo.',
+  'auth/user-disabled': 'Esta cuenta está deshabilitada.',
 };
 
 const GENERICO = 'No pudimos completar la acción. Intenta de nuevo.';

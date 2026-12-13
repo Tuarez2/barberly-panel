@@ -84,6 +84,34 @@ export const textos = {
       'Si hay una cuenta con ese correo, te enviamos un enlace para crear una contraseña nueva.',
     volver: 'Volver a iniciar sesión',
   },
+  accionCuenta: {
+    tituloVerificacion: 'Verificación de correo',
+    tituloRecuperacion: 'Crea tu nueva contraseña',
+    tituloNoSoportada: 'Enlace no disponible',
+    comprobando: 'Comprobando el enlace…',
+    verificando: 'Verificando tu correo…',
+    verificado: "Tu correo quedó verificado. Vuelve a la app y toca 'Ya verifiqué'.",
+    verificadoPanel: 'Si estabas entrando al panel web, también puedes volver para iniciar sesión.',
+    noSoportado: 'Este enlace no se puede usar aquí',
+    sinCodigo: 'Este enlace está incompleto o no es válido.',
+    comoPedirVerificacion:
+      'Para pedir otro, abre la pantalla «Verifica tu correo» en la app o el panel y toca «Reenviar correo».',
+    comoPedirRecuperacion:
+      'Para pedir otro, usa «¿Olvidaste tu contraseña?» en la app o solicita un nuevo enlace aquí.',
+    pedirOtroEnlace: 'Pedir un nuevo enlace',
+    irIniciarSesion: 'Ir a iniciar sesión',
+    reintentar: 'Reintentar',
+    nuevaClave: 'Nueva contraseña',
+    confirmarClave: 'Confirmar contraseña',
+    ayudaClave: 'Mínimo 8 caracteres, con al menos una letra y un número.',
+    confirmarObligatorio: 'Confirma tu nueva contraseña',
+    clavesNoCoinciden: 'Las contraseñas no coinciden',
+    guardarClave: 'Guardar nueva contraseña',
+    guardandoClave: 'Guardando…',
+    claveActualizada:
+      'Tu contraseña quedó actualizada. Ya puedes iniciar sesión con tu nueva contraseña.',
+    diagnosticoDev: (codigo: string) => `Código de Firebase (solo desarrollo): ${codigo}`,
+  },
   sinAcceso: {
     titulo: 'Este panel es para propietarios',
     mensaje:
