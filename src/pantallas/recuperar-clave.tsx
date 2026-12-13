@@ -1,12 +1,13 @@
-// /recuperar-clave (AUT-07, D-40, sin nodo): Firebase envia el enlace con sendPasswordResetEmail, sin
-// endpoint de la API. Siempre el mismo mensaje, exista o no la cuenta; solo la falta de red o el
-// exceso de intentos se avisan como error.
+// /recuperar-clave (AUT-07, D-40, D-81, sin nodo): solicita a la API el correo propio de
+// recuperacion hacia /accion-cuenta (202 neutro). Siempre el mismo mensaje, exista o no la cuenta;
+// solo la falta de red o el exceso de intentos se avisan como error.
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router';
 import { z } from 'zod';
 
+import { ErrorApi } from '@/api/cliente';
 import { esquemaCorreo } from '@/api/contrato';
 import { AvisoError } from '@/componentes/aviso-error';
 import { AvisoExito } from '@/componentes/aviso-exito';
@@ -25,7 +26,8 @@ type Entrada = z.input<typeof esquemaFormulario>;
 type Salida = z.output<typeof esquemaFormulario>;
 
 // Errores que no dicen nada de la cuenta.
-const AVISABLES = ['auth/network-request-failed', 'auth/too-many-requests'];
+const AVISABLES_API = new Set(['SIN_CONEXION', 'DEMASIADAS_SOLICITUDES']);
+const AVISABLES_FIREBASE = new Set(['auth/network-request-failed', 'auth/too-many-requests']);
 
 export function RecuperarClave() {
   const formulario = useForm<Entrada, unknown, Salida>({
@@ -38,7 +40,8 @@ export function RecuperarClave() {
       try {
         await enviarRecuperacion(correo);
       } catch (error) {
-        if (AVISABLES.includes(codigoFirebase(error) ?? '')) throw error;
+        if (error instanceof ErrorApi && AVISABLES_API.has(error.codigo)) throw error;
+        if (AVISABLES_FIREBASE.has(codigoFirebase(error) ?? '')) throw error;
       }
     },
   });
