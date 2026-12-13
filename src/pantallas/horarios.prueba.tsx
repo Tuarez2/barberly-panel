@@ -179,7 +179,7 @@ describe('Horarios, edición de la grilla (RN-10, D-31)', () => {
     expect(screen.getByLabelText('Cierre del jueves')).toHaveValue('18:00');
     expect(interruptor('Pausa del jueves')).toBeChecked();
     expect(interruptor('Abierto el viernes')).not.toBeChecked();
-    expect(screen.getByRole('region', { name: 'Cambios sin guardar' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Tienes cambios sin guardar' })).toBeInTheDocument();
   });
 
   it('Feriados y cierres se muestra como botón con ícono (sin subrayado rojo)', async () => {
@@ -284,7 +284,9 @@ describe('Horarios, guardado con simulación (RN-24)', () => {
         expect.objectContaining({ diaSemana: 2, horaCierre: '17:00' }),
       ]),
     });
-    expect(screen.queryByRole('region', { name: 'Cambios sin guardar' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: 'Tienes cambios sin guardar' }),
+    ).not.toBeInTheDocument();
   });
 
   it('con citas afectadas abre el diálogo: Volver no guarda y Guardar igual hace el PUT real', async () => {

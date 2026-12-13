@@ -26,7 +26,7 @@ function escribir(etiqueta: string, valor: string) {
 }
 
 async function iniciar(correo = 'Ana@Correo.com', clave = 'clave1234') {
-  await screen.findByRole('heading', { name: 'Qué bueno verte' });
+  await screen.findByRole('heading', { name: 'Hola de nuevo' });
   escribir('Correo', correo);
   escribir('Contraseña', clave);
   fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
@@ -236,16 +236,16 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
     expect(rutaActual(enrutador)).toBe('/registro');
   });
 
-  it('muestra el icono decorativo de marca a 32 px junto a Barlis sin alterar el foco', async () => {
+  it('T8.62: muestra el wordmark Barlis con corte, logo de Google y diseño dividido con foto de portada', async () => {
     crearApiFalsa();
     const { container } = renderizarPanel('/iniciar-sesion');
-    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+    await screen.findByRole('heading', { name: 'Hola de nuevo' });
 
-    const icono = container.querySelector('header img[src="/icono-web-192.png"]');
-    expect(icono).toBeInTheDocument();
-    expect(icono).toHaveAttribute('alt', '');
-    expect(icono).toHaveAttribute('aria-hidden', 'true');
-    expect(icono).toHaveAttribute('width', '32');
-    expect(icono).toHaveAttribute('height', '32');
+    expect(screen.getByRole('img', { name: 'Barlis' })).toBeInTheDocument();
+    expect(screen.getByTestId('logo-google')).toBeInTheDocument();
+    const portada = container.querySelector('img[src="/foto-portada.jpg"]');
+    expect(portada).toBeInTheDocument();
+    expect(portada).toHaveAttribute('alt', '');
+    expect(container.querySelector('header .bg-acento')).not.toBeInTheDocument();
   });
 });

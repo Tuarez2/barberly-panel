@@ -41,7 +41,7 @@ export function IniciarSesion() {
   const conError = acceso.isError && !esCorreoNoVerificado(acceso.error);
 
   return (
-    <MarcoAcceso titulo={t.titulo} subtitulo={t.subtitulo}>
+    <MarcoAcceso titulo={t.titulo} subtitulo={t.subtitulo} dividido>
       <Form {...formulario}>
         <form
           noValidate

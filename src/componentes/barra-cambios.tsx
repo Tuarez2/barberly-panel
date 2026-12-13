@@ -106,6 +106,7 @@ type PropsBarra = {
   texto: string;
   textoDescartar: string;
   textoGuardar: string;
+  textoGuardando?: string;
   alDescartar: () => void;
   alGuardar: () => void;
   guardando?: boolean;
@@ -118,6 +119,7 @@ export function BarraCambios({
   texto,
   textoDescartar,
   textoGuardar,
+  textoGuardando,
   alDescartar,
   alGuardar,
   guardando = false,
@@ -129,7 +131,7 @@ export function BarraCambios({
     <div
       role="region"
       aria-label={texto}
-      className="fixed inset-x-0 bottom-0 z-40 flex flex-wrap items-center justify-between gap-3 border-t border-borde bg-superficie px-4 py-3"
+      className="fixed inset-x-0 bottom-0 z-40 flex flex-wrap items-center justify-between gap-3 border-t border-borde bg-superficie px-5 py-3 md:left-16 lg:left-60 md:px-8"
     >
       <p className="cuerpo-fuerte text-tinta">{texto}</p>
       <div className="flex items-center gap-2">
@@ -142,7 +144,7 @@ export function BarraCambios({
           disabled={guardando || guardarDeshabilitado}
           aria-busy={guardando || undefined}
         >
-          {textoGuardar}
+          {guardando && textoGuardando ? textoGuardando : textoGuardar}
         </Button>
       </div>
     </div>

@@ -30,6 +30,8 @@ export async function listarResenasBarberia(
       total: respuesta.datos.length,
       promedio: '0.00',
       totalResenas: respuesta.datos.length,
+      distribucion: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 },
+      porBarbero: [],
     },
   };
 }

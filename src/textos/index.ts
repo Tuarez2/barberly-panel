@@ -5,7 +5,7 @@ export const textos = {
     nombre: 'Barlis',
   },
   inicioSesion: {
-    titulo: 'Qué bueno verte',
+    titulo: 'Hola de nuevo',
     subtitulo: 'Entra para administrar tu barbería.',
     google: 'Continuar con Google',
     separador: 'o con tu correo',
@@ -292,7 +292,7 @@ export const textos = {
     resumen: 'Resumen',
     agenda: 'Agenda',
     resenas: 'Reseñas',
-    clientesInactivos: 'Clientes que no vuelven',
+    clientesInactivos: 'Por recuperar',
     barberia: 'Barbería',
     servicios: 'Servicios',
     horarios: 'Horarios y cierres',
@@ -306,7 +306,7 @@ export const textos = {
   },
   // Guardado claro (panel-2.md, Principio de UI 3) y ayuda en ícono (Principio 2).
   guardado: {
-    barra: 'Cambios sin guardar',
+    barra: 'Tienes cambios sin guardar',
     descartar: 'Descartar',
     guardar: 'Guardar',
     guardando: 'Guardando…',
@@ -1133,9 +1133,9 @@ export const textos = {
     unaCita: '1 cita',
     variasCitas: (cantidad: number) => `${cantidad} citas`,
   },
-  // Clientes que no vuelven (E4D.B, T10.8, ADM-11, PNL-02, D-69).
+  // Por recuperar (E4D.B, T10.8, E4B.P, T8.62, ADM-11, PNL-02, D-69).
   clientesInactivos: {
-    titulo: 'Clientes que no vuelven',
+    titulo: 'Por recuperar',
     subtitulo:
       'Clientes sin cita reciente ni turno próximo según su frecuencia habitual en tu barbería.',
     ordenEtiqueta: 'Ordenar por',

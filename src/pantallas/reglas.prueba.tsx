@@ -169,7 +169,7 @@ describe('Reglas y anticipo (/reglas, ADM-10, ADM-15, D-61 a D-65)', () => {
         'Los cambios rigen solo hacia adelante: las citas existentes no se modifican ni se cancelan.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument();
   });
 
   it('agrega un valor guardado que no esta en la lista de plazos para no perderlo', async () => {
@@ -224,7 +224,7 @@ describe('Reglas y anticipo (/reglas, ADM-10, ADM-15, D-61 a D-65)', () => {
         'Tus clientes pueden reservar desde 30 minutos hasta 30 días antes, tener hasta 4 citas activas y cancelar desde la app hasta 3 horas antes.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    expect(screen.getByText('Tienes cambios sin guardar')).toBeInTheDocument();
 
     guardar();
 

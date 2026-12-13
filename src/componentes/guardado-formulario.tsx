@@ -28,6 +28,7 @@ export function GuardadoFormulario({
         texto={t.barra}
         textoDescartar={t.descartar}
         textoGuardar={t.guardar}
+        textoGuardando={t.guardando}
         alDescartar={alDescartar}
         alGuardar={alGuardar}
         guardando={guardando}

@@ -40,10 +40,11 @@ describe('Editar perfil (AUT-05)', () => {
     await screen.findByRole('heading', { name: 'Editar perfil' });
     expect(rutaActual(enrutador)).toBe('/perfil');
     expect(screen.getByLabelText('Nombre')).toHaveValue('Ana Pérez');
-    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument();
 
     escribir('Teléfono', '099 123 4568');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Guardar' })[0]!);
+    const barra = screen.getByRole('region', { name: 'Tienes cambios sin guardar' });
+    fireEvent.click(within(barra).getByRole('button', { name: 'Guardar' }));
 
     expect(await screen.findByText('Tus datos se actualizaron.')).toBeInTheDocument();
     expect(api.solicitudes('PATCH /usuarios/yo')[0]?.cuerpo).toEqual({
@@ -204,7 +205,7 @@ describe('Eliminar cuenta en /perfil (D-56, RNF-22)', () => {
     });
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Eliminar mi cuenta' }));
 
-    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+    await screen.findByRole('heading', { name: 'Hola de nuevo' });
     expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
     expect(api.solicitudes('DELETE /usuarios/yo')[0]?.cuerpo).toEqual({
       confirmacion: 'ELIMINAR',
@@ -352,7 +353,7 @@ describe('Completa tu perfil (D-40, AUT-05)', () => {
     crearApiFalsa();
     const { enrutador } = renderizarPanel('/completar-perfil');
 
-    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+    await screen.findByRole('heading', { name: 'Hola de nuevo' });
     expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
   });
 });

@@ -99,7 +99,6 @@ function Marca({ compacta }: { compacta: boolean }) {
         />
         <p className={cn(tipografia.titulo, 'text-tinta')}>{textos.marca.nombre}</p>
       </div>
-      <div aria-hidden="true" className="mt-2 h-px w-12 bg-acento" />
     </div>
   );
 }
@@ -129,16 +128,23 @@ function Conmutador({ compacto }: { compacto: boolean }) {
           <Button
             type="button"
             variant="outline"
-            className={cn('w-full justify-between', compacto && 'justify-center px-0')}
+            title={nombre}
+            className={cn(
+              'h-auto min-h-11 w-full justify-between py-2',
+              compacto && 'justify-center px-0',
+            )}
             aria-label={compacto ? `${t.conmutador}: ${nombre}` : undefined}
           >
-            <Store aria-hidden="true" strokeWidth={1.75} />
+            <Store aria-hidden="true" strokeWidth={1.75} className="shrink-0" />
             {compacto ? null : (
               <>
-                <span className="truncate" data-testid="barberia-activa">
+                <span
+                  className="line-clamp-2 flex-1 text-left leading-snug whitespace-normal"
+                  data-testid="barberia-activa"
+                >
                   {nombre}
                 </span>
-                <ChevronsUpDown aria-hidden="true" strokeWidth={1.75} />
+                <ChevronsUpDown aria-hidden="true" strokeWidth={1.75} className="shrink-0" />
               </>
             )}
           </Button>
@@ -151,10 +157,11 @@ function Conmutador({ compacto }: { compacto: boolean }) {
                 <li key={propia.id}>
                   <button
                     type="button"
+                    title={propia.barberia.nombre}
                     aria-current={actual ? 'true' : undefined}
                     className={cn(
                       tipografia.cuerpo,
-                      'flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-boton px-3 text-left text-tinta outline-none hover:bg-fondo focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                      'flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-boton px-3 py-2 text-left text-tinta outline-none hover:bg-fondo focus-visible:ring-[3px] focus-visible:ring-ring/50',
                       actual && 'font-semibold',
                     )}
                     onClick={() => {
@@ -165,9 +172,9 @@ function Conmutador({ compacto }: { compacto: boolean }) {
                       else elegir(propia.id);
                     }}
                   >
-                    <span className="truncate">{propia.barberia.nombre}</span>
+                    <span className="line-clamp-2 leading-snug">{propia.barberia.nombre}</span>
                     {actual ? (
-                      <Check aria-hidden="true" strokeWidth={1.75} className="size-4" />
+                      <Check aria-hidden="true" strokeWidth={1.75} className="size-4 shrink-0" />
                     ) : null}
                   </button>
                 </li>
