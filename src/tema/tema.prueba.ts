@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { colores, type TokenColor } from './colores';
+import { movimiento } from './movimiento';
+import { sombras } from './sombras';
 import estilos from './estilos.css?raw';
 
 // colorTextoSecundario -> --color-texto-secundario
@@ -18,4 +20,13 @@ describe('Tema (D-26, identidad-visual.md §2)', () => {
       expect(oscuro).toContain(`${variableCss(token)}: ${colores.oscuro[token].toLowerCase()};`);
     },
   );
+
+  it('estilos.css declara duraciones, curvaSalida, sombraHoja y prefers-reduced-motion (§4, §6.1)', () => {
+    expect(estilos).toContain(`--duracion-rapida: ${movimiento.duracionRapida}ms;`);
+    expect(estilos).toContain(`--duracion-base: ${movimiento.duracionBase}ms;`);
+    expect(estilos).toContain(`--duracion-lenta: ${movimiento.duracionLenta}ms;`);
+    expect(estilos).toContain(`--curva-salida: ${movimiento.curvaSalida};`);
+    expect(estilos).toContain(`--sombra-hoja: ${sombras.sombraHoja};`);
+    expect(estilos).toContain('@media (prefers-reduced-motion: reduce)');
+  });
 });

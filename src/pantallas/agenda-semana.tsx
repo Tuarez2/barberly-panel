@@ -96,7 +96,7 @@ export function AgendaSemana({
                         )}
                         onClick={() => alAbrirCita(cita.id)}
                         data-cita-id={cita.id}
-                        className="grid min-h-11 w-full cursor-pointer gap-1 rounded-chico border border-borde bg-fondo px-2 py-1 text-left outline-none hover:bg-borde/40 focus-visible:ring-[3px] focus-visible:ring-ring"
+                        className="grid min-h-11 w-full cursor-pointer gap-1 rounded-chico border border-borde bg-fondo px-2 py-1 text-left transition-colors duration-(--duracion-rapida) ease-(--curva-salida) outline-none hover:bg-borde/40 focus-visible:ring-[3px] focus-visible:ring-ring"
                       >
                         <span
                           className={cn(tipografia.textoChico, 'truncate font-semibold text-tinta')}

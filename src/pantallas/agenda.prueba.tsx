@@ -373,4 +373,21 @@ describe('Agenda, cabecera y URL', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Registrar cita' }));
     await waitFor(() => expect(enrutador.state.location.pathname).toBe('/agenda/citas/nueva'));
   });
+
+  it('E4B.N (T8.55): sin barberos activos mantiene un solo botón primario en Agenda', async () => {
+    const api = conSesionGuardada(propietario);
+    api.responder(`GET /barberias/${ID}`, () =>
+      json({ datos: { id: ID, zonaHoraria: 'America/Guayaquil', publicada: true, horarios: [] } }),
+    );
+    api.responder(`GET /barberias/${ID}/personal`, () =>
+      json({ datos: [], meta: { pagina: 1, limite: 50, total: 0 } }),
+    );
+    api.responder(`GET /barberias/${ID}/agenda`, respuestaDia([], []));
+    renderizarPanel(`/agenda?vista=dia&fecha=${FECHA}`);
+
+    await screen.findByRole('button', { name: 'Invitar barbero' });
+    const primarios = document.querySelectorAll('[data-slot="button"][data-variant="default"]');
+    expect(primarios).toHaveLength(1);
+    expect(primarios[0]).toHaveTextContent('Registrar cita');
+  });
 });

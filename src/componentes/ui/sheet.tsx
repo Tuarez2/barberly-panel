@@ -35,7 +35,7 @@ function SheetContent({
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
-          'fixed inset-y-0 z-50 flex h-full flex-col gap-4 bg-superficie p-4 text-tinta outline-none',
+          'fixed inset-y-0 z-50 flex h-full flex-col gap-4 bg-superficie p-4 text-tinta shadow-(--sombra-hoja) outline-none',
           lado === 'izquierda'
             ? 'left-0 w-4/5 max-w-sm border-r border-borde'
             : 'right-0 w-full max-w-md overflow-y-auto border-l border-borde',
@@ -46,7 +46,7 @@ function SheetContent({
         {children}
         <SheetPrimitive.Close
           aria-label={etiquetaCerrar}
-          className="absolute top-2 right-2 inline-flex size-11 cursor-pointer items-center justify-center rounded-boton text-texto-secundario transition-colors outline-none hover:bg-borde/60 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="absolute top-2 right-2 inline-flex size-11 cursor-pointer items-center justify-center rounded-boton text-texto-secundario transition-colors duration-(--duracion-rapida) ease-(--curva-salida) outline-none hover:bg-borde/60 focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <X aria-hidden="true" strokeWidth={1.75} className="size-4" />
         </SheetPrimitive.Close>

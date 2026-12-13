@@ -284,4 +284,24 @@ describe('Configura tu barbería (PNL-03, ADM-13)', () => {
     fireEvent.click(enlace);
     expect(rutaActual(enrutador)).toBe('/clientes-inactivos');
   });
+
+  it('E4B.N (T8.55): mantiene como máximo un botón primario aunque coincidan configuración, bloqueos por aprobar y estado vacío', async () => {
+    const api = conSesionGuardada(propietario);
+    api.responder(`GET /barberias/${ID}/configuracion`, () =>
+      json({ datos: configuracion(['DATOS']) }),
+    );
+    api.responder(`GET /barberias/${ID}/resumen`, () => json({ datos: sinCitas }));
+    api.responder(`GET /barberias/${ID}`, () =>
+      json({ datos: { id: ID, zonaHoraria: 'America/Guayaquil', publicada: false } }),
+    );
+    api.responder(`GET /barberias/${ID}/bloqueos`, () =>
+      json({ datos: [], meta: { pagina: 1, limite: 50, total: 2 } }),
+    );
+    renderizarPanel('/resumen');
+
+    await screen.findByTestId('tarjeta-por-aprobar');
+    const primarios = document.querySelectorAll('[data-slot="button"][data-variant="default"]');
+    expect(primarios).toHaveLength(1);
+    expect(primarios[0]).toHaveTextContent('Crear servicio');
+  });
 });

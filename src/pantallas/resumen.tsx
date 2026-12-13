@@ -5,7 +5,6 @@ import {
   Calendar,
   CalendarClock,
   CalendarX,
-  ChevronRight,
   Clock,
   DollarSign,
   Eye,
@@ -26,6 +25,7 @@ import { useConfiguracion, useResumen } from '@/api/panel';
 import { BarraProgreso } from '@/componentes/barra-progreso';
 import { EstadoError } from '@/componentes/estado-error';
 import { EstadoVacio } from '@/componentes/estado-vacio';
+import { FilaOpcion } from '@/componentes/fila-opcion';
 import { Pagina } from '@/componentes/pagina';
 import { Button } from '@/componentes/ui/button';
 import { Card, CardContent } from '@/componentes/ui/card';
@@ -187,34 +187,18 @@ function destinoAviso(aviso: AvisoResumen): string | null {
   return null;
 }
 
-function FilaAviso({ aviso }: { aviso: AvisoResumen }) {
+function FilaAviso({ aviso, primera }: { aviso: AvisoResumen; primera: boolean }) {
   const Icono = ICONO_AVISO[aviso.tipo];
   const destino = destinoAviso(aviso);
-  const contenido = (
-    <>
-      <Icono aria-hidden="true" strokeWidth={1.75} className="size-5 shrink-0 text-aviso" />
-      <span className={cn(tipografia.cuerpo, 'min-w-0 flex-1 text-tinta')}>
-        {textoAviso(aviso)}
-      </span>
-      {destino ? (
-        <ChevronRight
-          aria-hidden="true"
-          strokeWidth={1.75}
-          className="size-5 shrink-0 text-texto-secundario"
-        />
-      ) : null}
-    </>
-  );
-  const clases = 'flex min-h-11 items-center gap-3 px-4 py-2';
   return (
-    <li className="border-b border-borde last:border-b-0">
-      {destino ? (
-        <Link to={destino} className={cn(clases, 'hover:bg-fondo')}>
-          {contenido}
-        </Link>
-      ) : (
-        <div className={clases}>{contenido}</div>
-      )}
+    <li>
+      <FilaOpcion
+        primera={primera}
+        icono={Icono}
+        iconoClassName="text-aviso"
+        etiqueta={textoAviso(aviso)}
+        to={destino ?? undefined}
+      />
     </li>
   );
 }
@@ -290,6 +274,7 @@ function Metricas({ resumen, zonaHoraria }: { resumen: ResumenDia; zonaHoraria?:
                 <FilaAviso
                   key={`${aviso.tipo}-${aviso.membresiaId ?? aviso.barberoId ?? i}`}
                   aviso={aviso}
+                  primera={i === 0}
                 />
               ))}
             </ul>
@@ -303,29 +288,25 @@ function Metricas({ resumen, zonaHoraria }: { resumen: ResumenDia; zonaHoraria?:
           </p>
         ) : (
           <ul>
-            {resumen.proximas.slice(0, 5).map((cita) => (
-              <li
-                key={cita.id}
-                className="flex items-center gap-3 border-b border-borde px-4 py-3 last:border-b-0"
-              >
-                <span
-                  className={cn(
-                    tipografia.cuerpoFuerte,
-                    'min-w-14 shrink-0 whitespace-nowrap tabular-nums text-tinta',
-                  )}
-                >
-                  {zonaHoraria ? etiquetaProxima(cita.iniciaEn, resumen.fecha, zonaHoraria) : ''}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className={cn(tipografia.cuerpo, 'block truncate text-tinta')}>
-                    {cita.cliente.nombre ?? r.sinNombre}
-                  </span>
-                  <span
-                    className={cn(tipografia.textoChico, 'block truncate text-texto-secundario')}
-                  >
-                    {cita.servicio.nombre} · {cita.barbero.nombreVisible}
-                  </span>
-                </span>
+            {resumen.proximas.slice(0, 5).map((cita, i) => (
+              <li key={cita.id}>
+                <FilaOpcion
+                  primera={i === 0}
+                  izquierda={
+                    <span
+                      className={cn(
+                        tipografia.cuerpoFuerte,
+                        'min-w-14 shrink-0 whitespace-nowrap text-tinta tabular-nums',
+                      )}
+                    >
+                      {zonaHoraria
+                        ? etiquetaProxima(cita.iniciaEn, resumen.fecha, zonaHoraria)
+                        : ''}
+                    </span>
+                  }
+                  etiqueta={cita.cliente.nombre ?? r.sinNombre}
+                  descripcion={`${cita.servicio.nombre} · ${cita.barbero.nombreVisible}`}
+                />
               </li>
             ))}
           </ul>
@@ -336,8 +317,7 @@ function Metricas({ resumen, zonaHoraria }: { resumen: ResumenDia; zonaHoraria?:
 }
 
 // D-80: el propietario no usa la app; esta tarjeta le avisa de los bloqueos por aprobar.
-function TarjetaPorAprobar({ barberiaId }: { barberiaId: string }) {
-  const total = usePendientes(barberiaId).data?.total ?? 0;
+function TarjetaPorAprobar({ total, primario }: { total: number; primario: boolean }) {
   if (total === 0) return null;
   return (
     <Card data-testid="tarjeta-por-aprobar" className="border-2 border-acento py-4">
@@ -353,7 +333,7 @@ function TarjetaPorAprobar({ barberiaId }: { barberiaId: string }) {
           </h2>
           <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{r.porAprobarTexto}</p>
         </div>
-        <Button asChild>
+        <Button asChild variant={primario ? 'default' : 'outline'}>
           <Link to="/horarios/cierres">{r.revisarBloqueos}</Link>
         </Button>
       </CardContent>
@@ -367,6 +347,7 @@ export function Resumen() {
   const navegar = useNavigate();
   const configuracion = useConfiguracion();
   const resumen = useResumen();
+  const pendientesPorAprobar = usePendientes(barberiaId).data?.total ?? 0;
   const zonaHoraria = useBarberiaGestion().data?.zonaHoraria;
   const titulo = textos.inicio.saludo(perfil?.nombre ?? '');
 
@@ -394,9 +375,15 @@ export function Resumen() {
     );
   } else {
     const publicada = configuracion.data.publicada;
+    const { progreso, pasos } = configuracion.data;
+    const tieneAccionConfig =
+      progreso.completos < progreso.total && pasos.some((paso) => paso.requerido && !paso.completo);
+    // Un solo botón principal por pantalla (E4B.N): prioridad configuración → por aprobar → vacío.
+    const porAprobarPrimario = !tieneAccionConfig && pendientesPorAprobar > 0;
+    const vacioPrimario = !tieneAccionConfig && !porAprobarPrimario;
     cuerpo = (
       <>
-        <TarjetaPorAprobar barberiaId={barberiaId} />
+        <TarjetaPorAprobar total={pendientesPorAprobar} primario={porAprobarPrimario} />
         <TarjetaConfiguracion configuracion={configuracion.data} barberiaId={barberiaId} />
         {resumen.data.citas.total === 0 ? (
           <>
@@ -405,6 +392,7 @@ export function Resumen() {
               texto={r.vacio}
               textoAccion={publicada ? r.verHorarios : r.completarConfiguracion}
               alAccion={() => void navegar(publicada ? '/horarios' : '/configurar')}
+              varianteAccion={vacioPrimario ? 'default' : 'outline'}
             />
             {resumen.data.avisos.length > 0 ? (
               <Seccion titulo={r.avisos}>
@@ -413,6 +401,7 @@ export function Resumen() {
                     <FilaAviso
                       key={`${aviso.tipo}-${aviso.membresiaId ?? aviso.barberoId ?? i}`}
                       aviso={aviso}
+                      primera={i === 0}
                     />
                   ))}
                 </ul>

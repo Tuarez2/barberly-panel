@@ -9,10 +9,18 @@ type Props = {
   texto: string;
   textoAccion?: string;
   alAccion?: () => void;
+  varianteAccion?: 'default' | 'outline' | 'secondary';
   className?: string;
 };
 
-export function EstadoVacio({ icono: Icono, texto, textoAccion, alAccion, className }: Props) {
+export function EstadoVacio({
+  icono: Icono,
+  texto,
+  textoAccion,
+  alAccion,
+  varianteAccion = 'default',
+  className,
+}: Props) {
   return (
     <div
       role="status"
@@ -20,7 +28,11 @@ export function EstadoVacio({ icono: Icono, texto, textoAccion, alAccion, classN
     >
       <Icono aria-hidden="true" strokeWidth={1.75} className="size-8 text-texto-secundario" />
       <p className="cuerpo text-tinta">{texto}</p>
-      {textoAccion && alAccion ? <Button onClick={alAccion}>{textoAccion}</Button> : null}
+      {textoAccion && alAccion ? (
+        <Button variant={varianteAccion} onClick={alAccion}>
+          {textoAccion}
+        </Button>
+      ) : null}
     </div>
   );
 }
