@@ -287,6 +287,16 @@ describe('Reglas y anticipo (/reglas, ADM-10, ADM-15, D-61 a D-65)', () => {
     expect(screen.getByText('Modo de prueba: no se hace ningún cobro real.')).toBeInTheDocument();
   });
 
+  it('T8.64: sin monto ni porcentaje guardados muestra ejemplos por defecto sin error inicial', async () => {
+    await abrir(reglasBase({ montoAnticipo: null, porcentajeAnticipo: null }));
+
+    expect(screen.getByText('Barba $6,00 → anticipo $2,00')).toBeInTheDocument();
+    expect(screen.getByText('Corte y barba $18,00 → anticipo $2,00')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Completa un monto o porcentaje válido para ver el cálculo.'),
+    ).not.toBeInTheDocument();
+  });
+
   it('sin servicios muestra estado vacio en exclusiones y en la vista previa', async () => {
     await abrir(reglasBase(), []);
 

@@ -767,6 +767,7 @@ export const textos = {
     copiarDeBarberia: 'Copiar el de la barbería',
     empezarEnBlanco: 'Empezar en blanco',
     guardado: 'Guardamos los horarios.',
+    estadoGuardado: 'Guardado',
     errores: {
       DATOS_INVALIDOS: 'Revisa los horarios marcados.',
     } as Record<string, string>,
@@ -921,8 +922,13 @@ export const textos = {
     colNombre: 'Nombre',
     colRol: 'Rol',
     colEstado: 'Estado',
-    colServicios: 'Servicios',
+    colServicios: 'Perfil',
     colCitas: 'Citas futuras',
+    colAccion: 'Acción',
+    verDetalle: 'Ver detalle',
+    gestionarDe: (nombre: string) => `Ver detalle de ${nombre}`,
+    sinResenas: 'Sin reseñas',
+    trabajosCuenta: (cantidad: number) => (cantidad === 1 ? '1 trabajo' : `${cantidad} trabajos`),
     sinDato: '—',
     sinBarberosActivos:
       'No tienes barberos activos: tus clientes no pueden reservar hasta que un barbero acepte su invitación y tenga servicios y horario.',
@@ -1143,6 +1149,7 @@ export const textos = {
     excluidoInsignia: 'Sin anticipo',
     sinServiciosActivos: 'Agrega al menos un servicio activo para ver ejemplos de anticipo.',
     configuracionIncompleta: 'Completa un monto o porcentaje válido para ver el cálculo.',
+    ejemploPorDefecto: (valor: string) => `Ejemplo con ${valor} de anticipo (valor de referencia).`,
     detallePlazo: (min: number) =>
       `El cliente tendrá ${min} minutos para pagar. Si no paga, el horario se libera.`,
     modoPrueba: 'Modo de prueba: no se hace ningún cobro real.',

@@ -1,8 +1,8 @@
-// /servicios (ADM-02, ADM-14, nodo 17:1367): servicios activos e inactivos de la barberia
-// activa con GET /barberias/:id/servicios?incluirInactivos=true (Hueco 3), con sus estilos de corte
-// por nombre (D-49). Tabla en escritorio y tarjetas en movil; cada fila abre Editar servicio; nunca se
-// eliminan (RN-21).
-import { Pencil, Plus, Scissors } from 'lucide-react';
+// /servicios (ADM-02, ADM-14, E4B.P T8.64, nodo 17:1367): servicios activos e inactivos de la
+// barberia activa con GET /barberias/:id/servicios?incluirInactivos=true. Toda la fila abre la
+// edicion (sin botones "Editar" repetidos), precio del mismo tamaño que el nombre, y solo se marca
+// insignia para los inactivos (y sin anticipo). Nunca se eliminan (RN-21).
+import { ChevronRight, Plus, Scissors } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 
 import { ESTILOS_CORTE, type ServicioGestion } from '@/api/contrato';
@@ -39,26 +39,17 @@ const estilosDe = (servicio: ServicioGestion) =>
   t.sinEstilos;
 
 function InsigniasServicio({ activo, sinAnticipo }: { activo: boolean; sinAnticipo: boolean }) {
+  if (activo && !sinAnticipo) return null;
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
-      <Badge variant={activo ? 'exito' : 'neutra'}>{activo ? t.activo : t.inactivo}</Badge>
+      {!activo ? <Badge variant="neutra">{t.inactivo}</Badge> : null}
       {sinAnticipo ? <Badge variant="neutra">{t.sinAnticipo}</Badge> : null}
     </span>
   );
 }
 
-function AccionEditar({ servicio }: { servicio: ServicioGestion }) {
-  return (
-    <Button asChild variant="outline">
-      <Link to={`/servicios/${servicio.id}`} aria-label={t.editarServicio(servicio.nombre)}>
-        <Pencil aria-hidden="true" strokeWidth={1.75} />
-        {t.editar}
-      </Link>
-    </Button>
-  );
-}
-
 function TablaServicios({ servicios }: { servicios: ServicioGestion[] }) {
+  const navegar = useNavigate();
   return (
     <Card>
       <CardContent className="px-2">
@@ -69,22 +60,50 @@ function TablaServicios({ servicios }: { servicios: ServicioGestion[] }) {
               <TableHead>{t.colPrecio}</TableHead>
               <TableHead>{t.colDuracion}</TableHead>
               <TableHead>{t.colEstilos}</TableHead>
-              <TableHead>{t.colEstado}</TableHead>
-              <TableHead className="text-right">{t.colAccion}</TableHead>
+              <TableHead className="w-10">
+                <span className="sr-only">{t.colAccion}</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {servicios.map((servicio) => (
-              <TableRow key={servicio.id}>
-                <TableCell className="font-semibold text-tinta">{servicio.nombre}</TableCell>
-                <TableCell className="cifra">{t.precio(servicio.precio)}</TableCell>
-                <TableCell>{t.duracion(servicio.duracionMinutos)}</TableCell>
-                <TableCell className="text-texto-secundario">{estilosDe(servicio)}</TableCell>
+              <TableRow
+                key={servicio.id}
+                onClick={() => void navegar(`/servicios/${servicio.id}`)}
+                className="cursor-pointer transition-colors hover:bg-fondo"
+              >
                 <TableCell>
-                  <InsigniasServicio activo={servicio.activo} sinAnticipo={servicio.sinAnticipo} />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      to={`/servicios/${servicio.id}`}
+                      aria-label={t.editarServicio(servicio.nombre)}
+                      onClick={(evento) => evento.stopPropagation()}
+                      className={cn(
+                        tipografia.cuerpoFuerte,
+                        'rounded-chico text-tinta outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                      )}
+                    >
+                      {servicio.nombre}
+                    </Link>
+                    <InsigniasServicio
+                      activo={servicio.activo}
+                      sinAnticipo={servicio.sinAnticipo}
+                    />
+                  </div>
                 </TableCell>
+                <TableCell className={cn(tipografia.cuerpoFuerte, 'text-tinta tabular-nums')}>
+                  {t.precio(servicio.precio)}
+                </TableCell>
+                <TableCell className="tabular-nums">
+                  {t.duracion(servicio.duracionMinutos)}
+                </TableCell>
+                <TableCell className="text-texto-secundario">{estilosDe(servicio)}</TableCell>
                 <TableCell className="text-right">
-                  <AccionEditar servicio={servicio} />
+                  <ChevronRight
+                    aria-hidden="true"
+                    strokeWidth={1.75}
+                    className="ml-auto size-4 text-texto-secundario"
+                  />
                 </TableCell>
               </TableRow>
             ))}
@@ -100,23 +119,39 @@ function TarjetasServicios({ servicios }: { servicios: ServicioGestion[] }) {
     <ul className="grid gap-3">
       {servicios.map((servicio) => (
         <li key={servicio.id}>
-          <Card>
-            <CardContent className="grid gap-3">
-              <div className="flex items-start justify-between gap-3">
-                <p className={cn(tipografia.cuerpoFuerte, 'text-tinta')}>{servicio.nombre}</p>
-                <InsigniasServicio activo={servicio.activo} sinAnticipo={servicio.sinAnticipo} />
-              </div>
-              <p className={cn(tipografia.textoChico, 'cifra text-tinta')}>
-                {t.precioDuracion(t.precio(servicio.precio), t.duracion(servicio.duracionMinutos))}
-              </p>
-              {servicio.etiquetasEstilo.length > 0 ? (
-                <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
-                  {estilosDe(servicio)}
+          <Card className="relative transition-colors hover:bg-fondo">
+            <CardContent className="flex items-center gap-3">
+              <div className="grid min-w-0 flex-1 gap-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    to={`/servicios/${servicio.id}`}
+                    aria-label={t.editarServicio(servicio.nombre)}
+                    className={cn(
+                      tipografia.cuerpoFuerte,
+                      "rounded-chico text-tinta outline-none after:absolute after:inset-0 after:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                    )}
+                  >
+                    {servicio.nombre}
+                  </Link>
+                  <InsigniasServicio activo={servicio.activo} sinAnticipo={servicio.sinAnticipo} />
+                </div>
+                <p className={cn(tipografia.cuerpoFuerte, 'text-tinta tabular-nums')}>
+                  {t.precioDuracion(
+                    t.precio(servicio.precio),
+                    t.duracion(servicio.duracionMinutos),
+                  )}
                 </p>
-              ) : null}
-              <div>
-                <AccionEditar servicio={servicio} />
+                {servicio.etiquetasEstilo.length > 0 ? (
+                  <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
+                    {estilosDe(servicio)}
+                  </p>
+                ) : null}
               </div>
+              <ChevronRight
+                aria-hidden="true"
+                strokeWidth={1.75}
+                className="size-5 shrink-0 text-texto-secundario"
+              />
             </CardContent>
           </Card>
         </li>

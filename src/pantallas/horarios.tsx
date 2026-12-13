@@ -1,5 +1,5 @@
-// /horarios (ADM-05, D-31, D-44, RN-05, RN-24; nodos 18:1365, 18:1424 y 23:2025): grilla semanal con
-// una pestaña para la barbería y otra por barbero activo (`?barbero=<id>`, para recargar y enlazar).
+// /horarios (ADM-05, D-31, D-44, RN-05, RN-24, E4B.P T8.64; nodos 18:1365, 18:1424 y 23:2025):
+// grilla semanal con una pestaña para la barbería y otra por barbero activo (`?barbero=<id>`).
 import { CalendarX } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 
@@ -36,6 +36,21 @@ export function Horarios() {
   const error = horarios.isError ? horarios.error : personal.isError ? personal.error : null;
   const filas = horarios.data;
 
+  const accionCierres = (
+    <Button asChild variant="outline">
+      <Link
+        to={
+          barberoActual
+            ? `/horarios/cierres/nuevo?barbero=${barberoActual.id}`
+            : '/horarios/cierres'
+        }
+      >
+        <CalendarX aria-hidden="true" strokeWidth={1.75} />
+        {barberoActual ? textos.cierres.agregarBarbero : textos.cierres.enlaceBarberia}
+      </Link>
+    </Button>
+  );
+
   return (
     <Pagina titulo={t.titulo} ancho="ancho">
       {horarios.isPending || personal.isPending ? <CargaHorarios /> : null}
@@ -64,20 +79,6 @@ export function Horarios() {
             ))}
           </TabsList>
           <TabsContent value={pestana} key={`${barberiaId}-${pestana}`}>
-            <div className="mb-4 flex flex-wrap items-center gap-3">
-              <Button asChild variant="outline">
-                <Link
-                  to={
-                    barberoActual
-                      ? `/horarios/cierres/nuevo?barbero=${barberoActual.id}`
-                      : '/horarios/cierres'
-                  }
-                >
-                  <CalendarX aria-hidden="true" strokeWidth={1.75} />
-                  {barberoActual ? textos.cierres.agregarBarbero : textos.cierres.enlaceBarberia}
-                </Link>
-              </Button>
-            </div>
             <EditorHorario
               inicial={semanaDesdeFilas(
                 filas.filter((fila) => fila.barberoId === (barberoActual?.id ?? null)),
@@ -88,6 +89,7 @@ export function Horarios() {
                   : undefined
               }
               barberoId={barberoActual?.id}
+              accionCierres={accionCierres}
             />
           </TabsContent>
         </Tabs>

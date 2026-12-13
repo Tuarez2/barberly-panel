@@ -141,8 +141,25 @@ function configurarBase(
 }
 
 describe('Personal e invitaciones del panel (ADM-04, D-10)', () => {
-  it('ADM-04: desde el menu abre Equipo en una tabla con foto, rol, estado, servicios y citas', async () => {
-    configurarBase();
+  it('ADM-04, T8.64: desde el menu abre Equipo con acciones visibles por fila y perfil con calificación/trabajos', async () => {
+    const api = configurarBase();
+    api.responder(`GET /barberias/${ID}/barberos`, () =>
+      json({
+        datos: [
+          {
+            id: BARBERO_CARLOS,
+            nombreVisible: 'Carlos',
+            urlFoto: null,
+            servicios: [SERVICIO_CORTE],
+            calificacionPromedio: '4.80',
+            totalResenas: 5,
+            totalTrabajos: 3,
+            miniaturasPortafolio: [],
+          },
+        ],
+        meta: { total: 1 },
+      }),
+    );
     const { enrutador } = renderizarPanel('/resumen');
 
     fireEvent.click(await screen.findByRole('link', { name: 'Equipo' }));
@@ -159,9 +176,14 @@ describe('Personal e invitaciones del panel (ADM-04, D-10)', () => {
       'href',
       `/equipo/${MEMBRESIA_CARLOS}`,
     );
+    expect(within(carlos).getByRole('link', { name: 'Ver detalle de Carlos' })).toHaveAttribute(
+      'href',
+      `/equipo/${MEMBRESIA_CARLOS}`,
+    );
     expect(within(carlos).getByText('Barbero')).toBeInTheDocument();
     expect(within(carlos).getByText('Activo')).toBeInTheDocument();
-    expect(within(carlos).getByText('1')).toBeInTheDocument();
+    expect(await within(carlos).findByText(/4\.8 \(5\)/)).toBeInTheDocument();
+    expect(within(carlos).getByText('3 trabajos')).toBeInTheDocument();
     expect(within(carlos).getByText('2')).toBeInTheDocument();
 
     const diego = within(tabla).getByRole('row', { name: /Diego Ruiz/ });

@@ -1,7 +1,8 @@
-// Editor de la grilla semanal de una pestaña de Horarios (ADM-05, RN-05, D-31, D-44): estado de la
-// semana, validación junto al campo, acciones masivas, barra de cambios y guardado con simulación.
-import { CalendarOff, Copy } from 'lucide-react';
-import { useId, useState } from 'react';
+// Editor de la grilla semanal de una pestaña de Horarios (ADM-05, RN-05, D-31, D-44, E4B.P T8.64):
+// Feriados y Copiar horario… en una sola fila con estado "Guardado", barra fija de cambios y
+// guardado con simulación.
+import { CalendarOff, Check, Copy } from 'lucide-react';
+import { type ReactNode, useId, useState } from 'react';
 
 import { AvisoError } from '@/componentes/aviso-error';
 import { EstadoVacio } from '@/componentes/estado-vacio';
@@ -163,9 +164,10 @@ interface Props {
   // Horario de la barbería: solo en la pestaña de un barbero (referencia y avisos, RN-05).
   referencia?: SemanaGrilla;
   barberoId?: string;
+  accionCierres?: ReactNode;
 }
 
-export function EditorHorario({ inicial, referencia, barberoId }: Props) {
+export function EditorHorario({ inicial, referencia, barberoId, accionCierres }: Props) {
   const [base, setBase] = useState(inicial);
   const [semana, setSemana] = useState(inicial);
   const sinHorarioBase = barberoId !== undefined && filasDesdeSemana(base).length === 0;
@@ -186,6 +188,9 @@ export function EditorHorario({ inicial, referencia, barberoId }: Props) {
   if (sinHorarioBase && !iniciado) {
     return (
       <div className="grid gap-3">
+        {accionCierres ? (
+          <div className="flex flex-wrap items-center gap-3">{accionCierres}</div>
+        ) : null}
         <EstadoVacio
           icono={CalendarOff}
           texto={t.sinHorarioBarbero}
@@ -229,8 +234,27 @@ export function EditorHorario({ inicial, referencia, barberoId }: Props) {
         </section>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <DialogoCopiarHorario alAplicar={copiar} />
+      <div
+        data-testid="barra-acciones-horarios"
+        className="flex flex-wrap items-center justify-between gap-3"
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          {accionCierres}
+          <DialogoCopiarHorario alAplicar={copiar} />
+        </div>
+        {!cambios ? (
+          <span
+            role="status"
+            data-testid="estado-guardado-horarios"
+            className={cn(
+              tipografia.textoChico,
+              'inline-flex items-center gap-1.5 text-texto-secundario',
+            )}
+          >
+            <Check aria-hidden="true" strokeWidth={2} className="size-4 text-exito" />
+            {t.estadoGuardado}
+          </span>
+        ) : null}
       </div>
 
       <ul aria-label={t.semana} className="divide-y divide-borde border-y border-borde">
@@ -240,7 +264,6 @@ export function EditorHorario({ inicial, referencia, barberoId }: Props) {
               dia={dia}
               errores={errores[dia.diaSemana] ?? {}}
               alCambiar={cambiar}
-              alCopiar={copiar}
               referencia={
                 referencia
                   ? t.referencia(

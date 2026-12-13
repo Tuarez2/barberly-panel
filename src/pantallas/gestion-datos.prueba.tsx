@@ -101,6 +101,7 @@ describe('Datos de la barberia (ADM-01)', () => {
     );
     expect(screen.getByLabelText('Dirección')).toHaveValue('Av. V. E. Estrada 412, Guayaquil');
     expect(screen.getByLabelText('Teléfono')).toHaveValue('+593991234567');
+    expect(screen.getByTestId('vista-telefono')).toHaveTextContent('099 123 4567');
     expect(screen.getByText('Aún no tienes portada')).toBeInTheDocument();
 
     expect(screen.getByText('Así te ven los clientes')).toBeInTheDocument();
@@ -260,10 +261,9 @@ describe('Datos de la barberia (ADM-01)', () => {
     elegirArchivo(archivo);
 
     expect(await screen.findByText('Tu portada se actualizó.')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Portada de Corte Fino' })).toHaveAttribute(
-      'src',
-      URL_PORTADA,
-    );
+    const imagenesPortada = screen.getAllByRole('img', { name: 'Portada de Corte Fino' });
+    expect(imagenesPortada).toHaveLength(1);
+    expect(imagenesPortada[0]).toHaveAttribute('src', URL_PORTADA);
     const [solicitud] = api.solicitudes(PUT_PORTADA);
     expect(solicitud?.cuerpo).toBeInstanceOf(FormData);
     expect((solicitud?.cuerpo as FormData).get('imagen')).toBe(archivo);
