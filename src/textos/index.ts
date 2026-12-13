@@ -1170,6 +1170,14 @@ export const textos = {
       cancelar: 'Cancelar',
     },
   },
+  iaAsistida: {
+    sugerirDescripcion: 'Sugerir descripción',
+    sugiriendo: 'Sugiriendo…',
+    faltaNombreServicio: 'Escribe primero el nombre del servicio para sugerir una descripción.',
+    noDisponible: 'No pudimos sugerir una descripción ahora. Puedes escribirla manualmente.',
+    limiteAlcanzado:
+      'Tu barbería alcanzó el límite mensual de sugerencias con IA. Puedes escribir la descripción manualmente.',
+  },
   carga: 'Preparando tu panel',
   error: {
     titulo: 'No pudimos abrir tu panel',
