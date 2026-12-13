@@ -36,6 +36,15 @@
   --radius-boton: 12px;
   --radius-tarjeta: 16px;
   --radius-total: 999px;
+
+  /* Movimiento (§6.1, D-26, E4B.N): mismas duraciones que la app y ease-out cúbico. */
+  --duracion-rapida: 150ms;
+  --duracion-base: 250ms;
+  --duracion-lenta: 400ms;
+  --curva-salida: cubic-bezier(0.215, 0.61, 0.355, 1);
+
+  /* Sombras (§4): sin sombra en tarjetas; solo hoja inferior y navegación flotante. */
+  --sombra-hoja: 0 -4px 16px rgb(0 0 0 / 0.12);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -162,5 +171,17 @@
     color: var(--color-tinta);
     font-family: var(--font-cuerpo);
     -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* §6.1: con reducir movimiento todo pasa a desvanecido simple de duracionRapida (150 ms). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: var(--duracion-rapida) !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: var(--duracion-rapida) !important;
+    scroll-behavior: auto !important;
   }
 }
