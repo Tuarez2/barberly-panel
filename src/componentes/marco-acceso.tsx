@@ -1,6 +1,7 @@
 // Marco de las pantallas de acceso del panel (inicio de sesion, registro, sin acceso): el wordmark
 // Barlis con el corte sobre el fondo y el contenido en una tarjeta (identidad-visual.md §4, §6 y §10).
-// En iniciar sesion usa diseño dividido con la foto de portada en pantallas grandes (T8.62).
+// En iniciar sesion usa diseño dividido con el formulario a la izquierda y la foto WebP en la mitad
+// derecha en escritorio, ocultándola en pantallas angostas (E4B.P T8.62/T8.67).
 import type { ReactNode } from 'react';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/componentes/ui/card';
@@ -40,11 +41,15 @@ export function MarcoAcceso({ titulo, subtitulo, dividido = false, children }: P
   if (dividido) {
     return (
       <main className="grid min-h-dvh bg-fondo lg:grid-cols-2">
-        <div className="relative hidden overflow-hidden lg:block" aria-hidden="true">
+        <div className="flex items-center justify-center px-4 py-10 sm:px-8">{formulario}</div>
+        <div
+          className="relative hidden min-h-dvh overflow-hidden bg-tinta lg:block"
+          aria-hidden="true"
+        >
           <img
-            src="/foto-portada.jpg"
+            src="/foto-portada.webp"
             alt=""
-            className="h-full w-full object-cover object-center"
+            className="absolute inset-0 h-full w-full object-cover object-center"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-tinta/75 via-tinta/25 to-transparent" />
           <div className="absolute inset-x-10 bottom-10">
@@ -54,7 +59,6 @@ export function MarcoAcceso({ titulo, subtitulo, dividido = false, children }: P
             </p>
           </div>
         </div>
-        <div className="flex items-center justify-center px-4 py-10 sm:px-8">{formulario}</div>
       </main>
     );
   }

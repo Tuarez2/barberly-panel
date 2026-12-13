@@ -192,6 +192,10 @@ describe('Resumen (PNL-02, PNL-03)', () => {
       name: 'Gráfico de Ingresos de los últimos 7 días',
     });
     expect(svg.querySelectorAll('rect')).toHaveLength(7);
+    // T8.67: el gráfico ocupa todo el ancho de su tarjeta (sin viewBox fijo que lo encoja).
+    expect(svg).toHaveAttribute('width', '100%');
+    expect(svg).not.toHaveAttribute('viewBox');
+    expect(svg).toHaveClass('w-full');
 
     fireEvent.click(screen.getByTestId('grafico-modo-citas'));
     expect(

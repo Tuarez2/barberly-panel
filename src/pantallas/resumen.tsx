@@ -294,13 +294,11 @@ function GraficoSemanal({
   );
   const maximo = Math.max(...valores, 1);
 
-  const ancho = 350;
   const alto = 144;
   const margenArriba = 22;
   const margenAbajo = 26;
   const altoUtil = alto - margenArriba - margenAbajo;
-  const pasoX = ancho / serie.length;
-  const anchoBarra = 26;
+  const anchoColumnaPct = 100 / serie.length;
 
   const deltaIngresos = comparacion
     ? textoDelta(
@@ -388,17 +386,18 @@ function GraficoSemanal({
           ) : null}
 
           <svg
-            viewBox={`0 0 ${ancho} ${alto}`}
+            width="100%"
+            height={alto}
             role="img"
             aria-label={r.semana.etiquetaGrafico(
               modo === 'ingresos' ? r.semana.ingresos : r.semana.citas,
             )}
-            className="h-40 w-full overflow-visible"
+            className="block w-full overflow-visible"
           >
             <line
-              x1={4}
+              x1="0%"
               y1={margenArriba + altoUtil}
-              x2={ancho - 4}
+              x2="100%"
               y2={margenArriba + altoUtil}
               stroke="var(--color-borde)"
               strokeWidth="1"
@@ -406,7 +405,6 @@ function GraficoSemanal({
             {serie.map((punto, indice) => {
               const valor = valores[indice] ?? 0;
               const altura = valor > 0 ? Math.max(4, (valor / maximo) * altoUtil) : 2;
-              const x = indice * pasoX + (pasoX - anchoBarra) / 2;
               const y = margenArriba + altoUtil - altura;
               const esHoy = punto.fecha === fechaHoy;
               const dia = etiquetaDiaCorto(punto.fecha);
@@ -419,12 +417,19 @@ function GraficoSemanal({
                     ? String(valor)
                     : '';
               return (
-                <g key={punto.fecha}>
+                <svg
+                  key={punto.fecha}
+                  x={`${indice * anchoColumnaPct}%`}
+                  y={0}
+                  width={`${anchoColumnaPct}%`}
+                  height={alto}
+                  className="overflow-visible"
+                >
                   <title>{`${dia} (${punto.fecha}): $${punto.ingresos} · ${punto.citas} citas · ${punto.ocupacion}%`}</title>
                   <rect
-                    x={x}
+                    x="22%"
                     y={y}
-                    width={anchoBarra}
+                    width="56%"
                     height={altura}
                     rx={4}
                     fill={
@@ -438,26 +443,26 @@ function GraficoSemanal({
                   />
                   {textoValor ? (
                     <text
-                      x={x + anchoBarra / 2}
+                      x="50%"
                       y={y - 6}
                       textAnchor="middle"
-                      fontSize="10"
+                      fontSize="11"
                       fill="var(--color-texto-secundario)"
                     >
                       {textoValor}
                     </text>
                   ) : null}
                   <text
-                    x={x + anchoBarra / 2}
+                    x="50%"
                     y={alto - 8}
                     textAnchor="middle"
-                    fontSize="11"
+                    fontSize="12"
                     fontWeight={esHoy ? '600' : '400'}
                     fill={esHoy ? 'var(--color-tinta)' : 'var(--color-texto-secundario)'}
                   >
                     {dia}
                   </text>
-                </g>
+                </svg>
               );
             })}
           </svg>
