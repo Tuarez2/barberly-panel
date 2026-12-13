@@ -169,7 +169,7 @@ describe('Reglas y anticipo (/reglas, ADM-10, ADM-15, D-61 a D-65)', () => {
         'Los cambios rigen solo hacia adelante: las citas existentes no se modifican ni se cancelan.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument();
   });
 
   it('agrega un valor guardado que no esta en la lista de plazos para no perderlo', async () => {
@@ -224,7 +224,7 @@ describe('Reglas y anticipo (/reglas, ADM-10, ADM-15, D-61 a D-65)', () => {
         'Tus clientes pueden reservar desde 30 minutos hasta 30 días antes, tener hasta 4 citas activas y cancelar desde la app hasta 3 horas antes.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    expect(screen.getByText('Tienes cambios sin guardar')).toBeInTheDocument();
 
     guardar();
 
@@ -285,6 +285,16 @@ describe('Reglas y anticipo (/reglas, ADM-10, ADM-15, D-61 a D-65)', () => {
     expect(screen.getByText('Barba $6,00 → anticipo $1,00')).toBeInTheDocument();
     expect(screen.getByText('Corte y barba $18,00 → anticipo $2,70')).toBeInTheDocument();
     expect(screen.getByText('Modo de prueba: no se hace ningún cobro real.')).toBeInTheDocument();
+  });
+
+  it('T8.64: sin monto ni porcentaje guardados muestra ejemplos por defecto sin error inicial', async () => {
+    await abrir(reglasBase({ montoAnticipo: null, porcentajeAnticipo: null }));
+
+    expect(screen.getByText('Barba $6,00 → anticipo $2,00')).toBeInTheDocument();
+    expect(screen.getByText('Corte y barba $18,00 → anticipo $2,00')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Completa un monto o porcentaje válido para ver el cálculo.'),
+    ).not.toBeInTheDocument();
   });
 
   it('sin servicios muestra estado vacio en exclusiones y en la vista previa', async () => {

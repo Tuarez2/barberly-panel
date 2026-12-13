@@ -16,6 +16,7 @@ type Props = {
   primera?: boolean;
   to?: string;
   alPresionar?: () => void;
+  ariaCurrent?: 'true' | 'page';
   className?: string;
 };
 
@@ -30,6 +31,7 @@ export function FilaOpcion({
   primera = false,
   to,
   alPresionar,
+  ariaCurrent,
   className,
 }: Props) {
   const interactiva = Boolean(to || alPresionar);
@@ -71,7 +73,7 @@ export function FilaOpcion({
 
   if (to) {
     return (
-      <Link to={to} className={cn(clasesBase, clasesInteractiva)}>
+      <Link to={to} aria-current={ariaCurrent} className={cn(clasesBase, clasesInteractiva)}>
         {contenido}
       </Link>
     );
@@ -79,7 +81,12 @@ export function FilaOpcion({
 
   if (alPresionar) {
     return (
-      <button type="button" onClick={alPresionar} className={cn(clasesBase, clasesInteractiva)}>
+      <button
+        type="button"
+        aria-current={ariaCurrent}
+        onClick={alPresionar}
+        className={cn(clasesBase, clasesInteractiva)}
+      >
         {contenido}
       </button>
     );

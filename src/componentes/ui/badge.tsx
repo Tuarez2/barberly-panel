@@ -12,7 +12,7 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        neutra: 'border-borde bg-superficie text-tinta',
+        neutra: 'border-tinta/20 bg-fondo text-tinta',
         exito: 'border-exito/40 bg-exito/10 text-exito',
         aviso: 'border-aviso/40 bg-aviso/10 text-aviso',
         error: 'border-error/40 bg-error/10 text-error',

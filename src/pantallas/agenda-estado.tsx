@@ -25,6 +25,16 @@ const VISUAL_ESTADO: Record<EstadoCita, { Icono: LucideIcon; clases: string }> =
   AUSENTE: { Icono: UserX, clases: 'border-acento/60 bg-acento/15 text-acento-texto' },
 };
 
+// T8.63: borde izquierdo y tinte sutil por estado en las tarjetas de la vista Día,
+// para no recortar el nombre del cliente con una etiqueta en línea.
+export const ESTILO_TARJETA_ESTADO: Record<EstadoCita, string> = {
+  PENDIENTE: 'border-l-4 border-l-aviso bg-aviso/10 hover:bg-aviso/15',
+  CONFIRMADA: 'border-l-4 border-l-exito bg-exito/10 hover:bg-exito/15',
+  COMPLETADA: 'border-l-4 border-l-tinta bg-superficie hover:bg-fondo',
+  CANCELADA: 'border-l-4 border-l-error bg-error/10 opacity-75 hover:bg-error/15',
+  AUSENTE: 'border-l-4 border-l-acento bg-acento/15 hover:bg-acento/20',
+};
+
 export function InsigniaEstado({
   estado,
   className,

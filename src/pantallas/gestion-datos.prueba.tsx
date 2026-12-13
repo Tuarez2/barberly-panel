@@ -101,6 +101,7 @@ describe('Datos de la barberia (ADM-01)', () => {
     );
     expect(screen.getByLabelText('Dirección')).toHaveValue('Av. V. E. Estrada 412, Guayaquil');
     expect(screen.getByLabelText('Teléfono')).toHaveValue('+593991234567');
+    expect(screen.getByTestId('vista-telefono')).toHaveTextContent('099 123 4567');
     expect(screen.getByText('Aún no tienes portada')).toBeInTheDocument();
 
     expect(screen.getByText('Así te ven los clientes')).toBeInTheDocument();
@@ -197,20 +198,24 @@ describe('Datos de la barberia (ADM-01)', () => {
     expect(screen.getByText('Sin ubicación')).toBeInTheDocument();
   });
 
-  it('PNL-01: Guardar esta deshabilitado sin cambios y la barra aparece al editar', async () => {
+  it('PNL-01, T8.62: sin cambios no hay Guardar arriba y la barra fija aparece al editar', async () => {
     await abrir();
 
-    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
-    expect(screen.queryByRole('region', { name: 'Cambios sin guardar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: 'Tienes cambios sin guardar' }),
+    ).not.toBeInTheDocument();
 
     escribir('Nombre', 'Corte Fino Urdesa');
-    expect(screen.getAllByRole('button', { name: 'Guardar' })[0]).toBeEnabled();
-    const barra = screen.getByRole('region', { name: 'Cambios sin guardar' });
+    const barra = screen.getByRole('region', { name: 'Tienes cambios sin guardar' });
+    expect(within(barra).getByRole('button', { name: 'Guardar' })).toBeEnabled();
     expect(screen.getByTestId('vista-nombre')).toHaveTextContent('Corte Fino Urdesa');
 
     fireEvent.click(within(barra).getByRole('button', { name: 'Descartar' }));
     expect(screen.getByLabelText('Nombre')).toHaveValue('Corte Fino');
-    expect(screen.queryByRole('region', { name: 'Cambios sin guardar' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: 'Tienes cambios sin guardar' }),
+    ).not.toBeInTheDocument();
   });
 
   it('ADM-01: valida con las reglas de POST /barberias antes de enviar', async () => {
@@ -256,10 +261,9 @@ describe('Datos de la barberia (ADM-01)', () => {
     elegirArchivo(archivo);
 
     expect(await screen.findByText('Tu portada se actualizó.')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Portada de Corte Fino' })).toHaveAttribute(
-      'src',
-      URL_PORTADA,
-    );
+    const imagenesPortada = screen.getAllByRole('img', { name: 'Portada de Corte Fino' });
+    expect(imagenesPortada).toHaveLength(1);
+    expect(imagenesPortada[0]).toHaveAttribute('src', URL_PORTADA);
     const [solicitud] = api.solicitudes(PUT_PORTADA);
     expect(solicitud?.cuerpo).toBeInstanceOf(FormData);
     expect((solicitud?.cuerpo as FormData).get('imagen')).toBe(archivo);

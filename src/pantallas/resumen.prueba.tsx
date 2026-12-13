@@ -38,11 +38,35 @@ function configuracion(completos: string[], publicada = false) {
   };
 }
 
+const BARBERO_MARCO = '6f1c2a40-0000-4000-8000-000000000501';
+
+const serieVacia = [
+  { fecha: '2026-11-29', citas: 0, ingresos: '0.00', ocupacion: 0 },
+  { fecha: '2026-11-30', citas: 0, ingresos: '0.00', ocupacion: 0 },
+  { fecha: '2026-12-01', citas: 0, ingresos: '0.00', ocupacion: 0 },
+  { fecha: '2026-12-02', citas: 0, ingresos: '0.00', ocupacion: 0 },
+  { fecha: '2026-12-03', citas: 0, ingresos: '0.00', ocupacion: 0 },
+  { fecha: '2026-12-04', citas: 0, ingresos: '0.00', ocupacion: 0 },
+  { fecha: '2026-12-05', citas: 0, ingresos: '0.00', ocupacion: 0 },
+];
+
+const comparacionVacia = {
+  citasActual: 0,
+  citasAnterior: 0,
+  ingresosActual: '0.00',
+  ingresosAnterior: '0.00',
+  ocupacionActual: 0,
+  ocupacionAnterior: 0,
+};
+
 const sinCitas = {
   fecha: '2026-12-05',
   citas: { total: 0, completadas: 0, porAtender: 0, canceladas: 0, ausentes: 0 },
   ingresos: '0.00',
+  ingresosEsperados: '0.00',
   ocupacion: 0,
+  serieSemanal: serieVacia,
+  comparacionSemanaAnterior: comparacionVacia,
   proximas: [],
   avisos: [],
 };
@@ -51,7 +75,25 @@ const conCitas = {
   fecha: '2026-12-05',
   citas: { total: 3, completadas: 2, porAtender: 1, canceladas: 0, ausentes: 0 },
   ingresos: '25.00',
+  ingresosEsperados: '40.00',
   ocupacion: 40,
+  serieSemanal: [
+    { fecha: '2026-11-29', citas: 2, ingresos: '20.00', ocupacion: 25 },
+    { fecha: '2026-11-30', citas: 3, ingresos: '30.00', ocupacion: 35 },
+    { fecha: '2026-12-01', citas: 1, ingresos: '10.00', ocupacion: 15 },
+    { fecha: '2026-12-02', citas: 4, ingresos: '45.00', ocupacion: 50 },
+    { fecha: '2026-12-03', citas: 2, ingresos: '22.00', ocupacion: 25 },
+    { fecha: '2026-12-04', citas: 5, ingresos: '60.00', ocupacion: 65 },
+    { fecha: '2026-12-05', citas: 3, ingresos: '25.00', ocupacion: 40 },
+  ],
+  comparacionSemanaAnterior: {
+    citasActual: 20,
+    citasAnterior: 15,
+    ingresosActual: '212.00',
+    ingresosAnterior: '180.00',
+    ocupacionActual: 36,
+    ocupacionAnterior: 30,
+  },
   proximas: [
     {
       id: '6f1c2a40-0000-4000-8000-000000000801',
@@ -62,13 +104,13 @@ const conCitas = {
       pendienteDeCierre: false,
       cliente: { nombre: 'Luis Mora', telefono: null },
       servicio: { id: '6f1c2a40-0000-4000-8000-000000000601', nombre: 'Corte clásico' },
-      barbero: { id: '6f1c2a40-0000-4000-8000-000000000501', nombreVisible: 'Marco' },
+      barbero: { id: BARBERO_MARCO, nombreVisible: 'Marco' },
     },
   ],
   avisos: [
     { tipo: 'INVITACION_PENDIENTE', cantidad: 1, nombre: 'Pedro', membresiaId: MEMBRESIA_INVITADA },
     { tipo: 'BARBERO_SIN_HORARIO', cantidad: 1, nombre: 'Marco' },
-    { tipo: 'CITAS_SIN_CERRAR', cantidad: 2, nombre: 'Marco' },
+    { tipo: 'CITAS_SIN_CERRAR', cantidad: 2, nombre: 'Marco', barberoId: BARBERO_MARCO },
   ],
 };
 
@@ -105,7 +147,7 @@ describe('Resumen (PNL-02, PNL-03)', () => {
 
     expect(screen.getByText('Aún no tienes citas hoy')).toBeInTheDocument();
     expect(screen.queryByText('Citas hoy')).not.toBeInTheDocument();
-    expect(screen.queryByText('Ingresos hoy')).not.toBeInTheDocument();
+    expect(screen.queryByText('Cobrado hoy')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Completar configuración' }));
     await screen.findByRole('heading', { name: 'Configura tu barbería' });
@@ -119,11 +161,13 @@ describe('Resumen (PNL-02, PNL-03)', () => {
     expect(rutaActual(enrutador)).toBe('/horarios');
   });
 
-  it('PNL-02, RN-37: con citas muestra 4 métricas, ingresos $25.00 y próximas en hora local', async () => {
+  it('PNL-02, RN-37, T8.63: con citas muestra cobrado/esperado, comparativa semanal y gráfico SVG', async () => {
     abrir('/resumen', configuracion(['DATOS']), conCitas);
 
     expect(await screen.findByText('Citas hoy')).toBeInTheDocument();
+    expect(screen.getByText('Cobrado hoy')).toBeInTheDocument();
     expect(screen.getByText('$25.00')).toBeInTheDocument();
+    expect(screen.getByText('esperado $40.00')).toBeInTheDocument();
     expect(screen.getByText('40%')).toBeInTheDocument();
     expect(screen.getByText('Por atender')).toBeInTheDocument();
     expect(screen.queryByText('Aún no tienes citas hoy')).not.toBeInTheDocument();
@@ -132,13 +176,31 @@ describe('Resumen (PNL-02, PNL-03)', () => {
     expect(screen.getByText('Luis Mora')).toBeInTheDocument();
     expect(screen.getByText('Corte clásico · Marco')).toBeInTheDocument();
 
-    for (const etiqueta of ['Citas hoy', 'Ingresos hoy', 'Ocupación', 'Por atender']) {
+    for (const etiqueta of ['Citas hoy', 'Cobrado hoy', 'Ocupación', 'Por atender']) {
       const tarjeta = screen.getByTestId(`metrica-${etiqueta}`);
       expect(tarjeta.querySelector('svg[aria-hidden="true"]')).toBeInTheDocument();
     }
     expect(screen.getByTestId('resumen-disposicion')).toHaveClass(
       'xl:grid-cols-[minmax(0,1fr)_22rem]',
     );
+
+    const grafico = screen.getByTestId('grafico-semanal');
+    expect(within(grafico).getByText('$212.00')).toBeInTheDocument();
+    expect(within(grafico).getByText('+$32.00 vs. semana anterior')).toBeInTheDocument();
+    expect(within(grafico).getByText('+5 vs. semana anterior')).toBeInTheDocument();
+    const svg = within(grafico).getByRole('img', {
+      name: 'Gráfico de Ingresos de los últimos 7 días',
+    });
+    expect(svg.querySelectorAll('rect')).toHaveLength(7);
+    // T8.67: el gráfico ocupa todo el ancho de su tarjeta (sin viewBox fijo que lo encoja).
+    expect(svg).toHaveAttribute('width', '100%');
+    expect(svg).not.toHaveAttribute('viewBox');
+    expect(svg).toHaveClass('w-full');
+
+    fireEvent.click(screen.getByTestId('grafico-modo-citas'));
+    expect(
+      within(grafico).getByRole('img', { name: 'Gráfico de Citas de los últimos 7 días' }),
+    ).toBeInTheDocument();
   });
 
   it('en Próximas muestra el día cuando la cita no es hoy ("Dom 6 · 09:15")', async () => {
@@ -166,7 +228,7 @@ describe('Resumen (PNL-02, PNL-03)', () => {
     expect(screen.getByText('Ana Vera')).toBeInTheDocument();
   });
 
-  it('avisos: con enlace a Equipo y sin enlace las citas', async () => {
+  it('avisos (T8.63): Equipo y citas sin cerrar enlazan a su destino filtrado', async () => {
     abrir('/resumen', configuracion(['DATOS']), conCitas);
 
     const invitacion = await screen.findByRole('link', { name: /Invitación pendiente: Pedro/ });
@@ -175,8 +237,10 @@ describe('Resumen (PNL-02, PNL-03)', () => {
       'href',
       '/equipo',
     );
-    expect(screen.getByText('2 citas sin cerrar de Marco')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /citas sin cerrar/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /2 citas sin cerrar de Marco/ })).toHaveAttribute(
+      'href',
+      `/agenda?vista=lista&barbero=${BARBERO_MARCO}`,
+    );
   });
 
   it('con los 4 pasos completos: Tu barbería es visible, se cierra con Entendido y sigue cerrado al recargar', async () => {

@@ -10,14 +10,14 @@ function Switch({ className, ...props }: React.ComponentProps<typeof SwitchPrimi
     <SwitchPrimitive.Root
       data-slot="switch"
       className={cn(
-        "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-total border border-borde bg-borde transition-colors outline-none before:absolute before:-inset-2.5 before:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primario data-[state=checked]:bg-primario",
+        "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-total border border-borde bg-borde transition-colors outline-none before:absolute before:-inset-2.5 before:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-tinta data-[state=checked]:bg-tinta",
         className,
       )}
       {...props}
     >
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
-        className="pointer-events-none block size-4 translate-x-1 rounded-total bg-superficie transition-transform data-[state=checked]:translate-x-6 data-[state=checked]:bg-sobre-primario"
+        className="pointer-events-none block size-4 translate-x-1 rounded-total bg-superficie transition-transform data-[state=checked]:translate-x-6 data-[state=checked]:bg-fondo"
       />
     </SwitchPrimitive.Root>
   );

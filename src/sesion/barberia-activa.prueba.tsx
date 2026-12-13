@@ -46,16 +46,29 @@ describe('Barberia activa del propietario (AUT-09)', () => {
     expect(rutaActual(enrutador)).toBe('/sin-acceso');
   });
 
-  it('AUT-09: con varias y ninguna elegida pide elegir, solo entre las PROPIETARIO y por nombre', async () => {
-    conSesionGuardada(perfilCon([corteFino, comoBarbero, barbaNegra]));
+  it('AUT-09, T8.62: con varias muestra dirección por fila, flecha y botón secundario para registrar otra', async () => {
+    const api = conSesionGuardada(perfilCon([corteFino, comoBarbero, barbaNegra]));
+    api.responder(`GET /barberias/${corteFino.barberia.id}`, () =>
+      json({ datos: { id: corteFino.barberia.id, direccion: 'Av. 9 de Octubre 120' } }),
+    );
+    api.responder(`GET /barberias/${barbaNegra.barberia.id}`, () =>
+      json({ datos: { id: barbaNegra.barberia.id, direccion: 'Calle Panamá 305' } }),
+    );
     const { enrutador } = renderizarPanel('/');
 
     await screen.findByRole('heading', { name: 'Elige tu barbería' });
     expect(rutaActual(enrutador)).toBe('/elegir-barberia');
+    expect(await screen.findByText('Av. 9 de Octubre 120')).toBeInTheDocument();
+    expect(screen.getByText('Calle Panamá 305')).toBeInTheDocument();
     const opciones = screen.getAllByRole('listitem').map((opcion) => opcion.textContent);
-    expect(opciones).toEqual(['Barba Negra', 'Corte Fino']);
+    expect(opciones[0]).toContain('Barba Negra');
+    expect(opciones[1]).toContain('Corte Fino');
+    expect(screen.getByRole('link', { name: 'Registrar otra barbería' })).toHaveAttribute(
+      'data-variant',
+      'outline',
+    );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Corte Fino' }));
+    fireEvent.click(screen.getByRole('button', { name: /Corte Fino/ }));
 
     expect(await barberiaActiva()).toHaveTextContent('Corte Fino');
     expect(rutaActual(enrutador)).toBe('/resumen');
@@ -109,7 +122,7 @@ describe('Barberia activa del propietario (AUT-09)', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
 
-    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+    await screen.findByRole('heading', { name: 'Hola de nuevo' });
     expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
     expect(localStorage.getItem(CLAVE_BARBERIA_ACTIVA)).toBeNull();
     expect(localStorage.getItem(`barberly.visibleOculta.${corteFino.barberia.id}`)).toBeNull();
@@ -189,7 +202,7 @@ describe('Barberia activa del propietario (AUT-09)', () => {
     api.responder('POST /autenticacion/firebase', canjeCorrecto(true, 'acceso-otro'));
     const { enrutador } = renderizarPanel('/');
 
-    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+    await screen.findByRole('heading', { name: 'Hola de nuevo' });
     await waitFor(() => expect(localStorage.getItem(CLAVE_BARBERIA_ACTIVA)).toBeNull());
     fireEvent.change(screen.getByLabelText('Correo'), { target: { value: 'otro@correo.com' } });
     fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'clave1234' } });
@@ -207,7 +220,7 @@ describe('Barberia activa del propietario (AUT-09)', () => {
     api.responder('POST /autenticacion/firebase', canjeCorrecto(true, 'acceso-otro'));
     const { enrutador } = renderizarPanel('/iniciar-sesion');
 
-    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+    await screen.findByRole('heading', { name: 'Hola de nuevo' });
     fireEvent.change(screen.getByLabelText('Correo'), { target: { value: 'otro@correo.com' } });
     fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'clave1234' } });
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }));

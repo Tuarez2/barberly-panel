@@ -209,19 +209,7 @@ export function EditarPerfil() {
   const metodoAcceso = perfil ? almacenSesion.metodoAcceso(perfil.id) : null;
 
   return (
-    <Pagina
-      titulo={t.titulo}
-      acciones={
-        <Button
-          type="submit"
-          form={ID_FORMULARIO}
-          disabled={!hayCambios || mutacion.isPending}
-          aria-busy={mutacion.isPending}
-        >
-          {mutacion.isPending ? textos.guardado.guardando : textos.guardado.guardar}
-        </Button>
-      }
-    >
+    <Pagina titulo={t.titulo}>
       {perfil ? <SeccionFotoPerfil perfil={perfil} recargarPerfil={recargarPerfil} /> : null}
 
       <Card>

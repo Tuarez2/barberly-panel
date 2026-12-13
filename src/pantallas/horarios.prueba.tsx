@@ -167,19 +167,20 @@ describe('Horarios, grilla y pestañas (ADM-05, D-44)', () => {
   });
 });
 
-describe('Horarios, edición de la grilla (RN-10, D-31)', () => {
-  it('copia un día a otros con el popover de casillas', async () => {
+describe('Horarios, edición de la grilla (RN-10, D-31, T8.64)', () => {
+  it('T8.64: sin "Abierto" repetido, sin "Copiar a…" por fila, y Feriados + Copiar horario… + Guardado en una fila', async () => {
     await abrir();
-    fireEvent.click(screen.getByRole('button', { name: 'Copiar el lunes a…' }));
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Miércoles' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Jueves' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Copiar' }));
 
-    expect(interruptor('Abierto el miércoles')).toBeChecked();
-    expect(screen.getByLabelText('Cierre del jueves')).toHaveValue('18:00');
-    expect(interruptor('Pausa del jueves')).toBeChecked();
-    expect(interruptor('Abierto el viernes')).not.toBeChecked();
-    expect(screen.getByRole('region', { name: 'Cambios sin guardar' })).toBeInTheDocument();
+    const barra = screen.getByTestId('barra-acciones-horarios');
+    expect(within(barra).getByRole('link', { name: 'Feriados y cierres' })).toBeInTheDocument();
+    expect(within(barra).getByRole('button', { name: 'Copiar horario…' })).toBeInTheDocument();
+    expect(within(barra).getByTestId('estado-guardado-horarios')).toHaveTextContent('Guardado');
+
+    expect(screen.queryByRole('button', { name: /Copiar el lunes a/ })).not.toBeInTheDocument();
+    const lunes = screen.getByRole('group', { name: 'Lunes' });
+    expect(within(lunes).queryByText('Abierto')).not.toBeInTheDocument();
+    const domingo = screen.getByRole('group', { name: 'Domingo' });
+    expect(within(domingo).getByText('Cerrado')).toBeInTheDocument();
   });
 
   it('Feriados y cierres se muestra como botón con ícono (sin subrayado rojo)', async () => {
@@ -284,7 +285,9 @@ describe('Horarios, guardado con simulación (RN-24)', () => {
         expect.objectContaining({ diaSemana: 2, horaCierre: '17:00' }),
       ]),
     });
-    expect(screen.queryByRole('region', { name: 'Cambios sin guardar' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: 'Tienes cambios sin guardar' }),
+    ).not.toBeInTheDocument();
   });
 
   it('con citas afectadas abre el diálogo: Volver no guarda y Guardar igual hace el PUT real', async () => {

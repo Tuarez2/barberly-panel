@@ -72,10 +72,12 @@ describe('Servicios (ADM-02, ADM-14, Hueco 3)', () => {
 
     const tabla = await screen.findByRole('table');
     const filaActiva = within(tabla).getByRole('row', { name: /Corte clásico/ });
-    expect(within(filaActiva).getByText('$25.00')).toBeInTheDocument();
+    const celdaPrecio = within(filaActiva).getByText('$25.00');
+    expect(celdaPrecio).toBeInTheDocument();
+    expect(celdaPrecio).not.toHaveClass('cifra');
     expect(within(filaActiva).getByText('30 min')).toBeInTheDocument();
     expect(within(filaActiva).getByText('Fade clásico · Undercut')).toBeInTheDocument();
-    expect(within(filaActiva).getByText('Activo')).toBeInTheDocument();
+    expect(within(filaActiva).queryByText('Activo')).not.toBeInTheDocument();
     const filaInactiva = within(tabla).getByRole('row', { name: /Barba/ });
     expect(within(filaInactiva).getByText('Inactivo')).toBeInTheDocument();
 
@@ -86,10 +88,14 @@ describe('Servicios (ADM-02, ADM-14, Hueco 3)', () => {
       'href',
       '/servicios/6f1c2a40-0000-4000-8000-000000000601',
     );
+    expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Agregar servicio' })).toHaveAttribute(
       'href',
       '/servicios/nuevo',
     );
+
+    fireEvent.click(filaActiva);
+    expect(rutaActual(enrutador)).toBe('/servicios/6f1c2a40-0000-4000-8000-000000000601');
   });
 
   it('muestra la etiqueta "Sin anticipo" solo en los servicios excluidos (tabla y móvil)', async () => {
@@ -240,7 +246,7 @@ describe('Agregar servicio (ADM-02, RN-22, D-49)', () => {
     fireEvent.blur(screen.getByLabelText('Precio (USD)'));
     expect(screen.getByLabelText('Precio (USD)')).toHaveValue('12.50');
     expect(screen.getByText('$')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Cambios sin guardar' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Tienes cambios sin guardar' })).toBeInTheDocument();
   });
 
   it('RN-22: valida nombre y precio antes de enviar', async () => {

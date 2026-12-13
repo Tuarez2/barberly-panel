@@ -132,10 +132,18 @@ describe('Agenda, vista Día (AGE-01, AGE-02, AGE-11)', () => {
     const bloque = columnaLuis.getByRole('button', {
       name: /Cita de Carlos Mena.*de 09:00 a 09:30.*Confirmada/,
     });
+    expect(bloque).toHaveAttribute('data-estado', 'CONFIRMADA');
+    expect(bloque).toHaveClass('border-l-exito');
     expect(bloque).toHaveTextContent('Confirmada');
     expect(within(screen.getByTestId(`columna-${DIEGO}`)).getByTestId('bloqueo')).toHaveTextContent(
       'Bloqueado hasta las 14:00',
     );
+    // Un espacio libre incluye el ícono "+" visible al pasar o con foco de teclado (T8.63).
+    const huecoLibre = columnaLuis.getByRole('button', {
+      name: 'Registrar cita con Luis a las 10:00',
+    });
+    expect(huecoLibre.querySelector('svg[aria-hidden="true"]')).toBeInTheDocument();
+    expect(huecoLibre).toHaveClass('group');
     // Un espacio con cita no es un espacio libre.
     expect(
       screen.queryByRole('button', { name: 'Registrar cita con Luis a las 09:00' }),

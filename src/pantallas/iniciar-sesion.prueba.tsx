@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -11,6 +11,8 @@ import {
   sinRed,
 } from '@/pruebas/api-falsa';
 import {
+  crearUsuarioFalso,
+  ErrorFirebaseFalso,
   firebaseFalso,
   GoogleAuthProvider,
   sendEmailVerification,
@@ -26,7 +28,7 @@ function escribir(etiqueta: string, valor: string) {
 }
 
 async function iniciar(correo = 'Ana@Correo.com', clave = 'clave1234') {
-  await screen.findByRole('heading', { name: 'Qué bueno verte' });
+  await screen.findByRole('heading', { name: 'Hola de nuevo' });
   escribir('Correo', correo);
   escribir('Contraseña', clave);
   fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
@@ -171,17 +173,135 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
     expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
   });
 
-  it('Firebase auth/popup-closed-by-user: dice que se cerro la ventana de Google', async () => {
+  it.each(['auth/popup-closed-by-user', 'auth/cancelled-popup-request'])(
+    'T8.67: Firebase %s con Google: sale de "Entrando…" sin mensaje de error',
+    async (codigo) => {
+      const api = crearApiFalsa();
+      firebaseFalso.fallar('iniciar', codigo);
+      renderizarPanel('/iniciar-sesion');
+
+      await conGoogle();
+
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Continuar con Google' })).toBeEnabled(),
+      );
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(api.fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it('T8.67: Firebase auth/popup-blocked con Google: explica que se bloqueó la ventana', async () => {
     const api = crearApiFalsa();
-    firebaseFalso.fallar('iniciar', 'auth/popup-closed-by-user');
+    firebaseFalso.fallar('iniciar', 'auth/popup-blocked');
     renderizarPanel('/iniciar-sesion');
 
     await conGoogle();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Cerraste la ventana de Google antes de terminar. Intenta de nuevo.',
+      'Tu navegador bloqueó la ventana de Google. Permite las ventanas emergentes e intenta de nuevo.',
     );
+    expect(screen.getByRole('button', { name: 'Continuar con Google' })).toBeEnabled();
     expect(api.fetch).not.toHaveBeenCalled();
+  });
+
+  describe('T8.67: ventana de Google abierta (Firebase tarda en avisar que se cerró)', () => {
+    interface PopupPendiente {
+      resolver: () => void;
+      rechazar: (codigo: string) => void;
+    }
+
+    function popupPendiente(): PopupPendiente {
+      let resolver = () => undefined as void;
+      let rechazar = (_codigo: string) => undefined as void;
+      signInWithPopup.mockImplementationOnce(
+        () =>
+          new Promise((resolve, reject) => {
+            resolver = () => {
+              const usuario = crearUsuarioFalso({ proveedores: ['google.com'] });
+              firebaseFalso.auth.currentUser = usuario;
+              resolve({ user: usuario } as never);
+            };
+            rechazar = (codigo) => reject(new ErrorFirebaseFalso(codigo));
+          }),
+      );
+      return { resolver: () => resolver(), rechazar: (codigo) => rechazar(codigo) };
+    }
+
+    it('el formulario de correo sigue usable y solo se desactiva el botón de Google', async () => {
+      const api = apiPropietario();
+      popupPendiente();
+      const { enrutador } = renderizarPanel('/iniciar-sesion');
+
+      await conGoogle();
+
+      expect(screen.getByRole('button', { name: /Continuar con Google|Entrando/ })).toBeDisabled();
+      const correo = screen.getByLabelText('Correo');
+      const boton = screen.getByRole('button', { name: 'Iniciar sesión' });
+      expect(correo).toBeEnabled();
+      expect(screen.getByLabelText('Contraseña')).toBeEnabled();
+      expect(boton).toBeEnabled();
+      expect(screen.queryByText('Entrando…', { selector: 'button' })).toBeNull();
+
+      escribir('Correo', 'ana@correo.com');
+      escribir('Contraseña', 'clave1234');
+      fireEvent.click(boton);
+
+      expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
+      expect(rutaActual(enrutador)).toBe('/resumen');
+      expect(api.solicitudes('POST /autenticacion/firebase')).toHaveLength(1);
+    });
+
+    it('al volver el foco a la pestaña el botón de Google queda disponible enseguida', async () => {
+      crearApiFalsa();
+      popupPendiente();
+      renderizarPanel('/iniciar-sesion');
+
+      await conGoogle();
+      const google = screen.getByRole('button', { name: /Continuar con Google|Entrando/ });
+      expect(google).toBeDisabled();
+
+      act(() => {
+        window.dispatchEvent(new Event('focus'));
+      });
+
+      expect(screen.getByRole('button', { name: 'Continuar con Google' })).toBeEnabled();
+    });
+
+    it('si después llega popup-closed-by-user se ignora sin mensaje', async () => {
+      const api = crearApiFalsa();
+      const popup = popupPendiente();
+      renderizarPanel('/iniciar-sesion');
+
+      await conGoogle();
+      act(() => {
+        window.dispatchEvent(new Event('focus'));
+      });
+      await act(async () => {
+        popup.rechazar('auth/popup-closed-by-user');
+      });
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Continuar con Google' })).toBeEnabled();
+      expect(api.fetch).not.toHaveBeenCalled();
+    });
+
+    it('si después llega un éxito tardío se procesa con normalidad', async () => {
+      const api = apiPropietario();
+      const popup = popupPendiente();
+      const { enrutador } = renderizarPanel('/iniciar-sesion');
+
+      await conGoogle();
+      act(() => {
+        window.dispatchEvent(new Event('focus'));
+      });
+      await act(async () => {
+        popup.resolver();
+      });
+
+      expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
+      expect(rutaActual(enrutador)).toBe('/resumen');
+      expect(api.solicitudes('POST /autenticacion/firebase')).toHaveLength(1);
+    });
   });
 
   it('DEMASIADAS_SOLICITUDES en el canje: pide esperar y cierra Firebase', async () => {
@@ -236,16 +356,17 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
     expect(rutaActual(enrutador)).toBe('/registro');
   });
 
-  it('muestra el icono decorativo de marca a 32 px junto a Barlis sin alterar el foco', async () => {
+  it('T8.62: muestra el wordmark Barlis con corte, logo de Google y diseño dividido con foto de portada', async () => {
     crearApiFalsa();
     const { container } = renderizarPanel('/iniciar-sesion');
-    await screen.findByRole('heading', { name: 'Qué bueno verte' });
+    await screen.findByRole('heading', { name: 'Hola de nuevo' });
 
-    const icono = container.querySelector('header img[src="/icono-web-192.png"]');
-    expect(icono).toBeInTheDocument();
-    expect(icono).toHaveAttribute('alt', '');
-    expect(icono).toHaveAttribute('aria-hidden', 'true');
-    expect(icono).toHaveAttribute('width', '32');
-    expect(icono).toHaveAttribute('height', '32');
+    expect(screen.getByRole('img', { name: 'Barlis' })).toBeInTheDocument();
+    expect(screen.getByTestId('logo-google')).toBeInTheDocument();
+    const portada = container.querySelector('img[src="/foto-portada.webp"]');
+    expect(portada).toBeInTheDocument();
+    expect(portada).toHaveAttribute('alt', '');
+    expect(portada?.parentElement).toHaveClass('hidden', 'lg:block');
+    expect(container.querySelector('header .bg-acento')).not.toBeInTheDocument();
   });
 });

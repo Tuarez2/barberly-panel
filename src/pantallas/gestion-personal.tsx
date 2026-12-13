@@ -1,12 +1,13 @@
-// /equipo (ADM-04, nodo 18:1273): equipo de la barberia activa con GET /barberias/:id/personal.
-// Tabla en escritorio y tarjetas en movil; cada persona abre su detalle y "Invitar" va en la
-// cabecera (panel-2.md, Principios de UI 2 y 5).
-import { ChevronLeft, ChevronRight, UserPlus, Users } from 'lucide-react';
+// /equipo (ADM-04, E4B.P T8.64, nodo 18:1273): equipo de la barberia activa con
+// GET /barberias/:id/personal y perfil público (calificación y trabajos) desde GET /barberias/:id/barberos.
+// Acciones visibles por fila, insignia Inactivo legible y aviso si un barbero no tiene servicios.
+import { ChevronLeft, ChevronRight, Star, UserPlus, Users } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
+import { useBarberosBarberia } from '@/api/citas-detalle';
 import { urlArchivo } from '@/api/cliente';
-import type { ElementoPersonal } from '@/api/contrato';
+import type { BarberoBarberia, ElementoPersonal } from '@/api/contrato';
 import { usePersonal } from '@/api/personal';
 import { EstadoError } from '@/componentes/estado-error';
 import { EstadoVacio } from '@/componentes/estado-vacio';
@@ -23,6 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/componentes/ui/table';
+import { useBarberiaActiva } from '@/sesion/barberia-activa';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { mensajeDeError } from '@/textos/errores';
@@ -113,7 +115,69 @@ function EnlacePersona({
   );
 }
 
-function TablaPersonal({ elementos, pagina }: { elementos: ElementoPersonal[]; pagina: number }) {
+function CeldaPerfilBarbero({
+  elemento,
+  publico,
+}: {
+  elemento: ElementoPersonal;
+  publico?: BarberoBarberia;
+}) {
+  if (!elemento.barbero) {
+    return <span className="text-texto-secundario">{t.sinDato}</span>;
+  }
+
+  const sinServicios = elemento.barbero.servicios.length === 0;
+  return (
+    <div className="grid gap-0.5">
+      {publico ? (
+        <span
+          className={cn(
+            tipografia.textoChico,
+            'inline-flex flex-wrap items-center gap-1.5 text-tinta',
+          )}
+        >
+          {publico.totalResenas > 0 ? (
+            <span className="inline-flex items-center gap-1 font-medium tabular-nums">
+              <Star
+                aria-hidden="true"
+                className="size-3.5 fill-acento text-acento"
+                strokeWidth={1.75}
+              />
+              {Number(publico.calificacionPromedio).toFixed(1)} ({publico.totalResenas})
+            </span>
+          ) : (
+            <span className="text-texto-secundario">{t.sinResenas}</span>
+          )}
+          <span aria-hidden="true" className="text-texto-secundario">
+            ·
+          </span>
+          <span className="text-texto-secundario tabular-nums">
+            {t.trabajosCuenta(publico.totalTrabajos)}
+          </span>
+        </span>
+      ) : (
+        <span className={cn(tipografia.textoChico, 'text-texto-secundario tabular-nums')}>
+          {t.serviciosCuenta(elemento.barbero.servicios.length)}
+        </span>
+      )}
+      {sinServicios ? (
+        <span className={cn(tipografia.textoChico, 'font-medium text-aviso')}>
+          {t.serviciosCuenta(0)}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+function TablaPersonal({
+  elementos,
+  pagina,
+  publicosPorId,
+}: {
+  elementos: ElementoPersonal[];
+  pagina: number;
+  publicosPorId: Map<string, BarberoBarberia>;
+}) {
   return (
     <Card>
       <CardContent className="px-2">
@@ -126,32 +190,47 @@ function TablaPersonal({ elementos, pagina }: { elementos: ElementoPersonal[]; p
               <TableHead>{t.colEstado}</TableHead>
               <TableHead>{t.colServicios}</TableHead>
               <TableHead className="text-right">{t.colCitas}</TableHead>
+              <TableHead className="text-right">{t.colAccion}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {elementos.map((elemento) => (
-              <TableRow key={elemento.membresiaId}>
-                <TableCell>
-                  <Avatar elemento={elemento} />
-                </TableCell>
-                <TableCell>
-                  <EnlacePersona elemento={elemento} pagina={pagina} />
-                  <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
-                    {elemento.usuario.correo}
-                  </p>
-                </TableCell>
-                <TableCell>{t.roles[elemento.rol]}</TableCell>
-                <TableCell>
-                  <InsigniaEstado estado={elemento.estado} />
-                </TableCell>
-                <TableCell className="cifra">
-                  {elemento.barbero ? elemento.barbero.servicios.length : t.sinDato}
-                </TableCell>
-                <TableCell className="cifra text-right">
-                  {esBarberoActivo(elemento) ? elemento.citasFuturas : t.sinDato}
-                </TableCell>
-              </TableRow>
-            ))}
+            {elementos.map((elemento) => {
+              const publico = elemento.barbero ? publicosPorId.get(elemento.barbero.id) : undefined;
+              return (
+                <TableRow key={elemento.membresiaId}>
+                  <TableCell>
+                    <Avatar elemento={elemento} />
+                  </TableCell>
+                  <TableCell>
+                    <EnlacePersona elemento={elemento} pagina={pagina} />
+                    <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
+                      {elemento.usuario.correo}
+                    </p>
+                  </TableCell>
+                  <TableCell>{t.roles[elemento.rol]}</TableCell>
+                  <TableCell>
+                    <InsigniaEstado estado={elemento.estado} />
+                  </TableCell>
+                  <TableCell>
+                    <CeldaPerfilBarbero elemento={elemento} publico={publico} />
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {esBarberoActivo(elemento) ? elemento.citasFuturas : t.sinDato}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button asChild variant="outline" size="sm">
+                      <Link
+                        to={`/equipo/${elemento.membresiaId}`}
+                        state={{ pagina }}
+                        aria-label={t.gestionarDe(nombreDe(elemento))}
+                      >
+                        {t.verDetalle}
+                      </Link>
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </CardContent>
@@ -162,15 +241,24 @@ function TablaPersonal({ elementos, pagina }: { elementos: ElementoPersonal[]; p
 function TarjetasPersonal({
   elementos,
   pagina,
+  publicosPorId,
 }: {
   elementos: ElementoPersonal[];
   pagina: number;
+  publicosPorId: Map<string, BarberoBarberia>;
 }) {
   return (
     <ul className="grid gap-3">
       {elementos.map((elemento) => {
+        const publico = elemento.barbero ? publicosPorId.get(elemento.barbero.id) : undefined;
         const detalles: string[] = [];
-        if (elemento.barbero) detalles.push(t.serviciosCuenta(elemento.barbero.servicios.length));
+        if (publico && publico.totalResenas > 0) {
+          detalles.push(
+            `${Number(publico.calificacionPromedio).toFixed(1)} ★ (${publico.totalResenas})`,
+          );
+        } else if (elemento.barbero) {
+          detalles.push(t.serviciosCuenta(elemento.barbero.servicios.length));
+        }
         if (esBarberoActivo(elemento)) detalles.push(t.citasFuturas(elemento.citasFuturas));
         return (
           <li key={elemento.membresiaId}>
@@ -224,7 +312,7 @@ function Paginacion({
       >
         <ChevronLeft aria-hidden="true" strokeWidth={1.75} />
       </Button>
-      <span className={cn(tipografia.textoChico, 'cifra text-texto-secundario')}>
+      <span className={cn(tipografia.textoChico, 'text-texto-secundario tabular-nums')}>
         {t.paginaResumen(pagina, totalPaginas)}
       </span>
       <Button
@@ -242,8 +330,10 @@ function Paginacion({
 }
 
 export function GestionPersonal() {
+  const { barberiaId } = useBarberiaActiva();
   const [pagina, setPagina] = useState(1);
   const consulta = usePersonal(pagina);
+  const barberosPublicos = useBarberosBarberia(barberiaId);
   const navegar = useNavigate();
   const modo = useModoMenu();
   const datos = consulta.data;
@@ -255,6 +345,10 @@ export function GestionPersonal() {
     !vacio &&
     datos.meta.pagina === 1 &&
     !elementos.some((item) => item.rol === 'BARBERO' && item.estado === 'ACTIVO');
+
+  const publicosPorId = new Map<string, BarberoBarberia>(
+    (barberosPublicos.data ?? []).map((barbero) => [barbero.id, barbero]),
+  );
 
   return (
     <Pagina
@@ -288,9 +382,17 @@ export function GestionPersonal() {
       ) : null}
       {datos && !vacio ? (
         modo === 'movil' ? (
-          <TarjetasPersonal elementos={elementos} pagina={datos.meta.pagina} />
+          <TarjetasPersonal
+            elementos={elementos}
+            pagina={datos.meta.pagina}
+            publicosPorId={publicosPorId}
+          />
         ) : (
-          <TablaPersonal elementos={elementos} pagina={datos.meta.pagina} />
+          <TablaPersonal
+            elementos={elementos}
+            pagina={datos.meta.pagina}
+            publicosPorId={publicosPorId}
+          />
         )
       ) : null}
       {totalPaginas > 1 ? (

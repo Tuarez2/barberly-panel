@@ -25,7 +25,6 @@ import { CampoNumero } from '@/componentes/campo-numero';
 import { EstadoError } from '@/componentes/estado-error';
 import { GuardadoFormulario } from '@/componentes/guardado-formulario';
 import { Pagina } from '@/componentes/pagina';
-import { Button } from '@/componentes/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/componentes/ui/card';
 import {
   Form,
@@ -188,19 +187,7 @@ function FormularioReglas({ barberiaId, reglas, servicios }: PropsFormulario) {
   const hayCambios = formulario.formState.isDirty;
 
   return (
-    <Pagina
-      titulo={t.titulo}
-      acciones={
-        <Button
-          type="submit"
-          form={ID_FORMULARIO}
-          disabled={!hayCambios || mutacion.isPending}
-          aria-busy={mutacion.isPending}
-        >
-          {mutacion.isPending ? textos.guardado.guardando : textos.guardado.guardar}
-        </Button>
-      }
-    >
+    <Pagina titulo={t.titulo}>
       <Form {...formulario}>
         <form
           id={ID_FORMULARIO}
