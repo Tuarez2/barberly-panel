@@ -4,6 +4,7 @@
 import { ChevronLeft, ChevronRight, MessageCircle, UserCheck } from 'lucide-react';
 import { DateTime } from 'luxon';
 import { type FormEvent, useRef, useState } from 'react';
+import { Link } from 'react-router';
 
 import { urlWhatsapp, useClientesInactivos } from '@/api/clientes-inactivos';
 import type { ClienteInactivo, OrdenClientesInactivos } from '@/api/contrato';
@@ -161,9 +162,17 @@ export function ClientesInactivos() {
                   <CardContent className="grid gap-3">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className={cn(tipografia.cuerpoFuerte, 'truncate text-tinta')}>
+                        <Link
+                          to={`/clientes/${encodeURIComponent(cliente.clave)}`}
+                          aria-label={t.verFicha(cliente.nombre)}
+                          className={cn(
+                            tipografia.cuerpoFuerte,
+                            'inline-flex min-h-11 max-w-full items-center truncate text-tinta underline underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-ring',
+                          )}
+                          data-testid={`ficha-${cliente.clave}`}
+                        >
                           {cliente.nombre}
-                        </p>
+                        </Link>
                         <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
                           {formatearFechaLocal(cliente.ultimoCorte.fecha, zonaHoraria)} ·{' '}
                           {cliente.ultimoCorte.servicio.nombre}
@@ -211,7 +220,16 @@ export function ClientesInactivos() {
               <TableBody>
                 {clientes.map((cliente) => (
                   <TableRow key={cliente.clave} data-testid={`fila-inactivo-${cliente.clave}`}>
-                    <TableCell className="font-medium text-tinta">{cliente.nombre}</TableCell>
+                    <TableCell className="font-medium text-tinta">
+                      <Link
+                        to={`/clientes/${encodeURIComponent(cliente.clave)}`}
+                        aria-label={t.verFicha(cliente.nombre)}
+                        className="inline-flex min-h-11 items-center text-tinta underline underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-ring"
+                        data-testid={`ficha-${cliente.clave}`}
+                      >
+                        {cliente.nombre}
+                      </Link>
+                    </TableCell>
                     <TableCell>
                       <span className="block text-tinta">
                         {formatearFechaLocal(cliente.ultimoCorte.fecha, zonaHoraria)}

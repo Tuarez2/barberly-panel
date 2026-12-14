@@ -4,6 +4,7 @@ import { DateTime } from 'luxon';
 
 import type { Agenda, CitaAgenda, EstadoCita } from '@/api/contrato';
 import { EstadoVacio } from '@/componentes/estado-vacio';
+import { MarcaClienteInsignia } from '@/componentes/marca-cliente';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { cn } from '@/utilidades/cn';
@@ -82,6 +83,10 @@ export function AgendaSemana({
                 {citas.map((cita) => {
                   const cliente = cita.cliente.nombre ?? t.sinNombre;
                   const inicio = horaLocal(cita.iniciaEn, zona);
+                  const textoMarca = cita.marcaCliente ? t.marcasCliente[cita.marcaCliente] : null;
+                  const textoEstado = textoMarca
+                    ? `${t.estados[cita.estado]}, ${textoMarca}`
+                    : t.estados[cita.estado];
                   return (
                     <li key={cita.id}>
                       <button
@@ -92,7 +97,7 @@ export function AgendaSemana({
                           cita.barbero.nombreVisible,
                           inicio,
                           horaLocal(cita.terminaEn, zona),
-                          t.estados[cita.estado],
+                          textoEstado,
                         )}
                         onClick={() => alAbrirCita(cita.id)}
                         data-cita-id={cita.id}
@@ -108,7 +113,10 @@ export function AgendaSemana({
                         >
                           {cita.servicio.nombre} · {cita.barbero.nombreVisible}
                         </span>
-                        <InsigniaEstado estado={cita.estado} />
+                        <span className="flex flex-wrap items-center gap-1">
+                          <InsigniaEstado estado={cita.estado} />
+                          <MarcaClienteInsignia marca={cita.marcaCliente} compacta />
+                        </span>
                       </button>
                     </li>
                   );

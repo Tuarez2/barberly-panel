@@ -6,6 +6,7 @@ import { useBarberiaActiva } from '@/sesion/barberia-activa';
 import { pedir } from './cliente';
 import {
   type ClienteInactivo,
+  type FichaCliente,
   LIMITE_CLIENTES_INACTIVOS_DEFECTO,
   type OrdenClientesInactivos,
   type RespuestaClientesInactivos,
@@ -16,6 +17,33 @@ export const claveClientesInactivos = (
   pagina: number,
   orden: OrdenClientesInactivos,
 ) => ['barberias', barberiaId, 'clientes-inactivos', { pagina, orden }] as const;
+
+export const claveFichaCliente = (barberiaId: string, clave: string) =>
+  ['barberias', barberiaId, 'clientes', clave] as const;
+
+export async function obtenerFichaCliente(
+  barberiaId: string,
+  clave: string,
+  senal?: AbortSignal,
+): Promise<FichaCliente> {
+  const respuesta = await pedir<FichaCliente>(
+    `/barberias/${encodeURIComponent(barberiaId)}/clientes/${encodeURIComponent(clave)}`,
+    { autenticado: true, senal },
+  );
+  return respuesta.datos;
+}
+
+export function useFichaCliente(clave: string | undefined) {
+  const { barberiaId } = useBarberiaActiva();
+  const id = barberiaId ?? '';
+  const claveLimpia = clave?.trim() ?? '';
+  return useQuery({
+    queryKey: claveFichaCliente(id, claveLimpia),
+    queryFn: ({ signal }) => obtenerFichaCliente(id, claveLimpia, signal),
+    enabled: barberiaId !== null && claveLimpia.length > 0,
+    retry: false,
+  });
+}
 
 export async function listarClientesInactivos(
   barberiaId: string,
