@@ -16,6 +16,7 @@ export const esCitaPersonal = (cita: DetalleCita): cita is CitaPersonal => 'clie
 export interface AccionesCita {
   cerrar: boolean; // Completar y Ausente
   reasignar: boolean;
+  cambiarServicio: boolean; // O6 (D-83): solo CONFIRMADA (antes de cerrar)
   cancelar: boolean;
   aviso: string | null;
 }
@@ -34,6 +35,7 @@ export function accionesDe(
   return {
     cerrar: estado === 'CONFIRMADA' && !futura,
     reasignar: activa && futura,
+    cambiarServicio: estado === 'CONFIRMADA',
     cancelar: activa && futura,
     aviso,
   };

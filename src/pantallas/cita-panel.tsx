@@ -14,6 +14,7 @@ import { Skeleton } from '@/componentes/ui/skeleton';
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
 import { textos } from '@/textos';
 
+import { CambiarServicioCita } from './cita-cambiar-servicio';
 import { ContenidoCita } from './cita-contenido';
 import { ReasignarCita } from './cita-reasignar';
 import { esCitaPersonal } from './cita-utilidades';
@@ -26,6 +27,7 @@ export function CitaPanel() {
   const navegar = useNavigate();
   const { search } = useLocation();
   const enReasignar = useMatch('/agenda/citas/:id/reasignar') !== null;
+  const enCambiarServicio = useMatch('/agenda/citas/:id/cambiar-servicio') !== null;
   const cita = useDetalleCita(id);
   const barberia = useBarberiaGestion();
   // El elemento que tenía el foco al abrir (la cita pulsada) se captura antes de que el Sheet lo mueva.
@@ -34,6 +36,8 @@ export function CitaPanel() {
   const cerrar = () => void navegar({ pathname: '/agenda', search });
   const irADetalle = () => void navegar({ pathname: `/agenda/citas/${id}`, search });
   const irAReasignar = () => void navegar({ pathname: `/agenda/citas/${id}/reasignar`, search });
+  const irACambiarServicio = () =>
+    void navegar({ pathname: `/agenda/citas/${id}/cambiar-servicio`, search });
 
   function devolverFoco(evento: Event) {
     evento.preventDefault();
@@ -92,6 +96,15 @@ export function CitaPanel() {
         alVolver={irADetalle}
       />
     );
+  } else if (enCambiarServicio) {
+    cuerpo = (
+      <CambiarServicioCita
+        cita={cita.data}
+        zona={zona}
+        barberiaId={barberiaId}
+        alVolver={irADetalle}
+      />
+    );
   } else {
     cuerpo = (
       <ContenidoCita
@@ -100,6 +113,7 @@ export function CitaPanel() {
         barberiaId={barberiaId}
         alCerrar={cerrar}
         alReasignar={irAReasignar}
+        alCambiarServicio={irACambiarServicio}
       />
     );
   }

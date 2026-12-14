@@ -553,6 +553,7 @@ export const textos = {
     completar: 'Completar',
     ausente: 'Marcar ausente',
     reasignar: 'Reasignar a otro barbero',
+    cambiarServicio: 'Cambiar servicio',
     cancelar: 'Cancelar cita',
     desde: (hora: string) => `Podrás completarla o marcarla como ausente desde las ${hora}.`,
     pendienteIniciada: 'Está pendiente: debe estar confirmada para completarla.',
@@ -560,6 +561,19 @@ export const textos = {
     completadaHecha: 'Cita completada',
     canceladaHecha: 'Cita cancelada',
     reasignadaHecha: 'Cita reasignada',
+    servicioCambiadoHecho: 'Servicio de la cita actualizado',
+    cambiarServicioTitulo: 'Cambiar servicio',
+    cambiarServicioNota:
+      'Solo se muestran los servicios activos que ofrece este barbero. Las notas y la foto se conservan.',
+    servicioNuevo: 'Servicio nuevo',
+    elegirServicio: 'Elige un servicio diferente al actual',
+    cambiarServicioConfirmar: 'Guardar servicio',
+    servicioActual: 'Servicio actual',
+    sinOtrosServicios: 'Este barbero no ofrece otros servicios activos.',
+    anticipoSuperaServicio: (anticipo: string) =>
+      `El anticipo pagado ($${anticipo}) supera este precio`,
+    anticipoDescuentoNota: (anticipo: string) =>
+      `El anticipo ya pagado ($${anticipo}) se descontará del nuevo precio.`,
     cancelarTitulo: '¿Cancelar esta cita?',
     cancelarDescripcion: 'El horario quedará libre y se avisará al cliente si tiene cuenta.',
     motivo: 'Motivo',
@@ -595,6 +609,9 @@ export const textos = {
       TRANSICION_INVALIDA: 'La cita cambió y ya no admite esta acción. Actualizamos los datos.',
       FUERA_DE_HORARIO: 'Esa hora queda fuera del horario del barbero.',
       BARBERO_NO_DISPONIBLE: 'Ese barbero no está disponible a esa hora.',
+      CRUCE_DEL_CLIENTE: 'El cliente ya tiene otra cita que choca con la nueva duración.',
+      ANTICIPO_SUPERA_PRECIO:
+        'El anticipo ya pagado por el cliente supera el precio del servicio elegido.',
       DEFECTO: 'No pudimos completar la acción. Inténtalo de nuevo.',
     } as Record<string, string>,
   },
