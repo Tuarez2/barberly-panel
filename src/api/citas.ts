@@ -9,6 +9,7 @@ import type {
   Cita,
   DetalleCita,
   EntradaCambiarEstadoCita,
+  EntradaCambiarServicioCita,
   EntradaCancelarCita,
   EntradaReasignarCita,
   EntradaRegistrarCita,
@@ -130,6 +131,9 @@ export const cancelarCita = (citaId: string, entrada: EntradaCancelarCita = {}) 
 export const reasignarCita = (citaId: string, entrada: EntradaReasignarCita) =>
   enviarCita<Cita>(`/citas/${encodeURIComponent(citaId)}/reasignar`, 'PATCH', entrada);
 
+export const cambiarServicioCita = (citaId: string, entrada: EntradaCambiarServicioCita) =>
+  enviarCita<Cita>(`/citas/${encodeURIComponent(citaId)}/servicio`, 'PATCH', entrada);
+
 export function useAgenda(barberiaId: string | null, consulta: ConsultaAgendaPanel) {
   const id = barberiaId ?? '';
   return useQuery({
@@ -213,6 +217,15 @@ export function useReasignarCita(barberiaId: string) {
   return useMutation({
     mutationFn: ({ citaId, entrada }: { citaId: string; entrada: EntradaReasignarCita }) =>
       reasignarCita(citaId, entrada),
+    onSuccess: () => invalidarAgenda(cliente, barberiaId),
+  });
+}
+
+export function useCambiarServicioCita(barberiaId: string) {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: ({ citaId, entrada }: { citaId: string; entrada: EntradaCambiarServicioCita }) =>
+      cambiarServicioCita(citaId, entrada),
     onSuccess: () => invalidarAgenda(cliente, barberiaId),
   });
 }

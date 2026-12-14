@@ -30,6 +30,7 @@ interface Props {
   barberiaId: string;
   alCerrar: () => void;
   alReasignar: () => void;
+  alCambiarServicio: () => void;
 }
 
 function Fila({ etiqueta, valor }: { etiqueta: string; valor: string }) {
@@ -75,7 +76,14 @@ function Ficha({ cita, zona }: { cita: CitaPersonal; zona: string }) {
   );
 }
 
-export function ContenidoCita({ cita, zona, barberiaId, alCerrar, alReasignar }: Props) {
+export function ContenidoCita({
+  cita,
+  zona,
+  barberiaId,
+  alCerrar,
+  alReasignar,
+  alCambiarServicio,
+}: Props) {
   const cliente = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const ausente = useCambiarEstadoCita(barberiaId);
@@ -83,7 +91,8 @@ export function ContenidoCita({ cita, zona, barberiaId, alCerrar, alReasignar }:
   const horario = horarioDe(cita, zona);
   const nombre = cita.cliente.nombre ?? textos.agenda.sinNombre;
   const telefono = cita.cliente.telefono;
-  const hayAcciones = acciones.cerrar || acciones.reasignar || acciones.cancelar;
+  const hayAcciones =
+    acciones.cerrar || acciones.reasignar || acciones.cambiarServicio || acciones.cancelar;
 
   // Si la cita cambió por otro lado, se recargan los datos para mostrar el estado real.
   const alFallar = (e: unknown) => {
@@ -177,6 +186,11 @@ export function ContenidoCita({ cita, zona, barberiaId, alCerrar, alReasignar }:
                 {t.ausente}
               </Button>
             </>
+          ) : null}
+          {acciones.cambiarServicio ? (
+            <Button variant="outline" onClick={alCambiarServicio}>
+              {t.cambiarServicio}
+            </Button>
           ) : null}
           {acciones.reasignar ? (
             <Button variant="outline" onClick={alReasignar}>

@@ -137,7 +137,7 @@ export const rutas: RouteObject[] = [
                   {
                     path: 'citas/:id',
                     Component: CitaPanel,
-                    children: [{ path: 'reasignar' }],
+                    children: [{ path: 'reasignar' }, { path: 'cambiar-servicio' }],
                   },
                 ],
               },
