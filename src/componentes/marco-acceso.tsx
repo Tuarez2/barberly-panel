@@ -43,7 +43,7 @@ export function MarcoAcceso({ titulo, subtitulo, dividido = false, children }: P
       <main className="grid min-h-dvh bg-fondo lg:grid-cols-2">
         <div className="flex items-center justify-center px-4 py-10 sm:px-8">{formulario}</div>
         <div
-          className="relative hidden min-h-dvh overflow-hidden bg-tinta lg:block"
+          className="relative hidden min-h-dvh overflow-hidden bg-velo lg:block"
           aria-hidden="true"
         >
           <img
@@ -51,7 +51,7 @@ export function MarcoAcceso({ titulo, subtitulo, dividido = false, children }: P
             alt=""
             className="absolute inset-0 h-full w-full object-cover object-center"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-tinta/75 via-tinta/25 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-velo/75 via-velo/25 to-transparent" />
           <div className="absolute inset-x-10 bottom-10">
             <WordmarkBarlis className="h-11 text-sobre-primario" etiqueta="" />
             <p className={cn(tipografia.cuerpo, 'mt-2 max-w-sm text-sobre-primario/90')}>

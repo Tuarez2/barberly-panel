@@ -70,7 +70,7 @@ export function ListaCitasAfectadas({ citas }: { citas: CitaAfectada[] }) {
             <Link
               to={`/agenda/citas/${cita.id}`}
               aria-label={t.verCitaDe(cliente)}
-              className={cn(tipografia.cuerpoFuerte, 'text-primario underline underline-offset-2')}
+              className={cn(tipografia.cuerpoFuerte, 'text-tinta underline underline-offset-2')}
             >
               {t.verCita}
             </Link>

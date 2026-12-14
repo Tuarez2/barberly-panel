@@ -107,6 +107,7 @@ function SeccionFotoPerfil({
             />
           ) : (
             <div
+              role="img"
               aria-label={t.sinFoto}
               className="flex size-20 items-center justify-center rounded-full border border-dashed border-borde bg-fondo text-texto-secundario"
             >

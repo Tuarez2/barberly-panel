@@ -20,6 +20,7 @@
   --color-acento-texto: #7a5e2e;
   --color-exito: #2f6b3f;
   --color-error: #b3261e;
+  --color-sobre-error: #f4efe6;
   --color-aviso: #7a5e2e;
   --color-velo: #1b1a17;
   --color-calor1: #f2d7d4;
@@ -62,6 +63,7 @@
     --color-acento-texto: #c9a56b;
     --color-exito: #5db27a;
     --color-error: #f0716a;
+    --color-sobre-error: #161512;
     --color-aviso: #c9a56b;
     --color-velo: #000000;
     --color-calor1: #442321;
@@ -90,6 +92,7 @@
   --color-accent: var(--color-borde);
   --color-accent-foreground: var(--color-tinta);
   --color-destructive: var(--color-error);
+  --color-destructive-foreground: var(--color-sobre-error);
   --color-border: var(--color-borde);
   --color-input: var(--color-borde);
   --color-ring: var(--color-primario);

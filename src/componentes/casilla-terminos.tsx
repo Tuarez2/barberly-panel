@@ -43,7 +43,7 @@ export function CasillaTerminos({ marcado, alCambiar, error, deshabilitado }: Pr
             to="/terminos"
             target="_blank"
             rel="noopener noreferrer"
-            className="font-semibold text-texto-primario underline underline-offset-2"
+            className="font-semibold text-tinta underline underline-offset-2"
           >
             {t.enlaceTerminos}
           </Link>
@@ -52,7 +52,7 @@ export function CasillaTerminos({ marcado, alCambiar, error, deshabilitado }: Pr
             to="/privacidad"
             target="_blank"
             rel="noopener noreferrer"
-            className="font-semibold text-texto-primario underline underline-offset-2"
+            className="font-semibold text-tinta underline underline-offset-2"
           >
             {t.enlacePrivacidad}
           </Link>

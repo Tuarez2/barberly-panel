@@ -119,7 +119,7 @@ export function ContenidoCita({ cita, zona, barberiaId, alCerrar, alReasignar }:
           <a
             href={hrefTelefono(telefono)}
             aria-label={t.llamarA(telefono)}
-            className="cuerpo-fuerte inline-flex min-h-11 items-center text-primario underline"
+            className="cuerpo-fuerte inline-flex min-h-11 items-center text-tinta underline underline-offset-2"
           >
             {t.llamar}
           </a>
