@@ -5,6 +5,7 @@ import { Check, Copy, Download, QrCode } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 
+import { urlArchivo } from '@/api/cliente';
 import { avisarExito } from '@/componentes/avisos';
 import { Button } from '@/componentes/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/componentes/ui/card';
@@ -130,7 +131,7 @@ export function TarjetaQrBarberia({ barberiaId, nombreBarberia }: Props) {
         <div className="shrink-0 rounded-tarjeta border border-borde bg-superficie p-3">
           {dataUrlPreview ? (
             <img
-              src={dataUrlPreview}
+              src={urlArchivo(dataUrlPreview)}
               alt={t.altQr(nombreBarberia)}
               width={160}
               height={160}
