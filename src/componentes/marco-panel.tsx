@@ -5,6 +5,7 @@
 import {
   Bell,
   CalendarDays,
+  ChartColumn,
   Check,
   ChevronsUpDown,
   CircleUser,
@@ -59,6 +60,7 @@ const GRUPOS: { titulo: string; enlaces: Enlace[] }[] = [
       { ruta: '/resumen', texto: t.resumen, Icono: LayoutDashboard },
       { ruta: RUTA_NOTIFICACIONES, texto: t.notificaciones, Icono: Bell },
       { ruta: '/agenda', texto: t.agenda, Icono: CalendarDays },
+      { ruta: '/estadisticas', texto: t.estadisticas, Icono: ChartColumn },
       { ruta: '/resenas', texto: t.resenas, Icono: Star },
       { ruta: '/clientes-inactivos', texto: t.clientesInactivos, Icono: UserRoundX },
     ],
