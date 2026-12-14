@@ -362,6 +362,7 @@ export const textos = {
   agenda: {
     titulo: 'Agenda',
     registrar: 'Registrar cita',
+    modoTv: 'Modo TV',
     vistas: { etiqueta: 'Vista', DIA: 'Día', SEMANA: 'Semana', LISTA: 'Lista' },
     fecha: {
       anterior: 'Anterior',
@@ -386,6 +387,12 @@ export const textos = {
       COMPLETADA: 'Completada',
       CANCELADA: 'Cancelada',
       AUSENTE: 'Ausente',
+    },
+    marcasCliente: {
+      PRIMERA_VISITA: 'Primera visita',
+      FRECUENTE: 'Frecuente',
+      AUSENCIAS: 'Ausencias',
+      VOLVIO: 'Volvió',
     },
     porCerrar: 'Por cerrar',
     leyenda: 'Leyenda',
@@ -515,6 +522,7 @@ export const textos = {
     llamar: 'Llamar',
     llamarA: (numero: string) => `Llamar al ${numero}`,
     sinTelefono: 'Sin teléfono',
+    verFichaCliente: 'Ver ficha del cliente',
     servicio: 'Servicio',
     barbero: 'Barbero',
     duracion: 'Duración',
@@ -686,6 +694,56 @@ export const textos = {
     quitarUbicacion: 'Quitar ubicación',
     pinMapa: 'Ubicación de la barbería',
     guardado: 'Los datos de tu barbería se actualizaron.',
+  },
+  // Tarjeta QR en /barberia y página pública /b/:barberiaId (E4D.G, T10.32, D-82).
+  compartirBarberia: {
+    titulo: 'Comparte tu barbería',
+    descripcion:
+      'Imprime este código QR para tu mostrador o comparte el enlace para que tus clientes abran tu barbería directo en Barlis.',
+    enlaceEtiqueta: 'Enlace de tu barbería',
+    copiar: 'Copiar enlace',
+    copiado: 'Enlace copiado',
+    errorCopiar: 'No pudimos copiar el enlace. Selecciónalo y cópialo manualmente.',
+    descargarQr: 'Descargar QR (PNG)',
+    descargandoQr: 'Generando PNG…',
+    errorQr: 'No pudimos generar el código QR. Inténtalo de nuevo.',
+    altQr: (nombre: string) => `Código QR para reservar en ${nombre}`,
+  },
+  paginaQr: {
+    titulo: 'Reserva tu turno en Barlis',
+    descripcion:
+      'Abre la app de Barlis para ver esta barbería, elegir servicio y reservar tu cita.',
+    abrirEnApp: 'Abrir en la app',
+    instalarGooglePlay: 'Descargar en Google Play',
+    ayuda:
+      'Si aún no tienes Barlis instalada en tu teléfono, descárgala desde Google Play y vuelve a escanear el código.',
+    enlaceInvalidoTitulo: 'Enlace no válido',
+    enlaceInvalidoDescripcion:
+      'Este enlace de barbería no es válido. Pide un código QR actualizado en el local.',
+  },
+  // Tablero para TV (/tablero, E4D.G, T10.33, D-57, D-82).
+  tableroTv: {
+    titulo: 'Turnos de hoy',
+    salir: 'Salir del modo TV',
+    pantallaCompleta: 'Pantalla completa',
+    salirPantallaCompleta: 'Salir de pantalla completa',
+    actualizado: (hora: string) => `Actualizado a las ${hora}`,
+    sinConexion: (hora: string | null) =>
+      hora
+        ? `Sin conexión · mostrando últimos datos (${hora})`
+        : 'Sin conexión · reintentando automáticamente',
+    cargando: 'Cargando turnos de hoy…',
+    error: 'No pudimos cargar los turnos de hoy.',
+    reintentar: 'Reintentar',
+    sinTurnosHoy: 'No quedan turnos pendientes por hoy',
+    sinTurnosBarbero: 'Sin turnos próximos hoy',
+    sinBarberos: 'Aún no hay barberos activos en esta barbería',
+    sinNombre: 'Cliente',
+    estados: {
+      EN_CURSO: 'En curso',
+      SIGUIENTE: 'Siguiente',
+      MAS_TARDE: 'Más tarde',
+    },
   },
   servicios: {
     titulo: 'Servicios',
@@ -1215,6 +1273,7 @@ export const textos = {
     intervaloHabitual: (dias: number) => `Cada ~${dias} días`,
     whatsapp: 'WhatsApp',
     sinTelefono: 'Sin teléfono',
+    verFicha: (nombre: string) => `Ver ficha de ${nombre}`,
     vacio: 'Todos tus clientes habituales están al día.',
     error: 'No pudimos cargar los clientes que no vuelven.',
     reintentar: 'Reintentar',
@@ -1231,6 +1290,37 @@ export const textos = {
       abrir: 'Abrir WhatsApp',
       cancelar: 'Cancelar',
     },
+  },
+  // Ficha del cliente en la barbería (E4D.G, T10.31, D-82).
+  fichaCliente: {
+    titulo: 'Ficha del cliente',
+    cargando: 'Cargando la ficha del cliente…',
+    error: 'No pudimos cargar la ficha del cliente.',
+    reintentar: 'Reintentar',
+    noEncontrado: 'No encontramos historial de este cliente en tu barbería.',
+    volverAgenda: 'Volver a la agenda',
+    sinTelefono: 'Sin teléfono',
+    llamar: 'Llamar',
+    llamarA: (numero: string) => `Llamar al ${numero}`,
+    resumenTitulo: 'Historial en tu barbería',
+    visitasCompletadas: 'Visitas completadas',
+    cancelaciones: 'Cancelaciones',
+    ausencias: 'Ausencias',
+    gastoTotal: 'Gasto total',
+    gastoPromedio: 'Gasto promedio',
+    notaPagos: 'Solo incluye pagos aprobados registrados en esta barbería.',
+    detalleTitulo: 'Actividad reciente',
+    ultimaVisita: 'Última visita',
+    sinVisitas: 'Aún sin visitas completadas',
+    ultimoServicio: 'Último servicio',
+    sinServicio: 'Sin servicio registrado',
+    intervaloHabitual: 'Intervalo habitual',
+    cadaDias: (dias: number) => `Cada ~${dias} días`,
+    sinIntervalo: 'Aún sin historial suficiente',
+    proximaCita: 'Próxima cita',
+    sinProximaCita: 'Sin cita próxima',
+    verCita: 'Ver cita',
+    conBarbero: (servicio: string, barbero: string) => `${servicio} con ${barbero}`,
   },
   iaAsistida: {
     sugerirDescripcion: 'Sugerir descripción',

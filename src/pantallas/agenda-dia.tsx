@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { urlArchivo } from '@/api/cliente';
 import type { Bloqueo, CitaAgenda, DiaAgenda, EstadoCita } from '@/api/contrato';
+import { MarcaClienteInsignia } from '@/componentes/marca-cliente';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { cn } from '@/utilidades/cn';
@@ -110,6 +111,10 @@ function BloqueCita({
   const horaInicio = horaLocal(cita.iniciaEn, zona);
   const horaFin = horaLocal(cita.terminaEn, zona);
   const textoEstado = t.estados[cita.estado];
+  const textoMarca = cita.marcaCliente ? t.marcasCliente[cita.marcaCliente] : null;
+  const textoEstadoCompleto = [textoEstado, cita.pendienteDeCierre ? t.porCerrar : null, textoMarca]
+    .filter(Boolean)
+    .join(', ');
 
   return (
     <button
@@ -120,9 +125,9 @@ function BloqueCita({
         cita.barbero.nombreVisible,
         horaInicio,
         horaFin,
-        textoEstado + (cita.pendienteDeCierre ? `, ${t.porCerrar}` : ''),
+        textoEstadoCompleto,
       )}
-      title={`${cliente} · ${cita.servicio.nombre} · ${textoEstado}`}
+      title={[cliente, cita.servicio.nombre, textoEstado, textoMarca].filter(Boolean).join(' · ')}
       onClick={() => alAbrir(cita.id)}
       data-cita-id={cita.id}
       data-estado={cita.estado}
@@ -138,10 +143,15 @@ function BloqueCita({
         <span className={cita.estado === 'CANCELADA' ? 'line-through' : undefined}>{cliente}</span>
       </span>
       <span className="sr-only">{textoEstado}</span>
-      {compacto ? null : (
+      {compacto ? (
+        <MarcaClienteInsignia marca={cita.marcaCliente} compacta />
+      ) : (
         <>
-          <span className={cn(tipografia.textoChico, 'truncate text-texto-secundario')}>
-            {horaInicio} · {cita.servicio.nombre}
+          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <span className={cn(tipografia.textoChico, 'truncate text-texto-secundario')}>
+              {horaInicio} · {cita.servicio.nombre}
+            </span>
+            <MarcaClienteInsignia marca={cita.marcaCliente} compacta />
           </span>
           {cita.pendienteDeCierre ? <IndicadorPorCerrar /> : null}
         </>

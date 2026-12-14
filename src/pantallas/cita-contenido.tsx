@@ -1,6 +1,8 @@
 // Contenido del detalle de cita (AGE-03, AGE-04, AGE-05, D-38; Figma 17:1190): estado, cliente,
 // servicio, ficha de estilo y las acciones que aplican, con la razón cuando falta alguna.
-import { Phone } from 'lucide-react';
+import { Phone, UserRound } from 'lucide-react';
+import { useState } from 'react';
+import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { invalidarAgenda, useCambiarEstadoCita } from '@/api/citas';
@@ -8,6 +10,7 @@ import { useFichaEstilo } from '@/api/citas-detalle';
 import { urlArchivo } from '@/api/cliente';
 import type { CitaPersonal } from '@/api/contrato';
 import { avisarExito } from '@/componentes/avisos';
+import { MarcaClienteInsignia } from '@/componentes/marca-cliente';
 import { Button } from '@/componentes/ui/button';
 import { SheetDescription, SheetHeader, SheetTitle } from '@/componentes/ui/sheet';
 import { textos } from '@/textos';
@@ -18,7 +21,6 @@ import { etiquetaFecha } from './agenda-utilidades';
 import { CancelarCita } from './cita-cancelar';
 import { CompletarCita } from './cita-completar';
 import { accionesDe, codigoError, hrefTelefono, horarioDe, textoError } from './cita-utilidades';
-import { useState } from 'react';
 
 const t = textos.cita;
 
@@ -106,24 +108,39 @@ export function ContenidoCita({ cita, zona, barberiaId, alCerrar, alReasignar }:
   return (
     <>
       <SheetHeader>
-        <InsigniaEstado estado={cita.estado} />
+        <div className="flex flex-wrap items-center gap-2">
+          <InsigniaEstado estado={cita.estado} />
+          <MarcaClienteInsignia marca={cita.marcaCliente} />
+        </div>
         <SheetTitle className="titulo-pagina">{nombre}</SheetTitle>
         <SheetDescription>{horario.texto}</SheetDescription>
       </SheetHeader>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="flex items-center gap-2 cuerpo text-tinta">
           <Phone aria-hidden="true" strokeWidth={1.75} className="size-4" />
           {telefono ?? t.sinTelefono}
         </span>
-        {telefono ? (
-          <a
-            href={hrefTelefono(telefono)}
-            aria-label={t.llamarA(telefono)}
-            className="cuerpo-fuerte inline-flex min-h-11 items-center text-tinta underline underline-offset-2"
-          >
-            {t.llamar}
-          </a>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-4">
+          {telefono ? (
+            <a
+              href={hrefTelefono(telefono)}
+              aria-label={t.llamarA(telefono)}
+              className="cuerpo-fuerte inline-flex min-h-11 items-center text-tinta underline underline-offset-2"
+            >
+              {t.llamar}
+            </a>
+          ) : null}
+          {cita.cliente.clave ? (
+            <Link
+              to={`/clientes/${encodeURIComponent(cita.cliente.clave)}`}
+              className="cuerpo-fuerte inline-flex min-h-11 items-center gap-1.5 text-tinta underline underline-offset-2"
+              data-testid="enlace-ficha-cliente"
+            >
+              <UserRound aria-hidden="true" strokeWidth={1.75} className="size-4" />
+              {t.verFichaCliente}
+            </Link>
+          ) : null}
+        </div>
       </div>
       <dl className="grid gap-2 rounded-tarjeta border border-borde bg-fondo p-4">
         <Fila etiqueta={t.servicio} valor={cita.servicio.nombre} />
