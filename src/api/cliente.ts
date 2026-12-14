@@ -45,6 +45,19 @@ export interface OpcionesPedido {
   cuerpo?: unknown;
   autenticado?: boolean;
   senal?: AbortSignal;
+  // 'archivo': la respuesta correcta se devuelve como Blob (bytes intactos, p. ej. el BOM de un CSV)
+  // con el nombre de Content-Disposition; los errores siguen llegando como JSON.
+  formato?: 'json' | 'archivo';
+}
+
+export interface ArchivoDescargado {
+  contenido: Blob;
+  nombreArchivo: string | null;
+}
+
+function nombreDeDisposicion(valor: string | null): string | null {
+  const nombre = /filename="([^"]+)"/.exec(valor ?? '')?.[1];
+  return nombre ?? null;
 }
 
 export interface ConfiguracionCliente {
@@ -91,7 +104,9 @@ async function enviar<T>(ruta: string, opciones: OpcionesPedido): Promise<Respue
 
   // ADM-01: un FormData (multipart) va tal cual; el navegador pone su Content-Type con el boundary.
   const multipart = opciones.cuerpo instanceof FormData;
-  const cabeceras: Record<string, string> = { Accept: 'application/json' };
+  const cabeceras: Record<string, string> = {
+    Accept: opciones.formato === 'archivo' ? '*/*' : 'application/json',
+  };
   if (opciones.cuerpo !== undefined && !multipart) cabeceras['Content-Type'] = 'application/json';
   const token = opciones.autenticado ? configuracion.obtenerTokenAcceso?.() : null;
   if (token) cabeceras.Authorization = `Bearer ${token}`;
@@ -114,6 +129,13 @@ async function enviar<T>(ruta: string, opciones: OpcionesPedido): Promise<Respue
     throw new ErrorApi('SIN_CONEXION', 0, 'Sin conexión');
   }
   if (respuesta.status === 204) return { datos: undefined as T };
+  if (opciones.formato === 'archivo' && respuesta.ok) {
+    const archivo: ArchivoDescargado = {
+      contenido: await respuesta.blob(),
+      nombreArchivo: nombreDeDisposicion(respuesta.headers.get('Content-Disposition')),
+    };
+    return { datos: archivo as T };
+  }
 
   const cuerpo: unknown = await respuesta.json().catch(() => null);
   if (!respuesta.ok) {

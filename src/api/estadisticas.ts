@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
 
-import { pedir } from './cliente';
+import { type ArchivoDescargado, pedir } from './cliente';
 import type { DemandaEstadisticas, Estadisticas, PeriodoEstadisticas } from './contrato';
 
 export interface FiltrosEstadisticas {
@@ -78,4 +78,32 @@ export function useDemanda(filtros: FiltrosEstadisticas, habilitado = true) {
     enabled: habilitado && barberiaId !== null && filtrosCompletos(filtros),
     placeholderData: keepPreviousData,
   });
+}
+
+// EST-08: GET /estadisticas/exportar devuelve el CSV (con BOM) como archivo para descargar.
+export async function exportarEstadisticas(
+  barberiaId: string,
+  filtros: FiltrosEstadisticas,
+): Promise<ArchivoDescargado> {
+  const { datos } = await pedir<ArchivoDescargado>(
+    `/barberias/${encodeURIComponent(barberiaId)}/estadisticas/exportar?${parametrosEstadisticas(filtros)}`,
+    { autenticado: true, formato: 'archivo' },
+  );
+  return datos;
+}
+
+// Descarga en el navegador sin abrir otra pestana: enlace temporal con `download`. Con CORS el
+// panel no ve Content-Disposition (no es cabecera expuesta), asi que el nombre por defecto lo arma
+// quien llama con el periodo.
+export function descargarArchivo(archivo: ArchivoDescargado, nombrePorDefecto: string): void {
+  const url = URL.createObjectURL(archivo.contenido);
+  const enlace = document.createElement('a');
+  enlace.href = url;
+  enlace.download = archivo.nombreArchivo ?? nombrePorDefecto;
+  enlace.rel = 'noopener';
+  document.body.append(enlace);
+  enlace.click();
+  enlace.remove();
+  // Firefox cancela la descarga si el enlace se revoca en el mismo turno.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

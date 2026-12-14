@@ -48,19 +48,24 @@ export interface FilaBarra {
 }
 
 // Barras horizontales como lista: el lector de pantalla lee "Etiqueta, texto".
+// `escala` fija el 100 % (p. ej. 100 para porcentajes); por defecto, el valor mas alto.
 export function BarrasHorizontales({
   filas,
+  escala,
   'data-testid': testId,
 }: {
   filas: FilaBarra[];
+  escala?: number;
   'data-testid'?: string;
 }) {
-  const maximo = Math.max(...filas.map((fila) => fila.valor), 0);
+  const maximo = escala ?? Math.max(...filas.map((fila) => fila.valor), 0);
   return (
     <ul className="grid gap-3" data-testid={testId}>
       {filas.map((fila) => {
         const ancho =
-          maximo > 0 ? Math.max(fila.valor > 0 ? 2 : 0, (fila.valor / maximo) * 100) : 0;
+          maximo > 0
+            ? Math.min(100, Math.max(fila.valor > 0 ? 2 : 0, (fila.valor / maximo) * 100))
+            : 0;
         return (
           <li key={fila.clave} className="grid gap-1.5" data-testid={`barra-${fila.clave}`}>
             <div className="flex items-baseline justify-between gap-3">
