@@ -7,6 +7,7 @@ import type { EstadoCita } from '@/api/contrato';
 import { useCitas } from '@/api/citas';
 import { EstadoError } from '@/componentes/estado-error';
 import { EstadoVacio } from '@/componentes/estado-vacio';
+import { MarcaClienteInsignia } from '@/componentes/marca-cliente';
 import { Button } from '@/componentes/ui/button';
 import { Skeleton } from '@/componentes/ui/skeleton';
 import {
@@ -99,28 +100,35 @@ export function AgendaLista({ barberiaId, fecha, zona, barberoId, estado, alAbri
               {datos.map((cita) => {
                 const cliente = cita.cliente.nombre ?? t.sinNombre;
                 const inicio = horaLocal(cita.iniciaEn, zona);
+                const textoMarca = cita.marcaCliente ? t.marcasCliente[cita.marcaCliente] : null;
+                const textoEstado = textoMarca
+                  ? `${t.estados[cita.estado]}, ${textoMarca}`
+                  : t.estados[cita.estado];
                 return (
                   <TableRow key={cita.id}>
                     <TableCell>
-                      <button
-                        type="button"
-                        aria-label={t.citaEtiqueta(
-                          cliente,
-                          cita.servicio.nombre,
-                          cita.barbero.nombreVisible,
-                          inicio,
-                          horaLocal(cita.terminaEn, zona),
-                          t.estados[cita.estado],
-                        )}
-                        onClick={() => alAbrirCita(cita.id)}
-                        data-cita-id={cita.id}
-                        className={cn(
-                          tipografia.cuerpoFuerte,
-                          'min-h-11 cursor-pointer rounded-chico text-left text-tinta outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring',
-                        )}
-                      >
-                        {cliente}
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          aria-label={t.citaEtiqueta(
+                            cliente,
+                            cita.servicio.nombre,
+                            cita.barbero.nombreVisible,
+                            inicio,
+                            horaLocal(cita.terminaEn, zona),
+                            textoEstado,
+                          )}
+                          onClick={() => alAbrirCita(cita.id)}
+                          data-cita-id={cita.id}
+                          className={cn(
+                            tipografia.cuerpoFuerte,
+                            'min-h-11 cursor-pointer rounded-chico text-left text-tinta outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring',
+                          )}
+                        >
+                          {cliente}
+                        </button>
+                        <MarcaClienteInsignia marca={cita.marcaCliente} compacta />
+                      </div>
                     </TableCell>
                     <TableCell>
                       {formatoFecha(aFechaHoraLocal(cita.iniciaEn, zona).fecha)} {inicio}

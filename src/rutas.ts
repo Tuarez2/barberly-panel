@@ -15,6 +15,7 @@ import { ClientesInactivos } from '@/pantallas/clientes-inactivos';
 import { CompletarPerfil } from '@/pantallas/completar-perfil';
 import { EditarPerfil } from '@/pantallas/editar-perfil';
 import { ElegirBarberia } from '@/pantallas/elegir-barberia';
+import { FichaCliente } from '@/pantallas/ficha-cliente';
 import { GestionDatos } from '@/pantallas/gestion-datos';
 import { Horarios } from '@/pantallas/horarios';
 import { RedireccionHorarioBarbero } from '@/pantallas/horarios-redireccion';
@@ -195,6 +196,11 @@ export const rutas: RouteObject[] = [
                 path: '/clientes-inactivos',
                 Component: ClientesInactivos,
                 handle: migas(m.clientesInactivos),
+              },
+              {
+                path: '/clientes/:clave',
+                Component: FichaCliente,
+                handle: migas(m.agenda, '/agenda', textos.fichaCliente.titulo),
               },
               { path: '/reglas', Component: Reglas, handle: migas(m.reglas) },
               { path: '/perfil', Component: EditarPerfil, handle: migas(m.perfil) },
