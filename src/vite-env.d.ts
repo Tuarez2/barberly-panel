@@ -5,6 +5,8 @@ interface ImportMetaEnv {
   readonly VITE_URL_API?: string;
   // Correo opcional de privacidad mostrado en /eliminar-cuenta (D-56).
   readonly VITE_CORREO_PRIVACIDAD?: string;
+  // Enlace opcional a Google Play mostrado en /b/:barberiaId (D-82).
+  readonly VITE_URL_GOOGLE_PLAY?: string;
 }
 
 interface ImportMeta {

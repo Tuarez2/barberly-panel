@@ -15,6 +15,7 @@ import { ClientesInactivos } from '@/pantallas/clientes-inactivos';
 import { CompletarPerfil } from '@/pantallas/completar-perfil';
 import { EditarPerfil } from '@/pantallas/editar-perfil';
 import { ElegirBarberia } from '@/pantallas/elegir-barberia';
+import { EnlaceBarberia } from '@/pantallas/enlace-barberia';
 import { FichaCliente } from '@/pantallas/ficha-cliente';
 import { GestionDatos } from '@/pantallas/gestion-datos';
 import { Horarios } from '@/pantallas/horarios';
@@ -88,6 +89,7 @@ export const rutas: RouteObject[] = [
   { path: '/privacidad', Component: Privacidad },
   { path: '/eliminar-cuenta', Component: EliminarCuenta },
   { path: '/accion-cuenta', Component: AccionCuenta },
+  { path: '/b/:barberiaId', Component: EnlaceBarberia },
   {
     Component: SoloSinSesion,
     children: [
