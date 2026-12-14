@@ -74,6 +74,32 @@
   }
 }
 
+/* Tema oscuro forzado en contenedor local (D-82, /tablero para TV) sin cambiar la preferencia del usuario. */
+[data-tema='oscuro'] {
+  color-scheme: dark;
+  --color-fondo: #161512;
+  --color-superficie: #211f1b;
+  --color-tinta: #f4efe6;
+  --color-texto-secundario: #b5ae9f;
+  --color-borde: #34312b;
+  --color-primario: #b3262e;
+  --color-primario-presionado: #8f1f25;
+  --color-sobre-primario: #f4efe6;
+  --color-texto-primario: #d9544f;
+  --color-acento: #c9a56b;
+  --color-acento-texto: #c9a56b;
+  --color-exito: #5db27a;
+  --color-error: #f0716a;
+  --color-sobre-error: #161512;
+  --color-aviso: #c9a56b;
+  --color-velo: #000000;
+  --color-calor1: #442321;
+  --color-calor2: #773733;
+  --color-calor3: #ad4b47;
+  --color-calor4: #d66f69;
+  --color-calor5: #f19e97;
+}
+
 /* Nombres que usan los componentes de shadcn/ui, apuntando a la paleta. Sin sombras difusas (§4):
    al adaptar un componente se quitan sus shadow-*. */
 @theme inline {

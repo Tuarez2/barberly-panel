@@ -362,6 +362,7 @@ export const textos = {
   agenda: {
     titulo: 'Agenda',
     registrar: 'Registrar cita',
+    modoTv: 'Modo TV',
     vistas: { etiqueta: 'Vista', DIA: 'Día', SEMANA: 'Semana', LISTA: 'Lista' },
     fecha: {
       anterior: 'Anterior',
@@ -719,6 +720,30 @@ export const textos = {
     enlaceInvalidoTitulo: 'Enlace no válido',
     enlaceInvalidoDescripcion:
       'Este enlace de barbería no es válido. Pide un código QR actualizado en el local.',
+  },
+  // Tablero para TV (/tablero, E4D.G, T10.33, D-57, D-82).
+  tableroTv: {
+    titulo: 'Turnos de hoy',
+    salir: 'Salir del modo TV',
+    pantallaCompleta: 'Pantalla completa',
+    salirPantallaCompleta: 'Salir de pantalla completa',
+    actualizado: (hora: string) => `Actualizado a las ${hora}`,
+    sinConexion: (hora: string | null) =>
+      hora
+        ? `Sin conexión · mostrando últimos datos (${hora})`
+        : 'Sin conexión · reintentando automáticamente',
+    cargando: 'Cargando turnos de hoy…',
+    error: 'No pudimos cargar los turnos de hoy.',
+    reintentar: 'Reintentar',
+    sinTurnosHoy: 'No quedan turnos pendientes por hoy',
+    sinTurnosBarbero: 'Sin turnos próximos hoy',
+    sinBarberos: 'Aún no hay barberos activos en esta barbería',
+    sinNombre: 'Cliente',
+    estados: {
+      EN_CURSO: 'En curso',
+      SIGUIENTE: 'Siguiente',
+      MAS_TARDE: 'Más tarde',
+    },
   },
   servicios: {
     titulo: 'Servicios',
