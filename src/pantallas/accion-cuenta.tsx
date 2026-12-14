@@ -215,7 +215,7 @@ export function AccionCuenta() {
           <p className={cn(tipografia.textoChico, 'text-center')}>
             <Link
               to="/iniciar-sesion"
-              className="font-semibold text-texto-primario hover:underline"
+              className="font-semibold text-tinta underline underline-offset-4"
             >
               {t.irIniciarSesion}
             </Link>
@@ -235,7 +235,7 @@ export function AccionCuenta() {
                 to="/recuperar-clave"
                 className={cn(
                   tipografia.textoChico,
-                  'font-semibold text-texto-primario hover:underline',
+                  'font-semibold text-tinta underline underline-offset-4',
                 )}
               >
                 {t.pedirOtroEnlace}
@@ -261,7 +261,7 @@ export function AccionCuenta() {
           <p className={cn(tipografia.textoChico, 'text-center')}>
             <Link
               to="/iniciar-sesion"
-              className="font-semibold text-texto-primario hover:underline"
+              className="font-semibold text-tinta underline underline-offset-4"
             >
               {t.irIniciarSesion}
             </Link>
@@ -314,7 +314,7 @@ export function AccionCuenta() {
           <p className={cn(tipografia.textoChico, 'text-center')}>
             <Link
               to="/iniciar-sesion"
-              className="font-semibold text-texto-primario hover:underline"
+              className="font-semibold text-tinta underline underline-offset-4"
             >
               {t.irIniciarSesion}
             </Link>
@@ -348,7 +348,7 @@ export function AccionCuenta() {
                 to="/recuperar-clave"
                 className={cn(
                   tipografia.textoChico,
-                  'font-semibold text-texto-primario hover:underline',
+                  'font-semibold text-tinta underline underline-offset-4',
                 )}
               >
                 {t.pedirOtroEnlace}

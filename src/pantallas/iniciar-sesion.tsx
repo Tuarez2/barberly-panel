@@ -29,7 +29,7 @@ const esquemaFormulario = z.object({
 type Entrada = z.input<typeof esquemaFormulario>;
 type Salida = z.output<typeof esquemaFormulario>;
 
-const ENLACE = 'font-semibold text-texto-primario hover:underline';
+const ENLACE = 'font-semibold text-tinta underline underline-offset-4';
 
 export function IniciarSesion() {
   const acceso = useAccesoFirebase();

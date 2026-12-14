@@ -14,7 +14,7 @@ const buttonVariants = cva(
         // Cargando (disabled + aria-busy="true"): mantiene el primario atenuado.
         default:
           'bg-primario text-sobre-primario hover:bg-primario-presionado disabled:not-[aria-busy=true]:bg-borde disabled:not-[aria-busy=true]:text-texto-secundario disabled:not-[aria-busy=true]:opacity-100',
-        destructive: 'bg-error text-sobre-primario hover:bg-error/90',
+        destructive: 'bg-error text-sobre-error hover:bg-error/90',
         outline: 'border border-borde bg-superficie text-tinta hover:bg-fondo',
         secondary: 'bg-superficie text-tinta hover:bg-borde/60',
         ghost: 'text-tinta hover:bg-borde/60',

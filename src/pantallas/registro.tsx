@@ -113,7 +113,7 @@ export function Registro() {
             {t.conCuenta}{' '}
             <Link
               to="/iniciar-sesion"
-              className="font-semibold text-texto-primario hover:underline"
+              className="font-semibold text-tinta underline underline-offset-4"
             >
               {t.iniciarSesion}
             </Link>

@@ -136,7 +136,11 @@ export function SeccionEliminarCuenta({ correo, metodoAcceso }: Props) {
           }}
         >
           <DialogTrigger asChild>
-            <Button type="button" variant="destructive">
+            <Button
+              type="button"
+              variant="outline"
+              className="border-error/60 text-error hover:bg-error/10"
+            >
               <Trash2 aria-hidden="true" strokeWidth={1.75} />
               {t.botonAbrir}
             </Button>

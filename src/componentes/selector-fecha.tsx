@@ -407,7 +407,7 @@ export function SelectorFecha({
                   className={cn(
                     'flex h-10 flex-col items-center justify-center rounded-chico text-sm tabular-nums transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
                     seleccionado
-                      ? 'bg-primario font-semibold text-primario-texto'
+                      ? 'bg-primario font-semibold text-sobre-primario'
                       : 'text-tinta hover:bg-borde/60',
                     esHoy && !seleccionado && 'border border-primario/60 font-semibold',
                     deshabilitado &&
@@ -421,7 +421,7 @@ export function SelectorFecha({
                       data-tiene-citas="true"
                       className={cn(
                         'mt-0.5 size-1.5 rounded-full',
-                        seleccionado ? 'bg-primario-texto' : 'bg-primario',
+                        seleccionado ? 'bg-sobre-primario' : 'bg-primario',
                       )}
                     />
                   ) : null}

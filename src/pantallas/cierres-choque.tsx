@@ -163,7 +163,7 @@ export function DialogoChoque({ barberiaId, zona, citas, alCanceladas, alCerrar 
                     aria-label={t.verCitaDe(cliente)}
                     className={cn(
                       tipografia.cuerpoFuerte,
-                      'text-primario underline underline-offset-2',
+                      'text-tinta underline underline-offset-2',
                     )}
                   >
                     {t.verCita}
