@@ -16,6 +16,7 @@ import { CompletarPerfil } from '@/pantallas/completar-perfil';
 import { EditarPerfil } from '@/pantallas/editar-perfil';
 import { ElegirBarberia } from '@/pantallas/elegir-barberia';
 import { EnlaceBarberia } from '@/pantallas/enlace-barberia';
+import { EstadisticasPantalla } from '@/pantallas/estadisticas';
 import { FichaCliente } from '@/pantallas/ficha-cliente';
 import { GestionDatos } from '@/pantallas/gestion-datos';
 import { Horarios } from '@/pantallas/horarios';
@@ -201,6 +202,11 @@ export const rutas: RouteObject[] = [
               {
                 path: '/equipo/:membresiaId/horarios/:dia',
                 Component: RedireccionHorarioBarbero,
+              },
+              {
+                path: '/estadisticas',
+                Component: EstadisticasPantalla,
+                handle: migas(m.estadisticas),
               },
               { path: '/resenas', Component: GestionResenas, handle: migas(m.resenas) },
               {
