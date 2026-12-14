@@ -29,6 +29,7 @@ import { GestionServicioEditar } from '@/pantallas/gestion-servicio-editar';
 import { GestionServicioNuevo } from '@/pantallas/gestion-servicio-nuevo';
 import { GestionServicios } from '@/pantallas/gestion-servicios';
 import { NoEncontrada } from '@/pantallas/no-encontrada';
+import { Notificaciones } from '@/pantallas/notificaciones';
 import { IniciarSesion } from '@/pantallas/iniciar-sesion';
 import { Configurar } from '@/pantallas/configurar';
 import { EliminarCuenta, Privacidad, Terminos } from '@/pantallas/paginas-legales';
@@ -130,6 +131,11 @@ export const rutas: RouteObject[] = [
             Component: MarcoPanel,
             children: [
               { path: '/resumen', Component: Resumen },
+              {
+                path: '/notificaciones',
+                Component: Notificaciones,
+                handle: migas(m.notificaciones),
+              },
               {
                 path: '/agenda',
                 Component: Agenda,
