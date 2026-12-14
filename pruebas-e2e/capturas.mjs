@@ -46,6 +46,7 @@ const RUTAS_PROPIETARIO_BASE = [
   { id: 'configurar', ruta: '/configurar' },
   { id: 'agenda', ruta: '/agenda' },
   { id: 'agenda-nueva', ruta: '/agenda/citas/nueva' },
+  { id: 'estadisticas', ruta: '/estadisticas' },
   { id: 'barberia', ruta: '/barberia' },
   { id: 'resenas', ruta: '/resenas' },
   { id: 'clientes-inactivos', ruta: '/clientes-inactivos' },

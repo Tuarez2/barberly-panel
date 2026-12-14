@@ -1,22 +1,32 @@
 // Ruta /estadisticas (E5.C, T6.4: EST-01 a EST-03, HU-EST-01, RN-38, D-85). Filtros de periodo y
 // barbero en la URL, tarjetas comparadas con el periodo anterior e ingresos por barbero, dia y
 // metodo. Todo lo calcula la API en la zona de la barberia; el panel solo presenta.
+import { Download } from 'lucide-react';
 import { DateTime } from 'luxon';
-import { useSearchParams } from 'react-router';
+import { useState } from 'react';
 
-import type { Estadisticas, PeriodoEstadisticas } from '@/api/contrato';
-import { MAXIMO_DIAS_ESTADISTICAS, PERIODOS_ESTADISTICAS } from '@/api/contrato';
-import { type FiltrosEstadisticas, useEstadisticas } from '@/api/estadisticas';
+import type { Estadisticas } from '@/api/contrato';
+import { PERIODOS_ESTADISTICAS } from '@/api/contrato';
+import {
+  descargarArchivo,
+  exportarEstadisticas,
+  type FiltrosEstadisticas,
+  useDemanda,
+  useEstadisticas,
+} from '@/api/estadisticas';
 import { useBarberiaGestion } from '@/api/gestion';
 import { usePersonal } from '@/api/personal';
+import { avisarError } from '@/componentes/avisos';
 import { Chip } from '@/componentes/chip';
 import { EstadoError } from '@/componentes/estado-error';
 import { Pagina } from '@/componentes/pagina';
 import { SelectorFecha } from '@/componentes/selector-fecha';
+import { Button } from '@/componentes/ui/button';
 import { Card, CardContent } from '@/componentes/ui/card';
 import { Skeleton } from '@/componentes/ui/skeleton';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
+import { useBarberiaActiva } from '@/sesion/barberia-activa';
 import { cn } from '@/utilidades/cn';
 
 import {
@@ -25,129 +35,19 @@ import {
   type PuntoColumna,
   TarjetaSeccion,
 } from './estadisticas-graficos';
+import { Demanda } from './estadisticas-demanda';
+import {
+  DIAS_CORTOS,
+  errorRango,
+  etiquetaRango,
+  MESES,
+  textoComparacion,
+  textoDelta,
+  useFiltrosEstadisticas,
+} from './estadisticas-utilidades';
 
 const t = textos.estadisticas;
 const ZONA_POR_DEFECTO = 'America/Guayaquil';
-const MESES = [
-  'enero',
-  'febrero',
-  'marzo',
-  'abril',
-  'mayo',
-  'junio',
-  'julio',
-  'agosto',
-  'septiembre',
-  'octubre',
-  'noviembre',
-  'diciembre',
-] as const;
-const DIAS_CORTOS = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'] as const;
-const FECHA = /^\d{4}-\d{2}-\d{2}$/;
-
-// ---------------------------------------------------------------------------------------------
-// Filtros en la URL (?periodo=&desde=&hasta=&barbero=), para volver atras y compartir el enlace.
-
-export function useFiltrosEstadisticas() {
-  const [params, setParams] = useSearchParams();
-  const periodoUrl = params.get('periodo');
-  const periodo: PeriodoEstadisticas = (PERIODOS_ESTADISTICAS as readonly string[]).includes(
-    periodoUrl ?? '',
-  )
-    ? (periodoUrl as PeriodoEstadisticas)
-    : 'mes';
-  const desde = params.get('desde') ?? '';
-  const hasta = params.get('hasta') ?? '';
-  const barberoId = params.get('barbero') ?? '';
-  const filtros: FiltrosEstadisticas = {
-    periodo,
-    ...(periodo === 'rango' && FECHA.test(desde) ? { desde } : {}),
-    ...(periodo === 'rango' && FECHA.test(hasta) ? { hasta } : {}),
-    ...(barberoId ? { barberoId } : {}),
-  };
-  const cambiar = (cambios: Record<string, string | null>) => {
-    setParams(
-      (actuales) => {
-        const siguientes = new URLSearchParams(actuales);
-        for (const [clave, valor] of Object.entries(cambios)) {
-          if (valor === null || valor === '') siguientes.delete(clave);
-          else siguientes.set(clave, valor);
-        }
-        return siguientes;
-      },
-      { replace: true },
-    );
-  };
-  return { filtros, desde, hasta, cambiar };
-}
-
-// Validacion solo de ayuda: la API vuelve a validar (422).
-export function errorRango(desde: string, hasta: string): string | null {
-  if (!desde || !hasta) return t.elegirRango;
-  if (hasta < desde) return t.rangoInvalido;
-  const dias = DateTime.fromISO(hasta).diff(DateTime.fromISO(desde), 'days').days + 1;
-  if (dias > MAXIMO_DIAS_ESTADISTICAS) return t.rangoLargo;
-  return null;
-}
-
-// ---------------------------------------------------------------------------------------------
-// Formato.
-
-const fechaLarga = (fecha: DateTime) => `${fecha.day} de ${MESES[fecha.month - 1]}`;
-
-export function etiquetaRango(desde: string, hasta: string): string {
-  const a = DateTime.fromISO(desde);
-  const b = DateTime.fromISO(hasta);
-  if (desde === hasta) return fechaLarga(a);
-  if (a.year !== b.year) return `${fechaLarga(a)} de ${a.year} al ${fechaLarga(b)} de ${b.year}`;
-  if (a.month === b.month) return `${a.day} al ${fechaLarga(b)}`;
-  return `${fechaLarga(a)} al ${fechaLarga(b)}`;
-}
-
-function textoComparacion(periodo: Estadisticas['periodo']): string {
-  switch (periodo.periodo) {
-    case 'hoy':
-      return t.vsAyer;
-    case 'semana':
-      return t.vsSemana;
-    case 'mes':
-      return t.vsMes(MESES[DateTime.fromISO(periodo.anteriorDesde).month - 1] ?? '');
-    default:
-      return t.vsPeriodo;
-  }
-}
-
-type FormaDelta = 'porcentaje' | 'puntos' | 'dinero';
-
-// Forma comun de las cuatro tarjetas (dinero como texto, conteos y porcentajes como numero).
-interface IndicadorEstadisticas {
-  actual: string | number;
-  anterior: string | number;
-  variacion: number | null;
-}
-
-// Ingresos y citas: variacion relativa de la API. Ocupacion: diferencia en puntos. Ticket: en $.
-export function textoDelta(
-  indicador: IndicadorEstadisticas,
-  forma: FormaDelta,
-): { texto: string; tono: 'sube' | 'baja' | 'igual' | 'sin' } {
-  if (indicador.variacion === null) return { texto: t.sinComparacion, tono: 'sin' };
-  const actual = Number(indicador.actual);
-  const anterior = Number(indicador.anterior);
-  const diferencia =
-    forma === 'porcentaje'
-      ? indicador.variacion
-      : Math.round((actual - anterior) * (forma === 'dinero' ? 100 : 10)) /
-        (forma === 'dinero' ? 100 : 10);
-  if (diferencia === 0) return { texto: t.igual, tono: 'igual' };
-  const texto =
-    forma === 'porcentaje'
-      ? t.porcentaje(diferencia)
-      : forma === 'puntos'
-        ? t.puntos(diferencia)
-        : t.dinero(diferencia);
-  return { texto, tono: diferencia > 0 ? 'sube' : 'baja' };
-}
 
 // ---------------------------------------------------------------------------------------------
 // Piezas.
@@ -423,12 +323,64 @@ function Esqueleto() {
   );
 }
 
+function EsqueletoDemanda() {
+  return (
+    <div className="grid gap-4 lg:grid-cols-2" aria-hidden="true" data-testid="esqueleto-demanda">
+      {Array.from({ length: 4 }, (_, indice) => (
+        <Skeleton key={indice} className="h-56 w-full" />
+      ))}
+    </div>
+  );
+}
+
+// EST-08: descarga el CSV del mismo periodo y barbero que se ve en pantalla.
+function BotonExportar({
+  filtros,
+  periodo,
+  deshabilitado,
+}: {
+  filtros: FiltrosEstadisticas;
+  periodo: Estadisticas['periodo'] | undefined;
+  deshabilitado: boolean;
+}) {
+  const { barberiaId } = useBarberiaActiva();
+  const [exportando, setExportando] = useState(false);
+  const exportar = async () => {
+    if (!barberiaId) return;
+    setExportando(true);
+    try {
+      const archivo = await exportarEstadisticas(barberiaId, filtros);
+      const nombre = periodo
+        ? `estadisticas-${periodo.desde}-${periodo.hasta}.csv`
+        : 'estadisticas.csv';
+      descargarArchivo(archivo, nombre);
+    } catch {
+      avisarError(t.errorExportar);
+    } finally {
+      setExportando(false);
+    }
+  };
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      onClick={() => void exportar()}
+      disabled={deshabilitado || exportando || !barberiaId}
+      data-testid="boton-exportar"
+    >
+      <Download aria-hidden="true" strokeWidth={1.75} className="size-4" />
+      {exportando ? t.exportando : t.exportar}
+    </Button>
+  );
+}
+
 export function EstadisticasPantalla() {
   const filtrado = useFiltrosEstadisticas();
   const zonaHoraria = useBarberiaGestion().data?.zonaHoraria ?? ZONA_POR_DEFECTO;
   const rangoIncompleto =
     filtrado.filtros.periodo === 'rango' && errorRango(filtrado.desde, filtrado.hasta) !== null;
   const estadisticas = useEstadisticas(filtrado.filtros, !rangoIncompleto);
+  const demanda = useDemanda(filtrado.filtros, !rangoIncompleto);
 
   let cuerpo: React.ReactNode;
   if (rangoIncompleto) {
@@ -461,12 +413,33 @@ export function EstadisticasPantalla() {
         </p>
         <Tarjetas datos={datos} />
         <Ingresos datos={datos} />
+        {demanda.isError ? (
+          <EstadoError
+            mensaje={t.errorDemanda}
+            textoReintentar={t.reintentar}
+            alReintentar={() => void demanda.refetch()}
+          />
+        ) : demanda.data ? (
+          <Demanda datos={demanda.data} filtradoPorBarbero={Boolean(filtrado.filtros.barberoId)} />
+        ) : (
+          <EsqueletoDemanda />
+        )}
       </div>
     );
   }
 
   return (
-    <Pagina titulo={t.titulo} ancho="ancho">
+    <Pagina
+      titulo={t.titulo}
+      ancho="ancho"
+      acciones={
+        <BotonExportar
+          filtros={filtrado.filtros}
+          periodo={estadisticas.data?.periodo}
+          deshabilitado={rangoIncompleto}
+        />
+      }
+    >
       <Filtros {...filtrado} zonaHoraria={zonaHoraria} />
       {cuerpo}
     </Pagina>
