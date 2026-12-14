@@ -9,32 +9,38 @@ import {
   Clock3,
   DollarSign,
   Eye,
+  EyeOff,
   Gauge,
   type LucideIcon,
   Rocket,
   UserPlus,
   UserRoundX,
 } from 'lucide-react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { DateTime } from 'luxon';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
+import { actualizarVisibilidadBarberia, claveBarberia } from '@/api/barberias';
 import { usePendientes } from '@/api/bloqueos';
 import type {
   AvisoResumen,
   ComparacionSemanaAnterior,
   ConfiguracionBarberia,
+  DetalleBarberia,
   PuntoSerieSemanal,
   ResumenDia,
 } from '@/api/contrato';
 import { useBarberiaGestion } from '@/api/gestion';
-import { useConfiguracion, useResumen } from '@/api/panel';
+import { invalidarPanel, useConfiguracion, useResumen } from '@/api/panel';
+import { avisarError, avisarExito } from '@/componentes/avisos';
 import { BarraProgreso } from '@/componentes/barra-progreso';
 import { Chip } from '@/componentes/chip';
 import { EstadoError } from '@/componentes/estado-error';
 import { EstadoVacio } from '@/componentes/estado-vacio';
 import { FilaOpcion } from '@/componentes/fila-opcion';
 import { Pagina } from '@/componentes/pagina';
+import { formatearInstanteRegreso } from '@/componentes/tarjeta-visibilidad-barberia';
 import { Button } from '@/componentes/ui/button';
 import { Card, CardContent } from '@/componentes/ui/card';
 import { Skeleton } from '@/componentes/ui/skeleton';
@@ -43,6 +49,7 @@ import { useBarberiaActiva } from '@/sesion/barberia-activa';
 import { useSesion } from '@/sesion/proveedor-sesion';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
+import { mensajeDeError } from '@/textos/errores';
 import { cn } from '@/utilidades/cn';
 import { aFechaHoraLocal } from '@/utilidades/zona-horaria';
 
@@ -69,11 +76,11 @@ function TarjetaConfiguracion({
   barberiaId: string;
 }) {
   const [oculta, setOculta] = useState(() => leerOculta(barberiaId));
-  const { progreso, pasos, publicada } = configuracion;
+  const { progreso, pasos, publicada, visibleParaClientes } = configuracion;
   const completa = progreso.completos >= progreso.total;
 
   if (completa) {
-    if (oculta) return null;
+    if (oculta || !visibleParaClientes) return null;
     // Solo cierra este aviso en este navegador: la barbería sigue visible para los clientes.
     const cerrarAviso = () => {
       try {
@@ -177,6 +184,7 @@ const ICONO_AVISO: Record<AvisoResumen['tipo'], LucideIcon> = {
   CITAS_SIN_CERRAR: Clock,
   CITAS_FUERA_DE_HORARIO: CalendarX,
   CLIENTES_INACTIVOS: UserRoundX,
+  BARBERIA_PAUSADA: EyeOff,
 };
 
 function textoAviso(aviso: AvisoResumen): string {
@@ -191,11 +199,13 @@ function textoAviso(aviso: AvisoResumen): string {
       return r.aviso.CITAS_FUERA_DE_HORARIO(aviso.cantidad);
     case 'CLIENTES_INACTIVOS':
       return r.aviso.CLIENTES_INACTIVOS(aviso.cantidad);
+    case 'BARBERIA_PAUSADA':
+      return r.aviso.BARBERIA_PAUSADA();
   }
 }
 
 // Equipo para invitaciones y barberos sin horario; Agenda filtrada en el barbero para citas sin
-// cerrar (T8.63); /clientes-inactivos para retencion (E4D.B).
+// cerrar (T8.63); /clientes-inactivos para retencion (E4D.B); /barberia para pausa (O4, D-83).
 function destinoAviso(aviso: AvisoResumen): string | null {
   if (aviso.tipo === 'INVITACION_PENDIENTE' || aviso.tipo === 'BARBERO_SIN_HORARIO') {
     return aviso.membresiaId ? `/equipo/${aviso.membresiaId}` : '/equipo';
@@ -207,6 +217,9 @@ function destinoAviso(aviso: AvisoResumen): string | null {
   }
   if (aviso.tipo === 'CLIENTES_INACTIVOS') {
     return '/clientes-inactivos';
+  }
+  if (aviso.tipo === 'BARBERIA_PAUSADA') {
+    return '/barberia';
   }
   return null;
 }
@@ -560,6 +573,82 @@ function Metricas({ resumen, zonaHoraria }: { resumen: ResumenDia; zonaHoraria?:
   );
 }
 
+// O4 (D-83, RN-PAU-B): fechaRegresoEn es informativa; si la barberia sigue pausada, avisa al
+// propietario con boton directo para reactivar.
+function TarjetaBarberiaPausada({
+  barberiaId,
+  fechaRegresoEn,
+  zonaHoraria,
+  vencida,
+  primario,
+}: {
+  barberiaId: string;
+  fechaRegresoEn: string | null;
+  zonaHoraria?: string;
+  vencida: boolean;
+  primario: boolean;
+}) {
+  const clienteConsultas = useQueryClient();
+  const reactivar = useMutation({
+    mutationFn: () => actualizarVisibilidadBarberia(barberiaId, { visibleParaClientes: true }),
+    onSuccess: (datos) => {
+      clienteConsultas.setQueryData<DetalleBarberia>(claveBarberia(barberiaId), (actual) =>
+        actual
+          ? {
+              ...actual,
+              visibleParaClientes: datos.visibleParaClientes,
+              fechaRegresoEn: datos.fechaRegresoEn,
+            }
+          : actual,
+      );
+      void invalidarPanel(clienteConsultas, barberiaId);
+      avisarExito(r.pausada.reactivada);
+    },
+    onError: (falla) => avisarError(mensajeDeError(falla)),
+  });
+
+  const fechaTexto =
+    fechaRegresoEn && zonaHoraria ? formatearInstanteRegreso(fechaRegresoEn, zonaHoraria) : null;
+  const titulo = vencida ? r.pausada.tituloVencida : r.pausada.tituloActiva;
+  const texto =
+    vencida && fechaTexto
+      ? r.pausada.textoVencida(fechaTexto)
+      : fechaTexto
+        ? r.pausada.textoConFecha(fechaTexto)
+        : r.pausada.textoSinFecha;
+
+  return (
+    <Card data-testid="tarjeta-barberia-pausada" className="border-2 border-acento py-4">
+      <CardContent className="flex flex-wrap items-center gap-3">
+        <EyeOff
+          aria-hidden="true"
+          strokeWidth={1.75}
+          className="size-6 shrink-0 text-acento-texto"
+        />
+        <div className="min-w-0 flex-1 basis-48">
+          <h2 className={cn(tipografia.cuerpoFuerte, 'text-tinta')}>{titulo}</h2>
+          <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{texto}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant={primario ? 'default' : 'outline'}
+            disabled={reactivar.isPending}
+            onClick={() => reactivar.mutate()}
+          >
+            {reactivar.isPending ? r.pausada.reactivando : r.pausada.reactivar}
+          </Button>
+          {!vencida ? (
+            <Button asChild variant="ghost">
+              <Link to="/barberia">{r.pausada.configurar}</Link>
+            </Button>
+          ) : null}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 // D-80: el propietario no usa la app; esta tarjeta le avisa de los bloqueos por aprobar.
 function TarjetaPorAprobar({ total, primario }: { total: number; primario: boolean }) {
   if (total === 0) return null;
@@ -619,15 +708,27 @@ export function Resumen() {
     );
   } else {
     const publicada = configuracion.data.publicada;
+    const pausada = !configuracion.data.visibleParaClientes;
+    const pausaVencida = resumen.data.avisos.some((aviso) => aviso.tipo === 'BARBERIA_PAUSADA');
     const { progreso, pasos } = configuracion.data;
     const tieneAccionConfig =
       progreso.completos < progreso.total && pasos.some((paso) => paso.requerido && !paso.completo);
-    // Un solo botón principal por pantalla (E4B.N): prioridad configuración → por aprobar → vacío.
-    const porAprobarPrimario = !tieneAccionConfig && pendientesPorAprobar > 0;
-    const vacioPrimario = !tieneAccionConfig && !porAprobarPrimario;
+    // Un solo botón principal por pantalla (E4B.N): pausa vencida → configuración → por aprobar → vacío.
+    const pausadaPrimario = pausada && pausaVencida;
+    const porAprobarPrimario = !pausadaPrimario && !tieneAccionConfig && pendientesPorAprobar > 0;
+    const vacioPrimario = !pausadaPrimario && !tieneAccionConfig && !porAprobarPrimario;
     const tieneActividadSemanal = resumen.data.serieSemanal?.some((dia) => dia.citas > 0) ?? false;
     cuerpo = (
       <>
+        {pausada ? (
+          <TarjetaBarberiaPausada
+            barberiaId={barberiaId}
+            fechaRegresoEn={configuracion.data.fechaRegresoEn}
+            zonaHoraria={zonaHoraria}
+            vencida={pausaVencida}
+            primario={pausadaPrimario}
+          />
+        ) : null}
         <TarjetaPorAprobar total={pendientesPorAprobar} primario={porAprobarPrimario} />
         <TarjetaConfiguracion configuracion={configuracion.data} barberiaId={barberiaId} />
         {resumen.data.citas.total === 0 ? (

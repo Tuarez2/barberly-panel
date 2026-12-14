@@ -29,6 +29,8 @@ function detalleBarberia(cambios: Record<string, unknown> = {}) {
     cierres: [],
     zonaHoraria: 'America/Guayaquil',
     publicada: false,
+    visibleParaClientes: true,
+    fechaRegresoEn: null,
     activo: true,
     ...cambios,
   };

@@ -20,10 +20,16 @@ const CODIGOS = [
   'UBICACION',
 ] as const;
 
-function configuracion(completos: string[], publicada = false) {
+function configuracion(
+  completos: string[],
+  publicada = false,
+  visibilidad: { visibleParaClientes?: boolean; fechaRegresoEn?: string | null } = {},
+) {
   const requeridos = ['DATOS', 'SERVICIOS', 'HORARIO', 'EQUIPO'];
   return {
     publicada,
+    visibleParaClientes: visibilidad.visibleParaClientes ?? true,
+    fechaRegresoEn: visibilidad.fechaRegresoEn ?? null,
     activo: true,
     progreso: {
       completos: requeridos.filter((c) => completos.includes(c)).length,

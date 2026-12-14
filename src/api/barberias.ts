@@ -8,9 +8,11 @@ import type {
   EntradaEdicionReglas,
   EntradaRegistroBarberia,
   EntradaSugerirDescripcionBarberia,
+  EntradaVisibilidadBarberia,
   PortadaBarberia,
   ReglasBarberia,
   SugerenciaDescripcion,
+  VisibilidadBarberia,
 } from './contrato';
 
 // AUT-10: crea la barberia sin publicar y la membresia PROPIETARIO ACTIVO del usuario autenticado.
@@ -52,6 +54,19 @@ export async function editarBarberia(
   const { datos } = await pedir<BarberiaEditada>(`/barberias/${barberiaId}`, {
     metodo: 'PATCH',
     cuerpo: cambios,
+    autenticado: true,
+  });
+  return datos;
+}
+
+// O4 (D-83): PATCH /barberias/:id/visibilidad (solo P). Pausa o reactiva reservas nuevas.
+export async function actualizarVisibilidadBarberia(
+  barberiaId: string,
+  entrada: EntradaVisibilidadBarberia,
+): Promise<VisibilidadBarberia> {
+  const { datos } = await pedir<VisibilidadBarberia>(`/barberias/${barberiaId}/visibilidad`, {
+    metodo: 'PATCH',
+    cuerpo: entrada,
     autenticado: true,
   });
   return datos;
