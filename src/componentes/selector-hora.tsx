@@ -3,6 +3,7 @@
 // Escape cierra. Un texto fuera de la rejilla se descarta al salir y vuelve al valor anterior.
 import { useId, useMemo, useState } from 'react';
 
+import { textos } from '@/textos';
 import { cn } from '@/utilidades/cn';
 
 type Props = {
@@ -112,7 +113,7 @@ export function SelectorHora({
         aria-controls={idLista}
         aria-autocomplete="list"
         aria-activedescendant={abierta ? `${idLista}-${activa}` : undefined}
-        placeholder="HH:mm"
+        placeholder={textos.selectorHora.placeholder}
         disabled={disabled}
         value={borrador ?? value ?? ''}
         onChange={(e) => setBorrador(e.target.value)}
