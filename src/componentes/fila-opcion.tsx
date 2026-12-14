@@ -41,7 +41,7 @@ export function FilaOpcion({
     className,
   );
   const clasesInteractiva =
-    'cursor-pointer outline-none hover:bg-fondo focus-visible:ring-[3px] focus-visible:ring-ring/50';
+    'cursor-pointer outline-none hover:bg-fondo focus-visible:ring-3 focus-visible:ring-ring/50';
 
   const contenido = (
     <>

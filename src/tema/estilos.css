@@ -103,6 +103,13 @@
   --radius-xl: var(--radius-tarjeta);
 }
 
+/* T8.78: evita doble borde y doble radio cuando <Table> vive dentro de <Card>. */
+[data-slot='card'] [data-slot='table-container'] {
+  border-width: 0;
+  border-radius: 0;
+  background-color: transparent;
+}
+
 /* Estilos de texto (§3). Tamanos en rem sobre 16 px. */
 @utility titulo-grande {
   font-family: var(--font-titulo);

@@ -46,7 +46,7 @@ const ETIQUETAS_ALCANCE = {
 function claseSegmento(activo: boolean): string {
   return cn(
     tipografia.textoChico,
-    'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-chico border px-4 py-2 font-semibold transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+    'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-chico border px-4 py-2 font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
     activo
       ? 'border-tinta bg-tinta text-fondo'
       : 'border-borde bg-superficie text-tinta hover:bg-fondo',
@@ -328,7 +328,7 @@ export function BloqueAnticipo({ formulario, anticipoDisponible, servicios }: Pr
                           <li key={servicio.id}>
                             <label
                               className={cn(
-                                'flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-chico border px-3 py-2 transition-colors focus-within:ring-[3px] focus-within:ring-ring/40',
+                                'flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-chico border px-3 py-2 transition-colors focus-within:ring-3 focus-within:ring-ring/40',
                                 excluido
                                   ? 'border-tinta/40 bg-fondo'
                                   : 'border-borde bg-superficie hover:bg-fondo/60',

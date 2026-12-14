@@ -154,7 +154,7 @@ function Conmutador({ compacto }: { compacto: boolean }) {
                     aria-current={actual ? 'true' : undefined}
                     className={cn(
                       tipografia.cuerpo,
-                      'flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-boton px-3 py-2 text-left text-tinta outline-none hover:bg-fondo focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                      'flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-boton px-3 py-2 text-left text-tinta outline-none hover:bg-fondo focus-visible:ring-3 focus-visible:ring-ring/50',
                       actual && 'font-semibold',
                     )}
                     onClick={() => {
@@ -210,7 +210,7 @@ function ItemMenu({
       className={({ isActive }) =>
         cn(
           tipografia.cuerpo,
-          'relative flex min-h-11 items-center gap-3 rounded-boton px-3 text-texto-secundario outline-none transition-colors hover:bg-fondo hover:text-tinta focus-visible:ring-[3px] focus-visible:ring-ring/50',
+          'relative flex min-h-11 items-center gap-3 rounded-boton px-3 text-texto-secundario outline-none transition-colors hover:bg-fondo hover:text-tinta focus-visible:ring-3 focus-visible:ring-ring/50',
           compacto && 'justify-center px-0',
           isActive && 'bg-fondo font-semibold text-tinta',
         )

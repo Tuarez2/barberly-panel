@@ -116,7 +116,7 @@ export function AgendaLista({ barberiaId, fecha, zona, barberoId, estado, alAbri
                         data-cita-id={cita.id}
                         className={cn(
                           tipografia.cuerpoFuerte,
-                          'min-h-11 cursor-pointer rounded-chico text-left text-tinta outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring',
+                          'min-h-11 cursor-pointer rounded-chico text-left text-tinta outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring',
                         )}
                       >
                         {cliente}

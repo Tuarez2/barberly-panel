@@ -40,7 +40,7 @@ import {
 const t = textos.registrarCita;
 
 const CLASE_OPCION =
-  'cuerpo-fuerte inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-boton border border-borde bg-superficie px-4 text-tinta outline-none transition-colors hover:bg-fondo focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-tinta aria-pressed:bg-fondo aria-pressed:ring-1 aria-pressed:ring-tinta';
+  'cuerpo-fuerte inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-boton border border-borde bg-superficie px-4 text-tinta outline-none transition-colors hover:bg-fondo focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-tinta aria-pressed:bg-fondo aria-pressed:ring-1 aria-pressed:ring-tinta';
 
 const CODIGOS_DE_HORARIO = [
   'HORARIO_OCUPADO',

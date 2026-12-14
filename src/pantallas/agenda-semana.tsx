@@ -68,7 +68,7 @@ export function AgendaSemana({
               onClick={() => alAbrirDia(dia)}
               className={cn(
                 tipografia.cuerpoFuerte,
-                'min-h-11 cursor-pointer rounded-chico text-left text-tinta capitalize outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring',
+                'min-h-11 cursor-pointer rounded-chico text-left text-tinta capitalize outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring',
               )}
             >
               {etiquetaDiaCorta(dia)}
@@ -96,7 +96,7 @@ export function AgendaSemana({
                         )}
                         onClick={() => alAbrirCita(cita.id)}
                         data-cita-id={cita.id}
-                        className="grid min-h-11 w-full cursor-pointer gap-1 rounded-chico border border-borde bg-fondo px-2 py-1 text-left transition-colors duration-(--duracion-rapida) ease-(--curva-salida) outline-none hover:bg-borde/40 focus-visible:ring-[3px] focus-visible:ring-ring"
+                        className="grid min-h-11 w-full cursor-pointer gap-1 rounded-chico border border-borde bg-fondo px-2 py-1 text-left transition-colors duration-(--duracion-rapida) ease-(--curva-salida) outline-none hover:bg-borde/40 focus-visible:ring-3 focus-visible:ring-ring"
                       >
                         <span
                           className={cn(tipografia.textoChico, 'truncate font-semibold text-tinta')}

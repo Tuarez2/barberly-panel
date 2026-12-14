@@ -7,6 +7,7 @@ import { CasillaTerminos } from './casilla-terminos';
 import { MarcoAcceso } from './marco-acceso';
 import { SelectorFecha } from './selector-fecha';
 import { Button } from './ui/button';
+import { WordmarkBarlis } from './wordmark-barlis';
 
 describe('Contraste en modo oscuro y tokens (E4B.S, T8.77)', () => {
   it('MarcoAcceso dividido usa bg-velo y degradado from-velo (no tinta)', () => {
@@ -64,5 +65,11 @@ describe('Contraste en modo oscuro y tokens (E4B.S, T8.77)', () => {
     expect(seleccionado.className).not.toContain('primario-texto');
     const punto = seleccionado.querySelector('.bg-sobre-primario');
     expect(punto).not.toBeNull();
+  });
+
+  it('WordmarkBarlis usa var(--color-texto-primario) para el corte en claro y oscuro (§5, T8.78)', () => {
+    const { container } = render(<WordmarkBarlis />);
+    const corte = container.querySelector('line');
+    expect(corte?.getAttribute('stroke')).toBe('var(--color-texto-primario)');
   });
 });

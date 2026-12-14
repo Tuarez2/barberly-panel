@@ -306,7 +306,7 @@ export function SelectorFecha({
           aria-expanded={abierto}
           {...aria}
           className={cn(
-            'cuerpo inline-flex h-11 w-full max-w-xs cursor-pointer items-center justify-between gap-3 rounded-chico border border-borde bg-superficie px-3 text-left text-tinta transition-colors outline-none focus-visible:border-primario focus-visible:ring-[3px] focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-error aria-invalid:ring-error/20',
+            'cuerpo inline-flex h-11 w-full max-w-xs cursor-pointer items-center justify-between gap-3 rounded-chico border border-borde bg-superficie px-3 text-left text-tinta transition-colors outline-none focus-visible:border-primario focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-error aria-invalid:ring-error/20',
             !esFechaValida(value, zonaHoraria) && 'text-texto-secundario',
             className,
           )}
@@ -405,7 +405,7 @@ export function SelectorFecha({
                   onClick={() => elegir(celda.fecha)}
                   onKeyDown={(evento) => alTeclearDia(evento, celda.fecha)}
                   className={cn(
-                    'flex h-10 flex-col items-center justify-center rounded-chico text-sm tabular-nums transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                    'flex h-10 flex-col items-center justify-center rounded-chico text-sm tabular-nums transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
                     seleccionado
                       ? 'bg-primario font-semibold text-sobre-primario'
                       : 'text-tinta hover:bg-borde/60',

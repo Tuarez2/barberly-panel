@@ -96,7 +96,7 @@ function DialogoCopiarHorario({
               id={idOrigen}
               value={String(origen)}
               onChange={(evento) => cambiarOrigen(Number(evento.target.value))}
-              className="cuerpo h-11 rounded-chico border border-borde bg-superficie px-3 text-tinta outline-none focus-visible:border-primario focus-visible:ring-[3px] focus-visible:ring-ring/30"
+              className="cuerpo h-11 rounded-chico border border-borde bg-superficie px-3 text-tinta outline-none focus-visible:border-primario focus-visible:ring-3 focus-visible:ring-ring/30"
             >
               {DIAS.map((dia) => (
                 <option key={dia.numero} value={dia.numero}>

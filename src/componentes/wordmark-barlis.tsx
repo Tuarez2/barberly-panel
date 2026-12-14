@@ -29,7 +29,7 @@ export function WordmarkBarlis({ className, etiqueta = 'Barlis' }: Props) {
         y1="13.96"
         x2="314.37"
         y2="164.8"
-        stroke="var(--color-primario)"
+        stroke="var(--color-texto-primario)"
         strokeWidth="4.8"
         strokeLinecap="butt"
       />
