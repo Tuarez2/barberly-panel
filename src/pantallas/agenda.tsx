@@ -1,8 +1,8 @@
 // Ruta /agenda (AGE-01 a AGE-05, ADM-08, AGE-11; Figma 17:1068): vistas Día, Semana y Lista con la
 // fecha y los filtros en la URL (?vista=&fecha=&barbero=&estado=). Todo en la zona de la barbería.
-import { CalendarX, Plus } from 'lucide-react';
+import { CalendarX, Monitor, Plus } from 'lucide-react';
 import { DateTime } from 'luxon';
-import { Outlet, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { Link, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { useAgenda } from '@/api/citas';
 import { useBarberiaGestion } from '@/api/gestion';
@@ -149,10 +149,18 @@ export function Agenda() {
         titulo={t.titulo}
         ancho="ancho"
         acciones={
-          <Button type="button" onClick={() => void navegar('/agenda/citas/nueva')}>
-            <Plus aria-hidden="true" strokeWidth={1.75} />
-            {t.registrar}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="outline">
+              <Link to="/tablero" data-testid="enlace-modo-tv">
+                <Monitor aria-hidden="true" strokeWidth={1.75} />
+                {t.modoTv}
+              </Link>
+            </Button>
+            <Button type="button" onClick={() => void navegar('/agenda/citas/nueva')}>
+              <Plus aria-hidden="true" strokeWidth={1.75} />
+              {t.registrar}
+            </Button>
+          </div>
         }
       >
         <div className="flex flex-wrap items-center justify-between gap-3">

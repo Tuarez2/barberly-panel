@@ -39,6 +39,7 @@ import { RecuperarClave } from '@/pantallas/recuperar-clave';
 import { Registro } from '@/pantallas/registro';
 import { RegistrarBarberia } from '@/pantallas/registrar-barberia';
 import { SinAcceso } from '@/pantallas/sin-acceso';
+import { TableroTv } from '@/pantallas/tablero-tv';
 import { VerificarCorreo } from '@/pantallas/verificar-correo';
 import {
   ConBarberiaActiva,
@@ -123,6 +124,8 @@ export const rutas: RouteObject[] = [
         Component: ConBarberiaActiva,
         children: [
           { path: '/', element: createElement(Navigate, { to: '/resumen', replace: true }) },
+          // D-82: Tablero para TV a pantalla completa, siempre oscuro, fuera de MarcoPanel.
+          { path: '/tablero', Component: TableroTv },
           {
             Component: MarcoPanel,
             children: [
