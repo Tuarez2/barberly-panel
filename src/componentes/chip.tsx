@@ -27,9 +27,9 @@ export function Chip({
       data-testid={testId}
       onClick={alPresionar}
       className={cn(
-        'texto-chico inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-chico bg-superficie px-4 transition-colors duration-(--duracion-rapida) ease-(--curva-salida) outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'texto-chico inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-chico bg-superficie px-4 transition-colors duration-(--duracion-rapida) ease-(--curva-salida) outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
         seleccionado
-          ? 'border-[1.5px] border-tinta font-semibold text-tinta'
+          ? 'border border-tinta font-semibold text-tinta'
           : 'border border-borde text-texto-secundario hover:bg-fondo hover:text-tinta',
         className,
       )}

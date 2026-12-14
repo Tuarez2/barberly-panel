@@ -102,7 +102,7 @@ export function Cierres() {
             setPagina(1);
             setCargadas(1);
           }}
-          className="cuerpo h-11 w-full max-w-xs rounded-chico border border-borde bg-superficie px-3 text-tinta outline-none focus-visible:border-primario focus-visible:ring-[3px] focus-visible:ring-ring/30"
+          className="cuerpo h-11 w-full max-w-xs rounded-chico border border-borde bg-superficie px-3 text-tinta outline-none focus-visible:border-primario focus-visible:ring-3 focus-visible:ring-ring/30"
         >
           <option value={BARBERIA}>{t.filtroBarberia}</option>
           <option value={TODOS}>{t.filtroTodos}</option>

@@ -46,7 +46,7 @@ function SheetContent({
         {children}
         <SheetPrimitive.Close
           aria-label={etiquetaCerrar}
-          className="absolute top-2 right-2 inline-flex size-11 cursor-pointer items-center justify-center rounded-boton text-texto-secundario transition-colors duration-(--duracion-rapida) ease-(--curva-salida) outline-none hover:bg-borde/60 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="absolute top-2 right-2 inline-flex size-11 cursor-pointer items-center justify-center rounded-boton text-texto-secundario transition-colors duration-(--duracion-rapida) ease-(--curva-salida) outline-none hover:bg-borde/60 focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <X aria-hidden="true" strokeWidth={1.75} className="size-4" />
         </SheetPrimitive.Close>

@@ -106,7 +106,7 @@ function EnlacePersona({
       state={{ pagina }}
       className={cn(
         tipografia.cuerpoFuerte,
-        'rounded-chico text-tinta outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'rounded-chico text-tinta outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50',
         className,
       )}
     >

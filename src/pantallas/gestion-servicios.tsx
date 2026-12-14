@@ -80,7 +80,7 @@ function TablaServicios({ servicios }: { servicios: ServicioGestion[] }) {
                       onClick={(evento) => evento.stopPropagation()}
                       className={cn(
                         tipografia.cuerpoFuerte,
-                        'rounded-chico text-tinta outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                        'rounded-chico text-tinta outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50',
                       )}
                     >
                       {servicio.nombre}
@@ -128,7 +128,7 @@ function TarjetasServicios({ servicios }: { servicios: ServicioGestion[] }) {
                     aria-label={t.editarServicio(servicio.nombre)}
                     className={cn(
                       tipografia.cuerpoFuerte,
-                      "rounded-chico text-tinta outline-none after:absolute after:inset-0 after:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                      "rounded-chico text-tinta outline-none after:absolute after:inset-0 after:content-[''] focus-visible:ring-3 focus-visible:ring-ring/50",
                     )}
                   >
                     {servicio.nombre}

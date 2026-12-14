@@ -268,30 +268,30 @@ describe('Reglas y anticipo (/reglas, ADM-10, ADM-15, D-61 a D-65)', () => {
     await abrir();
 
     // Con FIJO $2.00: ignora Servicio viejo ($2.00, inactivo); usa Barba ($6.00) y Corte y barba ($18.00).
-    expect(screen.getByText('Barba $6,00 → anticipo $2,00')).toBeInTheDocument();
-    expect(screen.getByText('Corte y barba $18,00 → anticipo $2,00')).toBeInTheDocument();
-    expect(screen.queryByText(/Servicio viejo \$2,00 →/)).not.toBeInTheDocument();
+    expect(screen.getByText('Barba $6.00 → anticipo $2.00')).toBeInTheDocument();
+    expect(screen.getByText('Corte y barba $18.00 → anticipo $2.00')).toBeInTheDocument();
+    expect(screen.queryByText(/Servicio viejo \$2\.00 →/)).not.toBeInTheDocument();
 
-    // Fijo mayor que el precio del servicio mas barato: tope en el precio ($6,00).
+    // Fijo mayor que el precio del servicio mas barato: tope en el precio ($6.00).
     fireEvent.change(screen.getByLabelText('Monto fijo (USD)'), { target: { value: '8.00' } });
-    expect(screen.getByText('Barba $6,00 → anticipo $6,00')).toBeInTheDocument();
-    expect(screen.getByText('Corte y barba $18,00 → anticipo $8,00')).toBeInTheDocument();
+    expect(screen.getByText('Barba $6.00 → anticipo $6.00')).toBeInTheDocument();
+    expect(screen.getByText('Corte y barba $18.00 → anticipo $8.00')).toBeInTheDocument();
 
-    // Porcentaje 15%: 15% de $6.00 = $0.90 -> minimo $1,00; 15% de $18.00 = $2,70.
+    // Porcentaje 15%: 15% de $6.00 = $0.90 -> minimo $1.00; 15% de $18.00 = $2.70.
     fireEvent.click(screen.getByRole('button', { name: 'Porcentaje' }));
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Porcentaje' }), {
       target: { value: '15' },
     });
-    expect(screen.getByText('Barba $6,00 → anticipo $1,00')).toBeInTheDocument();
-    expect(screen.getByText('Corte y barba $18,00 → anticipo $2,70')).toBeInTheDocument();
+    expect(screen.getByText('Barba $6.00 → anticipo $1.00')).toBeInTheDocument();
+    expect(screen.getByText('Corte y barba $18.00 → anticipo $2.70')).toBeInTheDocument();
     expect(screen.getByText('Modo de prueba: no se hace ningún cobro real.')).toBeInTheDocument();
   });
 
   it('T8.64: sin monto ni porcentaje guardados muestra ejemplos por defecto sin error inicial', async () => {
     await abrir(reglasBase({ montoAnticipo: null, porcentajeAnticipo: null }));
 
-    expect(screen.getByText('Barba $6,00 → anticipo $2,00')).toBeInTheDocument();
-    expect(screen.getByText('Corte y barba $18,00 → anticipo $2,00')).toBeInTheDocument();
+    expect(screen.getByText('Barba $6.00 → anticipo $2.00')).toBeInTheDocument();
+    expect(screen.getByText('Corte y barba $18.00 → anticipo $2.00')).toBeInTheDocument();
     expect(
       screen.queryByText('Completa un monto o porcentaje válido para ver el cálculo.'),
     ).not.toBeInTheDocument();

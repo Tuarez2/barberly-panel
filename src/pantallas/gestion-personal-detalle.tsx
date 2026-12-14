@@ -378,7 +378,7 @@ function FormularioPerfilBarbero({
                                 onBlur={field.onBlur}
                                 className={cn(
                                   tipografia.textoChico,
-                                  'inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-chico border px-3 py-1.5 transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                                  'inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-chico border px-3 py-1.5 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
                                   elegido
                                     ? 'border-tinta bg-tinta text-fondo'
                                     : 'border-borde bg-fondo text-tinta hover:bg-superficie',

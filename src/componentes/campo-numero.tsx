@@ -107,7 +107,7 @@ export function CampoNumero({
             mover(e.key === 'ArrowUp' ? 1 : -1);
           }
         }}
-        className="cuerpo h-11 w-20 min-w-0 rounded-chico border border-borde bg-superficie px-3 text-center text-tinta tabular-nums outline-none focus-visible:border-primario focus-visible:ring-[3px] focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-error aria-invalid:ring-error/20"
+        className="cuerpo h-11 w-20 min-w-0 rounded-chico border border-borde bg-superficie px-3 text-center text-tinta tabular-nums outline-none focus-visible:border-primario focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-error aria-invalid:ring-error/20"
       />
       <Button
         type="button"

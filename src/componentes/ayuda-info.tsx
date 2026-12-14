@@ -50,7 +50,7 @@ export function AyudaInfo({ 'aria-label': etiqueta, children, className }: Props
             if (!fijado.current) setAbierto(false);
           }}
           className={cn(
-            'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-boton text-texto-secundario transition-colors outline-none hover:text-tinta focus-visible:ring-[3px] focus-visible:ring-ring/50',
+            'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-boton text-texto-secundario transition-colors outline-none hover:text-tinta focus-visible:ring-3 focus-visible:ring-ring/50',
             className,
           )}
         >

@@ -109,7 +109,7 @@ export function TrabajosBarbero({
           onClick={() => setEstilo(undefined)}
           className={cn(
             tipografia.textoChico,
-            'inline-flex min-h-11 cursor-pointer items-center rounded-chico border px-3 py-1.5 transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+            'inline-flex min-h-11 cursor-pointer items-center rounded-chico border px-3 py-1.5 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
             estilo === undefined
               ? 'border-tinta bg-tinta text-fondo'
               : 'border-borde bg-fondo text-tinta hover:bg-superficie',
@@ -127,7 +127,7 @@ export function TrabajosBarbero({
               onClick={() => setEstilo(opcion.codigo)}
               className={cn(
                 tipografia.textoChico,
-                'inline-flex min-h-11 cursor-pointer items-center rounded-chico border px-3 py-1.5 transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                'inline-flex min-h-11 cursor-pointer items-center rounded-chico border px-3 py-1.5 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
                 activo
                   ? 'border-tinta bg-tinta text-fondo'
                   : 'border-borde bg-fondo text-tinta hover:bg-superficie',

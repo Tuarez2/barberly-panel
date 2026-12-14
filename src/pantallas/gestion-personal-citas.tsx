@@ -177,7 +177,7 @@ function ListaCitas({
                       onClick={() => void navegar(`/agenda/citas/${cita.id}`)}
                       className={cn(
                         tipografia.cuerpoFuerte,
-                        'min-h-11 cursor-pointer rounded-chico text-left text-tinta outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring',
+                        'min-h-11 cursor-pointer rounded-chico text-left text-tinta outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring',
                       )}
                     >
                       {cliente}
