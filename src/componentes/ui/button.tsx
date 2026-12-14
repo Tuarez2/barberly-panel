@@ -6,7 +6,7 @@ import type * as React from 'react';
 import { cn } from '@/utilidades/cn';
 
 const buttonVariants = cva(
-  "cuerpo-fuerte inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-boton whitespace-nowrap transition-colors duration-(--duracion-rapida) ease-(--curva-salida) outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "cuerpo-fuerte inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-boton whitespace-nowrap transition-colors duration-(--duracion-rapida) ease-(--curva-salida) outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -14,7 +14,7 @@ const buttonVariants = cva(
         // Cargando (disabled + aria-busy="true"): mantiene el primario atenuado.
         default:
           'bg-primario text-sobre-primario hover:bg-primario-presionado disabled:not-[aria-busy=true]:bg-borde disabled:not-[aria-busy=true]:text-texto-secundario disabled:not-[aria-busy=true]:opacity-100',
-        destructive: 'bg-error text-sobre-primario hover:bg-error/90',
+        destructive: 'bg-error text-sobre-error hover:bg-error/90',
         outline: 'border border-borde bg-superficie text-tinta hover:bg-fondo',
         secondary: 'bg-superficie text-tinta hover:bg-borde/60',
         ghost: 'text-tinta hover:bg-borde/60',

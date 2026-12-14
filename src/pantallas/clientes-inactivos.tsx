@@ -255,7 +255,7 @@ export function ClientesInactivos() {
 
         {totalPaginas > 1 ? (
           <nav
-            aria-label="Paginación de clientes"
+            aria-label={t.paginacionEtiqueta}
             className="flex items-center justify-between gap-3"
           >
             <p className={cn(tipografia.textoChico, 'text-texto-secundario tabular-nums')}>

@@ -1,5 +1,6 @@
 // Wordmark oficial de Barlis con el corte en primario (api/assets/marca/logo-barberly-*.svg).
 // El trazo usa currentColor (tinta) y el corte usa --color-primario, por lo que sirve en tema claro y oscuro.
+import { textos } from '@/textos';
 import { cn } from '@/utilidades/cn';
 
 interface Props {
@@ -7,7 +8,7 @@ interface Props {
   etiqueta?: string;
 }
 
-export function WordmarkBarlis({ className, etiqueta = 'Barlis' }: Props) {
+export function WordmarkBarlis({ className, etiqueta = textos.marca.nombre }: Props) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -29,7 +30,7 @@ export function WordmarkBarlis({ className, etiqueta = 'Barlis' }: Props) {
         y1="13.96"
         x2="314.37"
         y2="164.8"
-        stroke="var(--color-primario)"
+        stroke="var(--color-texto-primario)"
         strokeWidth="4.8"
         strokeLinecap="butt"
       />

@@ -84,12 +84,19 @@ async function pedirApi(ruta, tokenAcceso) {
   return cuerpo?.datos ?? null;
 }
 
+function fechaIsoDesplazada(dias) {
+  const fecha = new Date(Date.now() + dias * 86_400_000);
+  return fecha.toISOString().slice(0, 10);
+}
+
 async function resolverRutasDinamicas(tokenAcceso, usuario) {
   const dinamicas = [];
   const omitidas = [];
   const membresias = Array.isArray(usuario?.membresias) ? usuario.membresias : [];
-  const propietaria = membresias.find((m) => m.rol === 'PROPIETARIO' && m.estado === 'ACTIVO');
-  const barberiaId = propietaria?.barberiaId;
+  const propietaria = membresias.find(
+    (m) => m.rol === 'PROPIETARIO' && (!m.estado || m.estado === 'ACTIVO'),
+  );
+  const barberiaId = propietaria?.barberia?.id ?? propietaria?.barberiaId ?? null;
 
   if (!barberiaId) {
     omitidas.push({
@@ -99,10 +106,12 @@ async function resolverRutasDinamicas(tokenAcceso, usuario) {
     return { dinamicas, omitidas, barberiaId: null };
   }
 
+  const desde = fechaIsoDesplazada(-180);
+  const hasta = fechaIsoDesplazada(180);
   const [servicios, personal, citas] = await Promise.all([
     pedirApi(`/barberias/${barberiaId}/servicios?incluirInactivos=true`, tokenAcceso),
     pedirApi(`/barberias/${barberiaId}/personal`, tokenAcceso),
-    pedirApi(`/barberias/${barberiaId}/citas`, tokenAcceso),
+    pedirApi(`/barberias/${barberiaId}/citas?desde=${desde}&hasta=${hasta}&limite=20`, tokenAcceso),
   ]);
 
   const primerServicio = Array.isArray(servicios) ? servicios[0] : null;
@@ -118,14 +127,19 @@ async function resolverRutasDinamicas(tokenAcceso, usuario) {
   const primerMiembro = Array.isArray(personal)
     ? (personal.find((p) => p.rol === 'BARBERO') ?? personal[0])
     : null;
-  if (primerMiembro?.id) {
-    dinamicas.push({ id: 'equipo-detalle', ruta: `/equipo/${primerMiembro.id}` });
-    dinamicas.push({ id: 'equipo-citas', ruta: `/equipo/${primerMiembro.id}/citas` });
+  const membresiaId = primerMiembro?.membresiaId ?? primerMiembro?.id ?? null;
+  if (membresiaId) {
+    dinamicas.push({ id: 'equipo-detalle', ruta: `/equipo/${membresiaId}` });
+    dinamicas.push({ id: 'equipo-citas', ruta: `/equipo/${membresiaId}/citas` });
   } else {
     omitidas.push({ ruta: '/equipo/:membresiaId', motivo: 'Sin personal en la barbería activa.' });
   }
 
-  const primeraCita = Array.isArray(citas) ? citas[0] : null;
+  const listaCitas = Array.isArray(citas) ? citas : [];
+  const primeraCita =
+    listaCitas.find((c) => c.estado === 'CONFIRMADA' || c.estado === 'PENDIENTE') ??
+    listaCitas[0] ??
+    null;
   if (primeraCita?.id) {
     dinamicas.push({ id: 'agenda-cita-detalle', ruta: `/agenda/citas/${primeraCita.id}` });
     dinamicas.push({
@@ -181,8 +195,10 @@ async function iniciarSesionPanel(pagina) {
     pagina.off('response', escucha);
   }
 
-  if (tokenAcceso && !usuario?.membresias) {
-    usuario = await pedirApi('/usuarios/yo', tokenAcceso);
+  // T8.81: siempre cargar /usuarios/yo para obtener las membresias reales de la sesion.
+  if (tokenAcceso) {
+    const perfil = await pedirApi('/usuarios/yo', tokenAcceso);
+    if (perfil) usuario = perfil;
   }
 
   return { tokenAcceso, usuario };

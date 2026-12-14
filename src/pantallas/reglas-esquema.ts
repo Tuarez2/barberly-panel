@@ -57,9 +57,9 @@ export function formatearPlazoDias(dias: number): string {
   return dias === 1 ? '1 día' : `${dias} días`;
 }
 
-// "$10,00": separador decimal con coma para la vista previa al propietario.
+// "$10.00": separador decimal con punto (USD en Ecuador), consistente con Servicios y Resumen (T8.78).
 export function formatearMoneda(monto: string): string {
-  return `$${monto.replace('.', ',')}`;
+  return `$${monto}`;
 }
 
 // Inserta el valor guardado en orden numerico si no estaba en la lista predefinida.

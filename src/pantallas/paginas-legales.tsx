@@ -49,7 +49,7 @@ function MarcoLegal({ titulo, otraRuta, textoOtraRuta, children }: MarcoLegalPro
               to={otraRuta}
               className={cn(
                 tipografia.textoChico,
-                'font-semibold text-texto-primario underline underline-offset-2',
+                'font-semibold text-tinta underline underline-offset-2',
               )}
             >
               {textoOtraRuta}
@@ -300,7 +300,7 @@ export function Privacidad() {
           visita{' '}
           <Link
             to="/eliminar-cuenta"
-            className="font-semibold text-texto-primario underline underline-offset-2"
+            className="font-semibold text-tinta underline underline-offset-2"
           >
             {t.verEliminarCuenta}
           </Link>
@@ -343,7 +343,7 @@ export function EliminarCuenta() {
             escribiendo desde tu correo registrado a{' '}
             <a
               href={`mailto:${correoPrivacidad}?subject=${encodeURIComponent('Solicitud de eliminación de cuenta')}`}
-              className="font-semibold text-texto-primario underline underline-offset-2"
+              className="font-semibold text-tinta underline underline-offset-2"
             >
               {correoPrivacidad}
             </a>{' '}
@@ -386,10 +386,7 @@ export function EliminarCuenta() {
 
       <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
         También puedes consultar nuestros{' '}
-        <Link
-          to="/terminos"
-          className="font-semibold text-texto-primario underline underline-offset-2"
-        >
+        <Link to="/terminos" className="font-semibold text-tinta underline underline-offset-2">
           {t.enlaceTerminos}
         </Link>
         .

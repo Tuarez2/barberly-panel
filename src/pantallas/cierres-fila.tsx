@@ -78,7 +78,7 @@ export function FilaCierre({ bloqueo, barberiaId, zona, nombreBarbero, alQuitar 
           </Badge>
         ) : null}
       </div>
-      <Button asChild variant="ghost" className="text-primario">
+      <Button asChild variant="ghost" className="text-tinta underline underline-offset-2">
         <Link
           to={rutaEditarCierre(bloqueo.id)}
           state={{ bloqueo }}
@@ -95,7 +95,7 @@ export function FilaCierre({ bloqueo, barberiaId, zona, nombreBarbero, alQuitar 
         }}
       >
         <AlertDialogTrigger asChild>
-          <Button variant="ghost" aria-label={t.quitarDe(etiqueta)} className="text-primario">
+          <Button variant="ghost" aria-label={t.quitarDe(etiqueta)} className="text-error">
             {t.quitar}
           </Button>
         </AlertDialogTrigger>

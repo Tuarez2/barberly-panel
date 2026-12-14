@@ -128,7 +128,7 @@ function BloqueCita({
       data-estado={cita.estado}
       style={{ top: px(inicio, inicioDia), height: alto }}
       className={cn(
-        'absolute inset-x-1 z-10 flex cursor-pointer gap-0.5 overflow-hidden rounded-chico border border-borde px-2 py-0.5 text-left outline-none transition-colors duration-(--duracion-rapida) ease-(--curva-salida) focus-visible:ring-[3px] focus-visible:ring-ring',
+        'absolute inset-x-1 z-10 flex cursor-pointer gap-0.5 overflow-hidden rounded-chico border border-borde px-2 py-0.5 text-left outline-none transition-colors duration-(--duracion-rapida) ease-(--curva-salida) focus-visible:ring-3 focus-visible:ring-ring',
         ESTILO_TARJETA_ESTADO[cita.estado],
         compacto ? 'items-center' : 'flex-col',
       )}
@@ -339,7 +339,7 @@ export function AgendaDia({
                       aria-label={t.espacioLibre(barbero.nombre, textoMinutos(s))}
                       onClick={() => alRegistrar(barbero.id, textoMinutos(s))}
                       style={{ top: px(s, inicioDia), height: ALTURA_ESPACIO }}
-                      className="group absolute inset-x-0 flex cursor-pointer items-center justify-center outline-none transition-colors duration-(--duracion-rapida) hover:bg-primario/10 focus-visible:z-20 focus-visible:bg-primario/10 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset"
+                      className="group absolute inset-x-0 flex cursor-pointer items-center justify-center outline-none transition-colors duration-(--duracion-rapida) hover:bg-primario/10 focus-visible:z-20 focus-visible:bg-primario/10 focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
                     >
                       <Plus
                         aria-hidden="true"

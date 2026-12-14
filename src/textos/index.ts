@@ -1191,6 +1191,9 @@ export const textos = {
     unaCita: '1 cita',
     variasCitas: (cantidad: number) => `${cantidad} citas`,
   },
+  selectorHora: {
+    placeholder: 'HH:mm',
+  },
   // Por recuperar (E4D.B, T10.8, E4B.P, T8.62, ADM-11, PNL-02, D-69).
   clientesInactivos: {
     titulo: 'Por recuperar',
@@ -1217,6 +1220,7 @@ export const textos = {
     reintentar: 'Reintentar',
     anterior: 'Anterior',
     siguiente: 'Siguiente',
+    paginacionEtiqueta: 'Paginación de clientes',
     pagina: (actual: number, total: number) => `Página ${actual} de ${total}`,
     dialogoWhatsapp: {
       titulo: (nombre: string) => `Escribir a ${nombre}`,

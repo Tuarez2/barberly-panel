@@ -126,7 +126,7 @@ function FilaPendiente({ bloqueo, barberiaId, zona, nombreBarbero, alError }: Pr
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-        <Button asChild variant="ghost" className="text-primario">
+        <Button asChild variant="ghost" className="text-tinta underline underline-offset-2">
           <Link
             to={rutaEditarCierre(bloqueo.id)}
             state={{ bloqueo }}

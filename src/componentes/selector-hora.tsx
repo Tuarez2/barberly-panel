@@ -3,6 +3,7 @@
 // Escape cierra. Un texto fuera de la rejilla se descarta al salir y vuelve al valor anterior.
 import { useId, useMemo, useState } from 'react';
 
+import { textos } from '@/textos';
 import { cn } from '@/utilidades/cn';
 
 type Props = {
@@ -112,7 +113,7 @@ export function SelectorHora({
         aria-controls={idLista}
         aria-autocomplete="list"
         aria-activedescendant={abierta ? `${idLista}-${activa}` : undefined}
-        placeholder="HH:mm"
+        placeholder={textos.selectorHora.placeholder}
         disabled={disabled}
         value={borrador ?? value ?? ''}
         onChange={(e) => setBorrador(e.target.value)}
@@ -122,7 +123,7 @@ export function SelectorHora({
         onKeyDown={(e) => {
           if (alTeclear(e.key)) e.preventDefault();
         }}
-        className="cuerpo h-11 w-28 rounded-chico border border-borde bg-superficie px-3 text-tinta tabular-nums outline-none focus-visible:border-primario focus-visible:ring-[3px] focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-error aria-invalid:ring-error/20"
+        className="cuerpo h-11 w-28 rounded-chico border border-borde bg-superficie px-3 text-tinta tabular-nums outline-none focus-visible:border-primario focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-error aria-invalid:ring-error/20"
       />
       {abierta ? (
         <ul

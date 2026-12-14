@@ -110,7 +110,7 @@ function MenuAccionesResena({
           aria-label={t.reportarDe(resena.autor)}
           className={cn(
             tipografia.textoChico,
-            'flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-boton px-3 text-left font-medium text-tinta outline-none hover:bg-fondo focus-visible:ring-[3px] focus-visible:ring-ring/50',
+            'flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-boton px-3 text-left font-medium text-tinta outline-none hover:bg-fondo focus-visible:ring-3 focus-visible:ring-ring/50',
           )}
           onClick={() => {
             setAbierto(false);
@@ -150,7 +150,7 @@ function BarrasDistribucion({
               aria-pressed={activa}
               onClick={() => alSeleccionar(nivel)}
               className={cn(
-                'flex w-full cursor-pointer items-center gap-2.5 rounded-chico px-2 py-1 text-left transition-colors outline-none hover:bg-fondo focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                'flex w-full cursor-pointer items-center gap-2.5 rounded-chico px-2 py-1 text-left transition-colors outline-none hover:bg-fondo focus-visible:ring-3 focus-visible:ring-ring/50',
                 activa && 'bg-fondo ring-1 ring-tinta',
               )}
             >
