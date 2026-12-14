@@ -694,6 +694,32 @@ export const textos = {
     pinMapa: 'Ubicación de la barbería',
     guardado: 'Los datos de tu barbería se actualizaron.',
   },
+  // Tarjeta QR en /barberia y página pública /b/:barberiaId (E4D.G, T10.32, D-82).
+  compartirBarberia: {
+    titulo: 'Comparte tu barbería',
+    descripcion:
+      'Imprime este código QR para tu mostrador o comparte el enlace para que tus clientes abran tu barbería directo en Barlis.',
+    enlaceEtiqueta: 'Enlace de tu barbería',
+    copiar: 'Copiar enlace',
+    copiado: 'Enlace copiado',
+    errorCopiar: 'No pudimos copiar el enlace. Selecciónalo y cópialo manualmente.',
+    descargarQr: 'Descargar QR (PNG)',
+    descargandoQr: 'Generando PNG…',
+    errorQr: 'No pudimos generar el código QR. Inténtalo de nuevo.',
+    altQr: (nombre: string) => `Código QR para reservar en ${nombre}`,
+  },
+  paginaQr: {
+    titulo: 'Reserva tu turno en Barlis',
+    descripcion:
+      'Abre la app de Barlis para ver esta barbería, elegir servicio y reservar tu cita.',
+    abrirEnApp: 'Abrir en la app',
+    instalarGooglePlay: 'Descargar en Google Play',
+    ayuda:
+      'Si aún no tienes Barlis instalada en tu teléfono, descárgala desde Google Play y vuelve a escanear el código.',
+    enlaceInvalidoTitulo: 'Enlace no válido',
+    enlaceInvalidoDescripcion:
+      'Este enlace de barbería no es válido. Pide un código QR actualizado en el local.',
+  },
   servicios: {
     titulo: 'Servicios',
     subtitulo: 'Lo que tus clientes pueden reservar, con su precio y duración.',

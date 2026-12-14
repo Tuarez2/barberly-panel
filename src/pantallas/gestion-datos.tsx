@@ -29,6 +29,7 @@ import { EstadoError } from '@/componentes/estado-error';
 import { GuardadoFormulario } from '@/componentes/guardado-formulario';
 import { Pagina } from '@/componentes/pagina';
 import { SelectorUbicacion, type Ubicacion } from '@/componentes/selector-ubicacion';
+import { TarjetaQrBarberia } from '@/componentes/tarjeta-qr-barberia';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -414,6 +415,7 @@ function ContenidoBarberia({ barberia }: { barberia: DetalleBarberia }) {
           </Card>
         </form>
       </Form>
+      <TarjetaQrBarberia barberiaId={barberia.id} nombreBarberia={barberia.nombre} />
       <GuardadoFormulario
         hayCambios={hayCambios}
         guardando={mutacion.isPending}
