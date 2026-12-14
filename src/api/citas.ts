@@ -9,6 +9,7 @@ import type {
   Cita,
   DetalleCita,
   EntradaCambiarEstadoCita,
+  EntradaCambiarServicioCita,
   EntradaCancelarCita,
   EntradaReasignarCita,
   EntradaRegistrarCita,
@@ -24,6 +25,7 @@ export interface FiltrosCitas {
   estado?: readonly EstadoCita[];
   q?: string;
   pagina?: number;
+  limite?: number;
 }
 
 export interface ConsultaAgendaPanel {
@@ -74,6 +76,7 @@ export async function listarCitas(
     estado: filtros.estado?.join(','),
     q: filtros.q,
     pagina: filtros.pagina === undefined ? undefined : String(filtros.pagina),
+    limite: filtros.limite === undefined ? undefined : String(filtros.limite),
   });
   const respuesta = await pedir<RespuestaCitasBarberia['datos']>(
     `${base(barberiaId)}/citas${consulta}`,
@@ -127,6 +130,9 @@ export const cancelarCita = (citaId: string, entrada: EntradaCancelarCita = {}) 
 
 export const reasignarCita = (citaId: string, entrada: EntradaReasignarCita) =>
   enviarCita<Cita>(`/citas/${encodeURIComponent(citaId)}/reasignar`, 'PATCH', entrada);
+
+export const cambiarServicioCita = (citaId: string, entrada: EntradaCambiarServicioCita) =>
+  enviarCita<Cita>(`/citas/${encodeURIComponent(citaId)}/servicio`, 'PATCH', entrada);
 
 export function useAgenda(barberiaId: string | null, consulta: ConsultaAgendaPanel) {
   const id = barberiaId ?? '';
@@ -211,6 +217,15 @@ export function useReasignarCita(barberiaId: string) {
   return useMutation({
     mutationFn: ({ citaId, entrada }: { citaId: string; entrada: EntradaReasignarCita }) =>
       reasignarCita(citaId, entrada),
+    onSuccess: () => invalidarAgenda(cliente, barberiaId),
+  });
+}
+
+export function useCambiarServicioCita(barberiaId: string) {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: ({ citaId, entrada }: { citaId: string; entrada: EntradaCambiarServicioCita }) =>
+      cambiarServicioCita(citaId, entrada),
     onSuccess: () => invalidarAgenda(cliente, barberiaId),
   });
 }
