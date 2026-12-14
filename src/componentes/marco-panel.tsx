@@ -3,6 +3,7 @@
 // barbería activa (AUT-09) se cambia desde el conmutador. El ítem activo lleva fondo, barra y
 // aria-current (no solo color).
 import {
+  Bell,
   CalendarDays,
   Check,
   ChevronsUpDown,
@@ -22,6 +23,7 @@ import { useState } from 'react';
 import { type Blocker, NavLink, Outlet, useLocation } from 'react-router';
 
 import { usePendientes } from '@/api/bloqueos';
+import { useContadorNotificaciones } from '@/api/notificaciones';
 import { useConfiguracion } from '@/api/panel';
 import { ConfirmarSalida, useHayCambiosPendientes } from '@/componentes/barra-cambios';
 import { BotonCerrarSesion } from '@/componentes/boton-cerrar-sesion';
@@ -30,6 +32,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/componentes/ui/popove
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/componentes/ui/sheet';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/componentes/ui/tooltip';
 import { WordmarkBarlis } from '@/componentes/wordmark-barlis';
+import { etiquetaContadorNotificaciones } from '@/pantallas/notificaciones-utilidades';
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
@@ -46,12 +49,15 @@ interface Enlace {
 
 // D-80: bloqueos de los barberos que esperan aprobación, junto a Horarios y cierres.
 const RUTA_CON_PENDIENTES = '/horarios';
+// D-84: bandeja de notificaciones de la barbería activa.
+const RUTA_NOTIFICACIONES = '/notificaciones';
 
 const GRUPOS: { titulo: string; enlaces: Enlace[] }[] = [
   {
     titulo: t.negocio,
     enlaces: [
       { ruta: '/resumen', texto: t.resumen, Icono: LayoutDashboard },
+      { ruta: RUTA_NOTIFICACIONES, texto: t.notificaciones, Icono: Bell },
       { ruta: '/agenda', texto: t.agenda, Icono: CalendarDays },
       { ruta: '/resenas', texto: t.resenas, Icono: Star },
       { ruta: '/clientes-inactivos', texto: t.clientesInactivos, Icono: UserRoundX },
@@ -194,18 +200,30 @@ function ItemMenu({
   compacto,
   alNavegar,
   contador = 0,
+  etiquetaContador,
+  tonoContador = 'acento',
 }: {
   enlace: Enlace;
   compacto: boolean;
   alNavegar?: () => void;
   contador?: number;
+  etiquetaContador?: string | null;
+  tonoContador?: 'acento' | 'primario';
 }) {
   const { ruta, texto, Icono } = enlace;
-  const etiquetaContador = contador > 0 ? textos.panel.porAprobar(contador) : null;
+  const mostrarContador = contador > 0 && Boolean(etiquetaContador);
+  const textoNumero = etiquetaContadorNotificaciones(contador);
+  const claseInsignia =
+    tonoContador === 'primario' ? 'bg-primario text-sobre-primario' : 'bg-acento text-tinta';
+  const clasePunto = tonoContador === 'primario' ? 'bg-primario' : 'bg-acento';
   const vinculo = (
     <NavLink
       to={ruta}
-      aria-label={compacto ? [texto, etiquetaContador].filter(Boolean).join(', ') : undefined}
+      aria-label={
+        compacto
+          ? [texto, mostrarContador ? etiquetaContador : null].filter(Boolean).join(', ')
+          : undefined
+      }
       onClick={alNavegar}
       className={({ isActive }) =>
         cn(
@@ -230,18 +248,21 @@ function ItemMenu({
             className={cn('size-5 shrink-0', isActive && 'text-primario')}
           />
           {compacto ? null : texto}
-          {etiquetaContador ? (
+          {mostrarContador ? (
             compacto ? (
               <span
                 aria-hidden="true"
-                className="absolute top-2 right-2 size-2 rounded-total bg-acento"
+                className={cn('absolute top-2 right-2 size-2 rounded-total', clasePunto)}
               />
             ) : (
               <span
-                aria-label={etiquetaContador}
-                className="ml-auto inline-flex min-w-5 items-center justify-center rounded-total bg-acento px-1.5 text-tinta"
+                aria-label={etiquetaContador ?? undefined}
+                className={cn(
+                  'ml-auto inline-flex min-w-5 items-center justify-center rounded-total px-1.5 text-xs font-semibold',
+                  claseInsignia,
+                )}
               >
-                <span aria-hidden="true">{contador}</span>
+                <span aria-hidden="true">{textoNumero}</span>
               </span>
             )
           ) : null}
@@ -254,13 +275,23 @@ function ItemMenu({
     <li>
       <Tooltip>
         <TooltipTrigger asChild>{vinculo}</TooltipTrigger>
-        <TooltipContent side="right">{texto}</TooltipContent>
+        <TooltipContent side="right">
+          {mostrarContador ? `${texto} (${textoNumero})` : texto}
+        </TooltipContent>
       </Tooltip>
     </li>
   );
 }
 
-function Menu({ compacto, alNavegar }: { compacto: boolean; alNavegar?: () => void }) {
+function Menu({
+  compacto,
+  alNavegar,
+  notificacionesNoLeidas,
+}: {
+  compacto: boolean;
+  alNavegar?: () => void;
+  notificacionesNoLeidas: number;
+}) {
   // Misma consulta que Resumen y /configurar: pasos requeridos pendientes junto a Configuración.
   const { data } = useConfiguracion();
   const pendientes = data ? Math.max(0, data.progreso.total - data.progreso.completos) : 0;
@@ -294,15 +325,34 @@ function Menu({ compacto, alNavegar }: { compacto: boolean; alNavegar?: () => vo
                 </p>
               )}
               <ul className="grid gap-1">
-                {grupo.enlaces.map((enlace) => (
-                  <ItemMenu
-                    key={enlace.ruta}
-                    enlace={enlace}
-                    compacto={compacto}
-                    alNavegar={alNavegar}
-                    contador={enlace.ruta === RUTA_CON_PENDIENTES ? porAprobar : 0}
-                  />
-                ))}
+                {grupo.enlaces.map((enlace) => {
+                  const esPendientes = enlace.ruta === RUTA_CON_PENDIENTES;
+                  const esNotificaciones = enlace.ruta === RUTA_NOTIFICACIONES;
+                  const contador = esPendientes
+                    ? porAprobar
+                    : esNotificaciones
+                      ? notificacionesNoLeidas
+                      : 0;
+                  const etiquetaContador =
+                    contador > 0
+                      ? esPendientes
+                        ? t.porAprobar(contador)
+                        : esNotificaciones
+                          ? t.notificacionesSinLeer(contador)
+                          : null
+                      : null;
+                  return (
+                    <ItemMenu
+                      key={enlace.ruta}
+                      enlace={enlace}
+                      compacto={compacto}
+                      alNavegar={alNavegar}
+                      contador={contador}
+                      etiquetaContador={etiquetaContador}
+                      tonoContador={esNotificaciones ? 'primario' : 'acento'}
+                    />
+                  );
+                })}
               </ul>
             </div>
           ))}
@@ -318,9 +368,38 @@ function Menu({ compacto, alNavegar }: { compacto: boolean; alNavegar?: () => vo
   );
 }
 
+function CampanaMovil({ noLeidas }: { noLeidas: number }) {
+  const etiqueta =
+    noLeidas > 0 ? `${t.notificaciones}, ${t.notificacionesSinLeer(noLeidas)}` : t.notificaciones;
+  return (
+    <NavLink
+      to={RUTA_NOTIFICACIONES}
+      aria-label={etiqueta}
+      className={({ isActive }) =>
+        cn(
+          'relative ml-auto inline-flex size-11 items-center justify-center rounded-boton text-tinta outline-none transition-colors hover:bg-fondo focus-visible:ring-3 focus-visible:ring-ring/50',
+          isActive && 'bg-fondo text-primario',
+        )
+      }
+    >
+      <Bell aria-hidden="true" strokeWidth={1.75} className="size-5" />
+      {noLeidas > 0 ? (
+        <span
+          aria-hidden="true"
+          className="absolute top-1 right-1 inline-flex min-w-4 items-center justify-center rounded-total bg-primario px-1 text-xs leading-4 font-semibold text-sobre-primario"
+        >
+          {etiquetaContadorNotificaciones(noLeidas)}
+        </span>
+      ) : null}
+    </NavLink>
+  );
+}
+
 export function MarcoPanel() {
   const modo = useModoMenu();
   const [hojaAbierta, setHojaAbierta] = useState(false);
+  const { barberiaId } = useBarberiaActiva();
+  const { noLeidas } = useContadorNotificaciones(barberiaId);
 
   return (
     <div className={cn('min-h-dvh bg-fondo', modo !== 'movil' && 'flex')}>
@@ -350,10 +429,15 @@ export function MarcoPanel() {
                   <WordmarkBarlis className="h-7" etiqueta={textos.marca.nombre} />
                 </SheetTitle>
               </SheetHeader>
-              <Menu compacto={false} alNavegar={() => setHojaAbierta(false)} />
+              <Menu
+                compacto={false}
+                alNavegar={() => setHojaAbierta(false)}
+                notificacionesNoLeidas={noLeidas}
+              />
             </SheetContent>
           </Sheet>
           <WordmarkBarlis className="h-7" etiqueta={textos.marca.nombre} />
+          <CampanaMovil noLeidas={noLeidas} />
         </header>
       ) : (
         <aside
@@ -363,7 +447,7 @@ export function MarcoPanel() {
           )}
         >
           <Marca compacta={modo === 'iconos'} />
-          <Menu compacto={modo === 'iconos'} />
+          <Menu compacto={modo === 'iconos'} notificacionesNoLeidas={noLeidas} />
         </aside>
       )}
       <main id="contenido" className="min-w-0 flex-1 px-5 py-8 md:px-8 md:py-10">

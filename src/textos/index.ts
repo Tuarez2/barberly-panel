@@ -345,6 +345,9 @@ export const textos = {
     negocio: 'Negocio',
     configuracion: 'Configuración',
     resumen: 'Resumen',
+    notificaciones: 'Notificaciones',
+    notificacionesSinLeer: (cantidad: number) =>
+      cantidad === 1 ? '1 notificación sin leer' : `${cantidad} notificaciones sin leer`,
     agenda: 'Agenda',
     resenas: 'Reseñas',
     clientesInactivos: 'Por recuperar',
@@ -358,6 +361,26 @@ export const textos = {
     reglas: 'Reglas y anticipo',
     perfil: 'Perfil',
     migas: 'Migas de pan',
+  },
+  notificaciones: {
+    titulo: 'Notificaciones',
+    cargando: 'Cargando notificaciones…',
+    error: 'No pudimos cargar tus notificaciones.',
+    reintentar: 'Reintentar',
+    vacioTitulo: 'Sin notificaciones por ahora',
+    marcarTodas: 'Marcar todas como leídas',
+    marcandoTodas: 'Marcando…',
+    todasMarcadas: 'Todas las notificaciones quedaron marcadas como leídas.',
+    marcarLeida: 'Marcar leída',
+    errorMarcar: 'No pudimos actualizar la notificación.',
+    cargarMas: 'Cargar más',
+    cargandoMas: 'Cargando…',
+    noLeidaEtiqueta: 'Sin leer',
+    grupos: {
+      HOY: 'Hoy',
+      SEMANA: 'Esta semana',
+      ANTERIORES: 'Anteriores',
+    },
   },
   // Guardado claro (panel-2.md, Principio de UI 3) y ayuda en ícono (Principio 2).
   guardado: {
