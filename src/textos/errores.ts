@@ -21,6 +21,15 @@ const MENSAJES: Record<string, string> = {
   ULTIMO_PROPIETARIO: 'La barbería necesita al menos un propietario activo.',
   ANTICIPO_NO_DISPONIBLE:
     'El anticipo aún no está disponible. Se habilitará cuando activemos los pagos en línea.',
+  BARBERIA_PAUSADA: 'La barbería está pausada y no admite reservas nuevas.',
+  ANTICIPO_SUPERA_PRECIO:
+    'El anticipo ya pagado por el cliente supera el precio del servicio elegido.',
+  HORARIO_OCUPADO: 'Ese horario ya está ocupado.',
+  BARBERO_NO_DISPONIBLE: 'El barbero tiene un bloqueo o día libre en ese horario.',
+  CRUCE_DEL_CLIENTE: 'El cliente ya tiene otra cita que se cruza con la nueva duración.',
+  SERVICIO_NO_OFRECIDO: 'Este barbero no ofrece el servicio elegido.',
+  RECURSO_INACTIVO: 'Ese servicio o barbero ya no está activo.',
+  TRANSICION_INVALIDA: 'Esta cita ya no admite esa acción.',
   RESENA_YA_REPORTADA: 'Ya reportaste esta reseña.',
   LIMITE_PORTAFOLIO: 'Este barbero ya alcanzó el máximo de 30 fotos en su portafolio.',
   REAUTENTICACION_REQUERIDA:

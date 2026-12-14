@@ -30,6 +30,7 @@ import { GuardadoFormulario } from '@/componentes/guardado-formulario';
 import { Pagina } from '@/componentes/pagina';
 import { SelectorUbicacion, type Ubicacion } from '@/componentes/selector-ubicacion';
 import { TarjetaQrBarberia } from '@/componentes/tarjeta-qr-barberia';
+import { TarjetaVisibilidadBarberia } from '@/componentes/tarjeta-visibilidad-barberia';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -415,6 +416,7 @@ function ContenidoBarberia({ barberia }: { barberia: DetalleBarberia }) {
           </Card>
         </form>
       </Form>
+      <TarjetaVisibilidadBarberia barberia={barberia} />
       <TarjetaQrBarberia barberiaId={barberia.id} nombreBarberia={barberia.nombre} />
       <GuardadoFormulario
         hayCambios={hayCambios}

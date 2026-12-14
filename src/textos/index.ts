@@ -320,6 +320,20 @@ export const textos = {
         cantidad === 1
           ? '1 cliente no vuelve hace tiempo'
           : `${cantidad} clientes no vuelven hace tiempo`,
+      BARBERIA_PAUSADA: () => 'Tu barbería sigue pausada',
+    },
+    pausada: {
+      tituloVencida: 'Tu barbería sigue pausada',
+      textoVencida: (fecha: string) =>
+        `La fecha de regreso prevista (${fecha}) ya pasó, pero la barbería no se reactiva sola.`,
+      tituloActiva: 'Tu barbería está pausada',
+      textoConFecha: (fecha: string) =>
+        `Los clientes no pueden reservar citas nuevas. Regreso previsto: ${fecha}.`,
+      textoSinFecha: 'Los clientes no pueden reservar citas nuevas hasta que la reactives.',
+      reactivar: 'Reactivar barbería',
+      reactivando: 'Reactivando…',
+      reactivada: 'Tu barbería vuelve a ser visible para clientes.',
+      configurar: 'Ver visibilidad',
     },
   },
   // Marco 2.0 del panel (panel-2.md, Arquitectura de información).
@@ -694,6 +708,43 @@ export const textos = {
     quitarUbicacion: 'Quitar ubicación',
     pinMapa: 'Ubicación de la barbería',
     guardado: 'Los datos de tu barbería se actualizaron.',
+    visibilidad: {
+      titulo: 'Visible para clientes',
+      descripcionActiva:
+        'Tu barbería aparece en Explorar y recibe reservas nuevas (si está publicada).',
+      descripcionPausada:
+        'Cerrada temporalmente: se oculta de Explorar y búsqueda y nadie puede crear citas nuevas.',
+      estadoVisible: 'Visible',
+      estadoPausada: 'Pausada',
+      regresaEl: (fecha: string) => `Regreso previsto: ${fecha}`,
+      sinFechaRegreso: 'Sin fecha de regreso definida',
+      dialogoPausarTitulo: '¿Pausar tu barbería?',
+      dialogoPausarDescripcion:
+        'Dejarás de aparecer en Explorar y búsqueda, y nadie podrá crear citas nuevas ni entrar a la lista de espera. Quienes entren por enlace o QR verán «Cerrada temporalmente».',
+      fechaRegresoEtiqueta: 'Fecha de regreso (opcional)',
+      fechaRegresoAyuda:
+        'Es informativa para tus clientes: la barbería no se reactiva sola al llegar esa fecha.',
+      quitarFecha: 'Quitar fecha',
+      errorFechaPasada: 'Elige una fecha a partir de mañana.',
+      contandoCitas: 'Consultando citas activas…',
+      sinCitasPeriodo: (hastaTexto: string) => `No tienes citas activas ${hastaTexto}.`,
+      conCitasPeriodo: (total: number, hastaTexto: string) =>
+        total === 1
+          ? `Tienes 1 cita activa ${hastaTexto}. No se cancela: seguirá en tu agenda para atenderla o cancelarla si hace falta.`
+          : `Tienes ${total} citas activas ${hastaTexto}. No se cancelan: seguirán en tu agenda para atenderlas o cancelarlas si hace falta.`,
+      hastaFecha: (fecha: string) => `hasta el ${fecha}`,
+      proximos30Dias: 'en los próximos 30 días',
+      confirmarPausar: 'Pausar barbería',
+      pausando: 'Pausando…',
+      dialogoReactivarTitulo: '¿Reactivar tu barbería?',
+      dialogoReactivarDescripcion:
+        'Volverá a aparecer en Explorar y búsqueda y podrá recibir reservas nuevas de inmediato.',
+      confirmarReactivar: 'Reactivar',
+      reactivando: 'Reactivando…',
+      pausadaOk: 'Tu barbería quedó pausada. Las citas existentes siguen intactas.',
+      reactivadaOk: 'Tu barbería vuelve a ser visible para clientes.',
+      cancelar: 'Cancelar',
+    },
   },
   // Tarjeta QR en /barberia y página pública /b/:barberiaId (E4D.G, T10.32, D-82).
   compartirBarberia: {

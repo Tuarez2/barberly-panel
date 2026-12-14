@@ -24,6 +24,7 @@ export interface FiltrosCitas {
   estado?: readonly EstadoCita[];
   q?: string;
   pagina?: number;
+  limite?: number;
 }
 
 export interface ConsultaAgendaPanel {
@@ -74,6 +75,7 @@ export async function listarCitas(
     estado: filtros.estado?.join(','),
     q: filtros.q,
     pagina: filtros.pagina === undefined ? undefined : String(filtros.pagina),
+    limite: filtros.limite === undefined ? undefined : String(filtros.limite),
   });
   const respuesta = await pedir<RespuestaCitasBarberia['datos']>(
     `${base(barberiaId)}/citas${consulta}`,
