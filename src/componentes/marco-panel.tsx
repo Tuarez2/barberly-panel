@@ -9,6 +9,7 @@ import {
   CircleDollarSign,
   Check,
   ChevronsUpDown,
+  ChevronDown,
   CircleUser,
   Clock,
   LayoutDashboard,
@@ -21,7 +22,7 @@ import {
   UserRoundX,
   Users,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { type Blocker, NavLink, Outlet, useLocation } from 'react-router';
 
 import { usePendientes } from '@/api/bloqueos';
@@ -31,6 +32,7 @@ import { AvisoSuscripcion } from '@/pantallas/suscripcion';
 import { useConfiguracion } from '@/api/panel';
 import { ConfirmarSalida, useHayCambiosPendientes } from '@/componentes/barra-cambios';
 import { BotonCerrarSesion } from '@/componentes/boton-cerrar-sesion';
+import { SelectorTema } from '@/componentes/selector-tema';
 import { Button } from '@/componentes/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/componentes/ui/popover';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/componentes/ui/sheet';
@@ -56,8 +58,11 @@ const RUTA_CON_PENDIENTES = '/horarios';
 // D-84: bandeja de notificaciones de la barbería activa.
 const RUTA_NOTIFICACIONES = '/notificaciones';
 
-const GRUPOS: { titulo: string; enlaces: Enlace[] }[] = [
+type GrupoMenu = 'negocio' | 'configuracion';
+
+const GRUPOS: { clave: GrupoMenu; titulo: string; enlaces: Enlace[] }[] = [
   {
+    clave: 'negocio',
     titulo: t.negocio,
     enlaces: [
       { ruta: '/resumen', texto: t.resumen, Icono: LayoutDashboard },
@@ -70,6 +75,7 @@ const GRUPOS: { titulo: string; enlaces: Enlace[] }[] = [
     ],
   },
   {
+    clave: 'configuracion',
     titulo: t.configuracion,
     enlaces: [
       { ruta: '/barberia', texto: t.barberia, Icono: Store },
@@ -136,7 +142,7 @@ function Conmutador({ compacto }: { compacto: boolean }) {
             variant="outline"
             title={nombre}
             className={cn(
-              'h-auto min-h-11 w-full justify-between py-2',
+              'h-auto min-h-9 w-full justify-between py-1.5',
               compacto && 'justify-center px-0',
             )}
             aria-label={compacto ? `${t.conmutador}: ${nombre}` : undefined}
@@ -235,7 +241,7 @@ function ItemMenu({
       className={({ isActive }) =>
         cn(
           tipografia.cuerpo,
-          'relative flex min-h-11 items-center gap-3 rounded-boton px-3 text-texto-secundario outline-none transition-colors hover:bg-fondo hover:text-tinta focus-visible:ring-3 focus-visible:ring-ring/50',
+          'relative flex min-h-8 items-center gap-2 rounded-boton px-2 text-texto-secundario outline-none transition-colors hover:bg-fondo hover:text-tinta focus-visible:ring-3 focus-visible:ring-ring/50',
           compacto && 'justify-center px-0',
           isActive && 'bg-fondo font-semibold text-tinta',
         )
@@ -252,7 +258,7 @@ function ItemMenu({
           <Icono
             aria-hidden="true"
             strokeWidth={1.75}
-            className={cn('size-5 shrink-0', isActive && 'text-primario')}
+            className={cn('size-4 shrink-0', isActive && 'text-primario')}
           />
           {compacto ? null : texto}
           {mostrarContador ? (
@@ -304,37 +310,69 @@ function Menu({
   const pendientes = data ? Math.max(0, data.progreso.total - data.progreso.completos) : 0;
   const { barberiaId } = useBarberiaActiva();
   const porAprobar = usePendientes(barberiaId).data?.total ?? 0;
+  const idMenu = useId();
+  const [plegados, setPlegados] = useState<Record<GrupoMenu, boolean>>(() => {
+    try {
+      return {
+        negocio: localStorage.getItem('barberly.menu.negocio') === 'plegado',
+        configuracion: localStorage.getItem('barberly.menu.configuracion') === 'plegado',
+      };
+    } catch {
+      return { negocio: false, configuracion: false };
+    }
+  });
+  function alternarGrupo(clave: GrupoMenu) {
+    const plegado = !plegados[clave];
+    setPlegados({ ...plegados, [clave]: plegado });
+    try {
+      localStorage.setItem(`barberly.menu.${clave}`, plegado ? 'plegado' : 'abierto');
+    } catch {
+      // El menú sigue siendo operable con almacenamiento bloqueado.
+    }
+  }
+
   return (
     <>
       <div className="shrink-0">
         <Conmutador compacto={compacto} />
       </div>
-      <nav aria-label={t.menu} className="min-h-0 flex-1 overflow-y-auto pr-0.5">
-        <div className="grid gap-5">
+      <nav aria-label={t.menu} className="min-h-0 flex-1 overflow-y-auto">
+        <div className="grid gap-2">
           {GRUPOS.map((grupo) => (
-            <div key={grupo.titulo}>
-              {compacto ? null : (
-                <p
+            <div key={grupo.clave}>
+              <button
+                type="button"
+                title={compacto ? grupo.titulo : undefined}
+                aria-label={compacto ? grupo.titulo : undefined}
+                aria-expanded={!plegados[grupo.clave]}
+                aria-controls={`${idMenu}-${grupo.clave}`}
+                onClick={() => alternarGrupo(grupo.clave)}
+                className={cn(
+                  tipografia.etiqueta,
+                  'mb-0.5 flex min-h-7 w-full items-center gap-1 rounded-chico px-2 text-left text-texto-secundario hover:bg-fondo focus-visible:outline-2 focus-visible:outline-tinta',
+                  compacto && 'justify-center px-0',
+                )}
+              >
+                {compacto ? null : <span>{grupo.titulo}</span>}
+                {grupo.clave === 'configuracion' && pendientes > 0 && !compacto ? (
+                  <>
+                    <span className="sr-only">{textos.configuracion.pendientes(pendientes)}</span>
+                    <span aria-hidden="true" className="rounded-total bg-acento px-1.5 text-tinta">
+                      {pendientes}
+                    </span>
+                  </>
+                ) : null}
+                <ChevronDown
+                  aria-hidden="true"
+                  strokeWidth={1.75}
                   className={cn(
-                    tipografia.etiqueta,
-                    'mb-1 flex items-center gap-2 px-3 text-texto-secundario',
+                    'size-4 shrink-0 motion-safe:transition-transform motion-safe:duration-(--duracion-rapida)',
+                    !compacto && 'ml-auto',
+                    !plegados[grupo.clave] && 'rotate-180',
                   )}
-                >
-                  {grupo.titulo}
-                  {grupo.titulo === t.configuracion && pendientes > 0 ? (
-                    <>
-                      <span className="sr-only">{textos.configuracion.pendientes(pendientes)}</span>
-                      <span
-                        aria-hidden="true"
-                        className="inline-flex min-w-5 items-center justify-center rounded-total bg-acento px-1.5 text-tinta"
-                      >
-                        {pendientes}
-                      </span>
-                    </>
-                  ) : null}
-                </p>
-              )}
-              <ul className="grid gap-1">
+                />
+              </button>
+              <ul id={`${idMenu}-${grupo.clave}`} hidden={plegados[grupo.clave]}>
                 {grupo.enlaces.map((enlace) => {
                   const esPendientes = enlace.ruta === RUTA_CON_PENDIENTES;
                   const esNotificaciones = enlace.ruta === RUTA_NOTIFICACIONES;
@@ -368,11 +406,12 @@ function Menu({
           ))}
         </div>
       </nav>
-      <div className="mt-auto grid shrink-0 gap-2 border-t border-borde pt-4">
+      <div className="mt-auto grid shrink-0 gap-1 border-t border-borde pt-2">
+        <SelectorTema compacto={compacto} />
         <ul>
           <ItemMenu enlace={PERFIL} compacto={compacto} alNavegar={alNavegar} />
         </ul>
-        <BotonCerrarSesion soloIcono={compacto} />
+        <BotonCerrarSesion soloIcono={compacto} className="h-8" />
       </div>
     </>
   );
@@ -453,7 +492,7 @@ export function MarcoPanel() {
       ) : (
         <aside
           className={cn(
-            'sticky top-0 flex h-dvh shrink-0 flex-col gap-5 overflow-hidden border-r border-borde bg-superficie py-6',
+            'sticky top-0 flex h-dvh shrink-0 flex-col gap-2 overflow-hidden border-r border-borde bg-superficie py-3',
             modo === 'completo' ? 'w-60 px-4' : 'w-16 px-2',
           )}
         >

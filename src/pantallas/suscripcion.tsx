@@ -8,6 +8,7 @@ import { prepararPagoSuscripcion, useSuscripcion } from '@/api/suscripcion';
 import type { EntradaPagoSuscripcion, Suscripcion as DatosSuscripcion } from '@/api/contrato';
 import { AvisoError } from '@/componentes/aviso-error';
 import { Pagina } from '@/componentes/pagina';
+import { Casilla } from '@/componentes/ui/casilla';
 import { Button } from '@/componentes/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/componentes/ui/card';
 import { Skeleton } from '@/componentes/ui/skeleton';
@@ -132,12 +133,13 @@ function Activacion({ datos, barberiaId }: { datos: DatosSuscripcion; barberiaId
         <p className="text-sm text-texto-secundario">
           {datos.pagoSimulado ? t.modoPrueba : t.activacionManual}
         </p>
-        <fieldset className="flex flex-wrap gap-4">
+        <fieldset className="grid gap-2 sm:grid-cols-2">
           <legend className="mb-2 font-medium">{t.elegirPlan}</legend>
           {planes.map((opcion) => (
-            <label key={opcion} className="flex items-center gap-2">
+            <label key={opcion} className="relative block">
               <input
                 type="radio"
+                className="peer sr-only"
                 name="plan-suscripcion"
                 checked={plan === opcion}
                 disabled={pago.isPending}
@@ -147,7 +149,15 @@ function Activacion({ datos, barberiaId }: { datos: DatosSuscripcion; barberiaId
                   pago.reset();
                 }}
               />
-              {t.planes[opcion]}
+              <span className="flex min-h-12 cursor-pointer items-center gap-2 rounded-boton border border-borde px-4 py-2 peer-checked:border-tinta peer-checked:bg-fondo peer-checked:font-semibold peer-focus-visible:outline-2 peer-focus-visible:outline-tinta peer-disabled:cursor-not-allowed peer-disabled:opacity-60">
+                <span
+                  aria-hidden="true"
+                  className="grid size-4 shrink-0 place-items-center rounded-total border border-current"
+                >
+                  {plan === opcion ? <span className="size-2 rounded-total bg-tinta" /> : null}
+                </span>
+                {t.planes[opcion]}
+              </span>
             </label>
           ))}
         </fieldset>
@@ -157,8 +167,7 @@ function Activacion({ datos, barberiaId }: { datos: DatosSuscripcion; barberiaId
             <p className="text-sm text-texto-secundario">{t.conservarCitas}</p>
             {datos.barberos.map(({ id, nombre, propietario, citasFuturas }) => (
               <label key={id} className="flex min-h-10 items-center gap-3 border-b border-borde">
-                <input
-                  type="checkbox"
+                <Casilla
                   checked={elegidos.includes(id)}
                   disabled={pago.isPending || (!elegidos.includes(id) && elegidos.length === 3)}
                   onChange={() => alternar(id)}

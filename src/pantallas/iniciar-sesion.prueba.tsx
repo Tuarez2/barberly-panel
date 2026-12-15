@@ -374,7 +374,14 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
     const portada = container.querySelector('img[src="/foto-portada.webp"]');
     expect(portada).toBeInTheDocument();
     expect(portada).toHaveAttribute('alt', '');
-    expect(portada?.parentElement).toHaveClass('hidden', 'lg:block');
+    expect(portada?.parentElement).toHaveClass('portada-acceso');
+    expect(screen.getByText('Panel para barberías')).toBeInTheDocument();
+    const clave = screen.getByLabelText('Contraseña');
+    expect(clave).toHaveAttribute('type', 'password');
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar: Contraseña' }));
+    expect(clave).toHaveAttribute('type', 'text');
+    fireEvent.click(screen.getByRole('button', { name: 'Ocultar: Contraseña' }));
+    expect(clave).toHaveAttribute('type', 'password');
     expect(container.querySelector('header .bg-acento')).not.toBeInTheDocument();
   });
 });

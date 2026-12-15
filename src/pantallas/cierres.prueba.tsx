@@ -174,6 +174,7 @@ describe('Feriados y cierres, estados', () => {
     const { enrutador } = renderizarPanel('/horarios/cierres');
 
     expect(await screen.findByText('No tienes cierres próximos')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Agregar cierre' })).not.toBeInTheDocument();
     fireEvent.click(
       within(screen.getByRole('status')).getByRole('button', { name: 'Agregar cierre' }),
     );

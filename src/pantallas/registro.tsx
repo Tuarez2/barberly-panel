@@ -2,6 +2,7 @@
 // (o entra con Google) y canjea el ID token. Con correo y contraseña el correo nace sin verificar: la
 // API responde CORREO_NO_VERIFICADO y se pasa a "Verifica tu correo". El telefono se pide despues, en
 // "Completa tu perfil".
+import { Lock, Mail, User } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
 import { Link } from 'react-router';
@@ -47,7 +48,7 @@ export function Registro() {
   const t = textos.registro;
 
   return (
-    <MarcoAcceso titulo={t.titulo} subtitulo={t.subtitulo}>
+    <MarcoAcceso titulo={t.titulo} subtitulo={t.subtitulo} contexto={textos.marca.accesoPanel}>
       <Form {...formulario}>
         <form
           noValidate
@@ -72,6 +73,7 @@ export function Registro() {
             control={formulario.control}
             nombre="nombre"
             etiqueta={t.nombre}
+            icono={User}
             autoComplete="name"
             maxLength={NOMBRE_MAXIMO}
           />
@@ -80,6 +82,7 @@ export function Registro() {
             nombre="correo"
             etiqueta={t.correo}
             type="email"
+            icono={Mail}
             autoComplete="email"
           />
           <CampoTexto
@@ -88,6 +91,7 @@ export function Registro() {
             etiqueta={t.clave}
             ayuda={t.ayudaClave}
             type="password"
+            icono={Lock}
             autoComplete="new-password"
           />
           <Controller

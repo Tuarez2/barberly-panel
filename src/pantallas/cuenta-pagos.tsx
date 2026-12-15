@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
 
 import { claveBarberia } from '@/api/barberias';
 import { pedir } from '@/api/cliente';
@@ -7,9 +8,11 @@ import type { CuentaPagos, EntradaCuentaPagos } from '@/api/contrato';
 import { AvisoError } from '@/componentes/aviso-error';
 import { Button } from '@/componentes/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/componentes/ui/card';
+import { Casilla } from '@/componentes/ui/casilla';
 import { Input } from '@/componentes/ui/input';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
+import { cn } from '@/utilidades/cn';
 import { mensajeDeError } from '@/textos/errores';
 
 const t = textos.cuentaPagos;
@@ -19,6 +22,8 @@ export function CuentaDePagos({ barberiaId }: { barberiaId: string }) {
   const ruta = `/barberias/${encodeURIComponent(barberiaId)}/cuenta-pagos`;
   const clave = ['cuenta-pagos', barberiaId];
   const [pruebas, confirmarPruebas] = useState(false);
+  const [abierto, setAbierto] = useState(false);
+  const idPayphone = useId();
   const token = useRef<HTMLInputElement>(null);
   const tienda = useRef<HTMLInputElement>(null);
   const consulta = useQuery({
@@ -88,49 +93,74 @@ export function CuentaDePagos({ barberiaId }: { barberiaId: string }) {
               </Button>
             ) : null}
             {cuenta.permitePayphone ? (
-              <details>
-                <summary className="cursor-pointer text-tinta underline">{t.payphone}</summary>
-                <div className="mt-3 grid gap-3">
-                  <p>{t.aviso}</p>
-                  {cuenta.terminacionPayphone ? (
-                    <p role="status">{t.preparada(cuenta.terminacionPayphone)}</p>
-                  ) : null}
-                  <label>
-                    {t.tienda}
-                    <Input
-                      type="password"
-                      form="credenciales-payphone"
-                      autoComplete="off"
-                      ref={tienda}
-                    />
-                  </label>
-                  <label>
-                    {t.token}
-                    <Input
-                      type="password"
-                      form="credenciales-payphone"
-                      autoComplete="new-password"
-                      ref={token}
-                    />
-                  </label>
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={pruebas}
-                      onChange={(evento) => confirmarPruebas(evento.target.checked)}
-                    />
-                    {t.confirmacion}
-                  </label>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={!pruebas || conexion.isPending}
-                    onClick={() => conexion.mutate('payphone')}
-                  >
-                    {t.guardar}
-                  </Button>
+              <section className="rounded-boton border border-borde">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="w-full justify-between text-left"
+                  aria-expanded={abierto}
+                  aria-controls={idPayphone}
+                  onClick={() => {
+                    if (abierto) {
+                      confirmarPruebas(false);
+                      if (token.current) token.current.value = '';
+                      if (tienda.current) tienda.current.value = '';
+                    }
+                    setAbierto(!abierto);
+                  }}
+                >
+                  {t.payphone}
+                  <ChevronDown
+                    aria-hidden="true"
+                    strokeWidth={1.75}
+                    className={cn(
+                      'motion-safe:transition-transform motion-safe:duration-(--duracion-rapida)',
+                      abierto && 'rotate-180',
+                    )}
+                  />
+                </Button>
+                <div id={idPayphone} hidden={!abierto}>
+                  <div className="grid gap-3 border-t border-borde p-3">
+                    <p>{t.aviso}</p>
+                    {cuenta.terminacionPayphone ? (
+                      <p role="status">{t.preparada(cuenta.terminacionPayphone)}</p>
+                    ) : null}
+                    <label>
+                      {t.tienda}
+                      <Input
+                        type="password"
+                        form="credenciales-payphone"
+                        autoComplete="off"
+                        ref={tienda}
+                      />
+                    </label>
+                    <label>
+                      {t.token}
+                      <Input
+                        type="password"
+                        form="credenciales-payphone"
+                        autoComplete="new-password"
+                        ref={token}
+                      />
+                    </label>
+                    <label className="flex items-center gap-2">
+                      <Casilla
+                        checked={pruebas}
+                        onChange={(evento) => confirmarPruebas(evento.target.checked)}
+                      />
+                      {t.confirmacion}
+                    </label>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={!pruebas || conexion.isPending}
+                      onClick={() => conexion.mutate('payphone')}
+                    >
+                      {t.guardar}
+                    </Button>
+                  </div>
                 </div>
-              </details>
+              </section>
             ) : null}
             <p className="text-texto-secundario">{t.deUna}</p>
           </>
