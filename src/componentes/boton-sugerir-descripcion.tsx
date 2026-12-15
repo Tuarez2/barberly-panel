@@ -4,6 +4,9 @@
 import { Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
+import { useBarberiaActiva } from '@/sesion/barberia-activa';
+import { useSuscripcion } from '@/api/suscripcion';
+import { DisponibleEnPro } from '@/pantallas/suscripcion';
 import { ErrorApi } from '@/api/cliente';
 import { TIEMPO_MAXIMO_SUGERENCIA_IA_MS } from '@/api/servicios';
 import { Button } from '@/componentes/ui/button';
@@ -23,6 +26,7 @@ export function BotonSugerirDescripcion({
   alAviso,
   deshabilitado = false,
 }: Props) {
+  const plan = useSuscripcion(useBarberiaActiva().barberiaId);
   const [cargando, setCargando] = useState(false);
   const controladorRef = useRef<AbortController | null>(null);
   const temporizadorRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -62,7 +66,9 @@ export function BotonSugerirDescripcion({
         alSugerir(descripcion);
       }
     } catch (error) {
-      if (error instanceof ErrorApi && error.codigo === 'LIMITE_IA_ALCANZADO') {
+      if (error instanceof ErrorApi && error.codigo === 'PLAN_PRO_REQUERIDO') {
+        alAviso?.(textos.suscripcion.disponiblePro);
+      } else if (error instanceof ErrorApi && error.codigo === 'LIMITE_IA_ALCANZADO') {
         alAviso?.(textos.iaAsistida.limiteAlcanzado);
       } else {
         alAviso?.(textos.iaAsistida.noDisponible);
@@ -79,6 +85,8 @@ export function BotonSugerirDescripcion({
     }
   };
 
+  if (plan.data && !plan.data.funcionalidades.includes('SUGERENCIAS_IA'))
+    return <DisponibleEnPro />;
   return (
     <Button
       type="button"

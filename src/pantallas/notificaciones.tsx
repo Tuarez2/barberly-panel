@@ -57,6 +57,7 @@ const ICONO_POR_TIPO: Record<string, LucideIcon> = {
   BARBERIA_PAUSADA: EyeOff,
   RESUMEN_SEMANAL: Sparkles,
   DEVOLUCION_ANTICIPO: CircleDollarSign,
+  SUSCRIPCION: CircleDollarSign,
 };
 
 function Esqueleto() {
