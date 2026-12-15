@@ -42,6 +42,7 @@ import {
   SelectValue,
 } from '@/componentes/ui/select';
 import { Skeleton } from '@/componentes/ui/skeleton';
+import { CuentaDePagos } from './cuenta-pagos';
 import { BloqueAnticipo, TarjetaVistaPreviaAnticipo } from '@/pantallas/reglas-anticipo';
 import {
   cambiosReglasDe,
@@ -381,6 +382,11 @@ function FormularioReglas({ barberiaId, reglas, servicios }: PropsFormulario) {
               </CardContent>
             </Card>
 
+            <CuentaDePagos key={barberiaId} barberiaId={barberiaId} />
+            {reglas.porcentajeAnticipo !== null &&
+            (reglas.porcentajeAnticipo < 10 || reglas.porcentajeAnticipo > 50) ? (
+              <AvisoError mensaje={t.porcentajeAnterior} />
+            ) : null}
             <BloqueAnticipo
               formulario={formulario}
               anticipoDisponible={reglas.anticipoDisponible}
