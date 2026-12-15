@@ -12,6 +12,7 @@ import {
   Flag,
   type LucideIcon,
   Scissors,
+  Sparkles,
   Star,
 } from 'lucide-react';
 import { useMemo } from 'react';
@@ -53,6 +54,7 @@ const ICONO_POR_TIPO: Record<string, LucideIcon> = {
   NUEVA_RESENA: Star,
   RESENA_REPORTADA: Flag,
   BARBERIA_PAUSADA: EyeOff,
+  RESUMEN_SEMANAL: Sparkles,
 };
 
 function Esqueleto() {
