@@ -1246,7 +1246,26 @@ export const textos = {
     },
   },
   // Reglas de reserva y anticipo (ADM-10, ADM-15, D-61 a D-65, RN-PNL-A; nodos 18:1450 y 19:1459).
+  cuentaPagos: {
+    titulo: 'Cuenta para anticipos',
+    demo: 'Conectar cuenta de prueba',
+    comision:
+      'El cliente paga $5.00. Payphone descuenta a la barbería $0.25 (5 %) y unos $0.04 de IVA sobre la comisión. Recibes aproximadamente $4.71. Barlis no cobra comisión.',
+    conectada: (proveedor: string, ultimos: string) =>
+      `Cuenta de prueba conectada · ${proveedor} ••••${ultimos}`,
+    preparada: (ultimos: string) => `Credenciales guardadas ••••${ultimos}`,
+    payphone: 'Configurar Payphone de prueba',
+    aviso: 'Usa únicamente credenciales de una aplicación en modo Pruebas en Payphone Developers.',
+    token: 'Token de prueba',
+    confirmacion: 'Confirmo que la aplicación está en modo Pruebas.',
+    tienda: 'Store ID de prueba',
+    guardar: 'Guardar credenciales de prueba',
+    deUna: 'DeUna · Próximamente',
+    reintentar: 'Reintentar',
+  },
   reglas: {
+    porcentajeAnterior:
+      'Tu porcentaje anterior está fuera del rango permitido. Elige entre 10 % y 50 % antes de activarlo.',
     titulo: 'Reglas y anticipo',
     cargando: 'Cargando las reglas de tu barbería…',
     errorCarga: 'No pudimos cargar las reglas.',
@@ -1288,7 +1307,7 @@ export const textos = {
     seccionAnticipo: 'Anticipo',
     pedirAnticipo: 'Pedir anticipo',
     insigniaBloqueado: 'Con pagos en línea',
-    mensajeBloqueado: 'Disponible cuando activemos los pagos en línea',
+    mensajeBloqueado: 'Conecta una cuenta para activar el anticipo.',
     ayudaAnticipoBloqueado:
       'Mientras tanto puedes configurar el monto, el plazo, el alcance y las exclusiones y guardarlos para dejarlos listos.',
     ayudaAnticipo: 'Pide un adelanto al reservar para reducir las ausencias.',
@@ -1297,11 +1316,12 @@ export const textos = {
     tipoPorcentaje: 'Porcentaje',
     montoFijo: 'Monto fijo (USD)',
     ejemploMonto: '2.00',
-    ayudaMontoFijo: 'Entre $1,00 y $999,99. Nunca superará el precio del servicio.',
+    ayudaMontoFijo:
+      'Entre $1,00 y $999,99. Se limita al 50 % del servicio, con mínimo de $1,00 y sin superar el precio.',
     montoObligatorio: 'Ingresa un monto entre 1.00 y 999.99',
     porcentaje: 'Porcentaje',
     unidadPorcentaje: '%',
-    ayudaPorcentaje: 'Entre 1% y 100% del precio del servicio (mínimo $1,00).',
+    ayudaPorcentaje: 'Entre 10 % y 50 % del precio del servicio (mínimo $1,00).',
     menosPorcentaje: 'Quitar 1 por ciento',
     masPorcentaje: 'Sumar 1 por ciento',
     plazoPago: 'Plazo para pagar',
