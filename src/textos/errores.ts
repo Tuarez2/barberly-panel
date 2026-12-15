@@ -12,6 +12,8 @@ const MENSAJES: Record<string, string> = {
   DATOS_INVALIDOS: 'Revisa los datos marcados.',
   AUTENTICACION_REQUERIDA: 'Tu sesión terminó. Inicia sesión de nuevo.',
   TOKEN_VENCIDO: 'Tu sesión terminó. Inicia sesión de nuevo.',
+  PLAN_PRO_REQUERIDO: 'Disponible en Pro',
+  LIMITE_BARBEROS: 'Alcanzaste el límite de barberos activos de tu plan.',
   ACCESO_DENEGADO: 'No tienes permiso para hacer esto.',
   TERMINOS_PENDIENTES:
     'Debes aceptar los Términos de uso y la Política de privacidad vigentes para continuar.',

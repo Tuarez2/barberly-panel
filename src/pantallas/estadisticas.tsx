@@ -4,8 +4,12 @@
 import { Download } from 'lucide-react';
 import { DateTime } from 'luxon';
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { ErrorApi, pedir } from '@/api/cliente';
+import { useSuscripcion } from '@/api/suscripcion';
+import { DisponibleEnPro } from './suscripcion';
 
-import type { Estadisticas } from '@/api/contrato';
+import type { Estadisticas, EstadisticasBasicas } from '@/api/contrato';
 import { PERIODOS_ESTADISTICAS } from '@/api/contrato';
 import {
   descargarArchivo,
@@ -375,7 +379,63 @@ function BotonExportar({
   );
 }
 
+function EstadisticasDelMes({ barberiaId }: { barberiaId: string }) {
+  const consulta = useQuery({
+    queryKey: ['estadisticas-basicas', barberiaId],
+    queryFn: async ({ signal }) => {
+      const { datos } = await pedir<EstadisticasBasicas | Estadisticas>(
+        `/barberias/${encodeURIComponent(barberiaId)}/estadisticas?periodo=mes`,
+        { autenticado: true, senal: signal },
+      );
+      return 'tarjetas' in datos
+        ? { citas: datos.tarjetas.citas.actual, ingresos: datos.tarjetas.ingresos.actual }
+        : datos;
+    },
+  });
+  const datos = consulta.data;
+  return (
+    <Pagina titulo={t.titulo} ancho="ancho">
+      <Card>
+        <CardContent className="grid gap-3 py-5">
+          <h2 className={tipografia.titulo}>{textos.suscripcion.estadisticasDelMes}</h2>
+          {consulta.isError ? (
+            <EstadoError
+              mensaje={t.error}
+              textoReintentar={t.reintentar}
+              alReintentar={() => void consulta.refetch()}
+            />
+          ) : null}
+          {consulta.isPending ? <Skeleton className="h-16 w-full" /> : null}
+          {datos ? (
+            <dl className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <dt>{textos.suscripcion.citas}</dt>
+                <dd className="font-semibold">{datos.citas}</dd>
+              </div>
+              <div>
+                <dt>{textos.suscripcion.ingresos}</dt>
+                <dd className="font-semibold">{t.total(datos.ingresos)}</dd>
+              </div>
+            </dl>
+          ) : null}
+        </CardContent>
+      </Card>
+      <DisponibleEnPro />
+    </Pagina>
+  );
+}
+
 export function EstadisticasPantalla() {
+  const { barberiaId } = useBarberiaActiva();
+  const plan = useSuscripcion(barberiaId);
+  if (barberiaId && plan.data && !plan.data.funcionalidades.includes('ESTADISTICAS_AVANZADAS')) {
+    return <EstadisticasDelMes barberiaId={barberiaId} />;
+  }
+  return <EstadisticasPro />;
+}
+
+function EstadisticasPro() {
+  const { barberiaId } = useBarberiaActiva();
   const filtrado = useFiltrosEstadisticas();
   const zonaHoraria = useBarberiaGestion().data?.zonaHoraria ?? ZONA_POR_DEFECTO;
   const rangoIncompleto =
@@ -383,6 +443,19 @@ export function EstadisticasPantalla() {
   const estadisticas = useEstadisticas(filtrado.filtros, !rangoIncompleto);
   const demanda = useDemanda(filtrado.filtros, !rangoIncompleto);
 
+  if (
+    estadisticas.error instanceof ErrorApi &&
+    estadisticas.error.codigo === 'PLAN_PRO_REQUERIDO'
+  ) {
+    return (
+      <Pagina titulo={t.titulo}>
+        <DisponibleEnPro />
+      </Pagina>
+    );
+  }
+  if (barberiaId && estadisticas.data && typeof estadisticas.data.ingresos === 'string') {
+    return <EstadisticasDelMes barberiaId={barberiaId} />;
+  }
   let cuerpo: React.ReactNode;
   if (rangoIncompleto) {
     cuerpo = null;
