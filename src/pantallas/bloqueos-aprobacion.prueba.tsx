@@ -163,7 +163,9 @@ describe('D-80: aviso al propietario en el panel', () => {
     conPendientes([PENDIENTE, { ...PENDIENTE, id: '6f1c2a40-0000-4000-8000-000000000a08' }]);
     renderizarPanel('/horarios/cierres');
 
-    expect(await screen.findByLabelText('2 bloqueos por aprobar')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('link', { name: 'Horarios y cierres, 2 bloqueos por aprobar' }),
+    ).toBeInTheDocument();
   });
 
   it('el Resumen muestra la tarjeta con Revisar hacia Feriados y cierres', async () => {

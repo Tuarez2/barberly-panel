@@ -295,12 +295,12 @@ describe('Configura tu barbería (PNL-03, ADM-13)', () => {
 
   it('la insignia del menú cuenta los pasos requeridos pendientes y se oculta en 0', async () => {
     const primera = abrir('/configurar', configuracion(['DATOS']));
-    expect(await screen.findByLabelText('3 pasos pendientes')).toBeInTheDocument();
+    expect(await screen.findByText('3 pasos pendientes')).toBeInTheDocument();
     primera.unmount();
 
     abrir('/configurar', configuracion(['DATOS', 'SERVICIOS', 'HORARIO', 'EQUIPO'], true));
     await screen.findByTestId('paso-DATOS');
-    expect(screen.queryByLabelText(/pasos? pendientes?/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/pasos? pendientes?/)).not.toBeInTheDocument();
   });
 
   it('el estado de publicación se pide de nuevo al guardar un servicio', async () => {
@@ -332,13 +332,13 @@ describe('Configura tu barbería (PNL-03, ADM-13)', () => {
     );
     renderizarPanel('/servicios/nuevo');
 
-    await screen.findByLabelText('3 pasos pendientes');
+    await screen.findByText('3 pasos pendientes');
     fireEvent.change(await screen.findByLabelText('Nombre'), { target: { value: 'Corte' } });
     fireEvent.change(screen.getByLabelText('Precio (USD)'), { target: { value: '10' } });
     fireEvent.change(screen.getByLabelText('Duración'), { target: { value: '30' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Guardar' })[0]!);
 
-    expect(await screen.findByLabelText('2 pasos pendientes')).toBeInTheDocument();
+    expect(await screen.findByText('2 pasos pendientes')).toBeInTheDocument();
     expect(api.solicitudes(claveConfig)).toHaveLength(2);
   });
 
