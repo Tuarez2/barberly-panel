@@ -36,6 +36,7 @@ import {
   TarjetaSeccion,
 } from './estadisticas-graficos';
 import { Demanda } from './estadisticas-demanda';
+import { ResumenSemanal } from './estadisticas-resumen';
 import {
   DIAS_CORTOS,
   errorRango,
@@ -440,6 +441,7 @@ export function EstadisticasPantalla() {
         />
       }
     >
+      <ResumenSemanal />
       <Filtros {...filtrado} zonaHoraria={zonaHoraria} />
       {cuerpo}
     </Pagina>
