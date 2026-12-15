@@ -43,6 +43,8 @@ const RUTAS_PUBLICAS = [
 
 const RUTAS_PROPIETARIO_BASE = [
   { id: 'resumen', ruta: '/resumen' },
+  { id: 'notificaciones', ruta: '/notificaciones' },
+  { id: 'registrar-barberia', ruta: '/registrar-barberia' },
   { id: 'configurar', ruta: '/configurar' },
   { id: 'agenda', ruta: '/agenda' },
   { id: 'agenda-nueva', ruta: '/agenda/citas/nueva' },

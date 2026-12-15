@@ -323,20 +323,24 @@ describe('T10.46 (PNL-01, AUT-09, D-84): campana, bandeja, marcar leidas y cambi
 
     // Contador inicial = 2 en el menú lateral.
     const menu = await screen.findByRole('navigation', { name: 'Menú del panel' });
-    expect(await within(menu).findByLabelText('2 notificaciones sin leer')).toBeInTheDocument();
+    expect(
+      await within(menu).findByRole('link', { name: 'Notificaciones, 2 notificaciones sin leer' }),
+    ).toBeInTheDocument();
     expect(await screen.findByText('Carlos pide bloquear mañana.')).toBeInTheDocument();
     expect(screen.getByText('Mateo V. calificó con 5★ a Carlos.')).toBeInTheDocument();
 
     // Marcar individualmente el segundo aviso (sin navegar).
     fireEvent.click(screen.getByRole('button', { name: 'Marcar leída: Nueva reseña' }));
     await waitFor(() =>
-      expect(within(menu).getByLabelText('1 notificación sin leer')).toBeInTheDocument(),
+      expect(
+        within(menu).getByRole('link', { name: 'Notificaciones, 1 notificación sin leer' }),
+      ).toBeInTheDocument(),
     );
 
     // Marcar todas como leídas baja el contador a 0.
     fireEvent.click(screen.getByRole('button', { name: 'Marcar todas como leídas' }));
     await waitFor(() =>
-      expect(within(menu).queryByLabelText(/notificaci/)).not.toBeInTheDocument(),
+      expect(within(menu).getByRole('link', { name: 'Notificaciones' })).toBeInTheDocument(),
     );
 
     // Tocar el aviso de bloqueo abre /horarios/cierres (O3).
@@ -409,7 +413,9 @@ describe('T10.46 (PNL-01, AUT-09, D-84): campana, bandeja, marcar leidas y cambi
     expect(await screen.findByText('Aviso de Barba Negra')).toBeInTheDocument();
     expect(screen.queryByText('Aviso de Corte Fino')).not.toBeInTheDocument();
     const menu = screen.getByRole('navigation', { name: 'Menú del panel' });
-    expect(await within(menu).findByLabelText('3 notificaciones sin leer')).toBeInTheDocument();
+    expect(
+      await within(menu).findByRole('link', { name: 'Notificaciones, 3 notificaciones sin leer' }),
+    ).toBeInTheDocument();
   });
 
   it('muestra estado vacio y estado de error con Reintentar', async () => {

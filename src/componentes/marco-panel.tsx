@@ -222,7 +222,7 @@ function ItemMenu({
     <NavLink
       to={ruta}
       aria-label={
-        compacto
+        compacto || mostrarContador
           ? [texto, mostrarContador ? etiquetaContador : null].filter(Boolean).join(', ')
           : undefined
       }
@@ -258,13 +258,13 @@ function ItemMenu({
               />
             ) : (
               <span
-                aria-label={etiquetaContador ?? undefined}
+                aria-hidden="true"
                 className={cn(
                   'ml-auto inline-flex min-w-5 items-center justify-center rounded-total px-1.5 text-xs font-semibold',
                   claseInsignia,
                 )}
               >
-                <span aria-hidden="true">{textoNumero}</span>
+                {textoNumero}
               </span>
             )
           ) : null}
@@ -317,12 +317,15 @@ function Menu({
                 >
                   {grupo.titulo}
                   {grupo.titulo === t.configuracion && pendientes > 0 ? (
-                    <span
-                      aria-label={textos.configuracion.pendientes(pendientes)}
-                      className="inline-flex min-w-5 items-center justify-center rounded-total bg-acento px-1.5 text-tinta"
-                    >
-                      <span aria-hidden="true">{pendientes}</span>
-                    </span>
+                    <>
+                      <span className="sr-only">{textos.configuracion.pendientes(pendientes)}</span>
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex min-w-5 items-center justify-center rounded-total bg-acento px-1.5 text-tinta"
+                      >
+                        {pendientes}
+                      </span>
+                    </>
                   ) : null}
                 </p>
               )}

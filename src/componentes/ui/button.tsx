@@ -18,7 +18,7 @@ const buttonVariants = cva(
         outline: 'border border-borde bg-superficie text-tinta hover:bg-fondo',
         secondary: 'bg-superficie text-tinta hover:bg-borde/60',
         ghost: 'text-tinta hover:bg-borde/60',
-        link: 'text-texto-primario underline-offset-4 hover:underline',
+        link: 'text-tinta underline underline-offset-4',
       },
       size: {
         default: 'min-h-12 px-5 has-[>svg]:px-4',

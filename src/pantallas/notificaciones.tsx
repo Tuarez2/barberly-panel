@@ -114,7 +114,7 @@ function FilaNotificacion({ item, zona, alAbrir, alMarcarLeida, marcando }: Prop
               {item.titulo}
             </span>
             {sinLeer ? (
-              <span className="inline-flex items-center gap-1 rounded-total bg-primario/10 px-2 py-0.5 text-xs font-medium text-primario">
+              <span className="inline-flex items-center gap-1 rounded-total bg-primario/10 px-2 py-0.5 text-xs font-medium text-tinta">
                 <span aria-hidden="true" className="size-1.5 rounded-total bg-primario" />
                 {t.noLeidaEtiqueta}
               </span>

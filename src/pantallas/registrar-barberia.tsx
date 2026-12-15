@@ -124,7 +124,7 @@ export function RegistrarBarberia() {
             {mutacion.isPending ? t.registrando : t.registrar}
           </Button>
           <p className={cn(tipografia.textoChico, 'text-center')}>
-            <Link to="/" className="font-semibold text-texto-primario hover:underline">
+            <Link to="/" className="font-semibold text-tinta underline underline-offset-4">
               {t.volver}
             </Link>
           </p>
