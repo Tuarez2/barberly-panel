@@ -34,6 +34,13 @@ describe('Contraste en modo oscuro y tokens (E4B.S, T8.77)', () => {
     expect(boton.className).not.toContain('text-sobre-primario');
   });
 
+  it('Button variant="link" usa tinta y subrayado permanente sobre tarjeta', () => {
+    render(<Button variant="link">Ver detalles</Button>);
+    const boton = screen.getByRole('button', { name: 'Ver detalles' });
+    expect(boton).toHaveClass('text-tinta', 'underline');
+    expect(boton).not.toHaveClass('text-texto-primario');
+  });
+
   it('CasillaTerminos pinta los enlaces legales en text-tinta subrayada sobre tarjeta', () => {
     render(
       <MemoryRouter>

@@ -129,7 +129,7 @@ function TarjetaConfiguracion({
             to="/configurar"
             className={cn(
               tipografia.textoChico,
-              'font-semibold text-texto-primario hover:underline',
+              'font-semibold text-tinta underline underline-offset-4',
             )}
           >
             {t.verTodo}
