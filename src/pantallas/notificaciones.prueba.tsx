@@ -227,6 +227,16 @@ describe('T10.46 (O3, D-84): destinos, agrupacion y formato del contador', () =>
         }),
         '/estadisticas',
       ],
+      [
+        crearNotificacion({
+          id: '6f1c2a40-0000-4000-8000-000000001010',
+          tipo: 'DEVOLUCION_ANTICIPO',
+          titulo: 'Anticipo pausado por una devolución vencida',
+          cuerpo: 'Revisa los casos abiertos.',
+          datos: { tipo: 'DEVOLUCION_ANTICIPO', barberiaId: BARBERIA_1.barberia.id },
+        }),
+        '/devoluciones',
+      ],
     ];
 
     for (const [aviso, esperado] of casos) {

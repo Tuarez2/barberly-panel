@@ -42,6 +42,7 @@ import {
   SelectValue,
 } from '@/componentes/ui/select';
 import { Skeleton } from '@/componentes/ui/skeleton';
+import { AvisoPausaDevoluciones } from './devoluciones';
 import { CuentaDePagos } from './cuenta-pagos';
 import { BloqueAnticipo, TarjetaVistaPreviaAnticipo } from '@/pantallas/reglas-anticipo';
 import {
@@ -383,6 +384,7 @@ function FormularioReglas({ barberiaId, reglas, servicios }: PropsFormulario) {
             </Card>
 
             <CuentaDePagos key={barberiaId} barberiaId={barberiaId} />
+            <AvisoPausaDevoluciones barberiaId={barberiaId} />
             {reglas.porcentajeAnticipo !== null &&
             (reglas.porcentajeAnticipo < 10 || reglas.porcentajeAnticipo > 50) ? (
               <AvisoError mensaje={t.porcentajeAnterior} />
