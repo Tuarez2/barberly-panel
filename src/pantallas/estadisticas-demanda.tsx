@@ -39,12 +39,13 @@ function MapaCalor({ celdas }: { celdas: DemandaEstadisticas['mapaCalor'] }) {
   const maximo = Math.max(...celdas.map((celda) => celda.citas));
   return (
     <div className="grid gap-3">
-      <div className="overflow-x-auto">
+      {/* En movil la tabla cabe en la tarjeta (sin cortar la columna D) y deja margen interno. */}
+      <div className="overflow-x-auto pr-1 sm:pr-0">
         <table className="w-full border-separate border-spacing-1" data-testid="mapa-calor">
           <caption className="sr-only">{t.mapaCaption}</caption>
           <thead>
             <tr>
-              <th scope="col" className="w-14">
+              <th scope="col" className="w-11 sm:w-14">
                 <span className="sr-only">{t.mapaHora}</span>
               </th>
               {t.diasIniciales.map((inicial, indice) => (
@@ -80,7 +81,7 @@ function MapaCalor({ celdas }: { celdas: DemandaEstadisticas['mapaCalor'] }) {
                       title={t.mapaCelda(dia, hora(h), citas)}
                       data-testid={`celda-${indice + 1}-${h}`}
                       data-nivel={n}
-                      className="h-8 min-w-8 rounded-chico border border-borde p-0"
+                      className="h-8 min-w-7 rounded-chico border border-borde p-0 sm:min-w-8"
                       style={
                         n >= 0
                           ? {
