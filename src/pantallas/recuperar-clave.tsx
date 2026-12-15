@@ -1,6 +1,7 @@
 // /recuperar-clave (AUT-07, D-40, D-81, sin nodo): solicita a la API el correo propio de
 // recuperacion hacia /accion-cuenta (202 neutro). Siempre el mismo mensaje, exista o no la cuenta;
 // solo la falta de red o el exceso de intentos se avisan como error.
+import { Mail } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -49,7 +50,7 @@ export function RecuperarClave() {
   const t = textos.recuperarClave;
 
   return (
-    <MarcoAcceso titulo={t.titulo} subtitulo={t.subtitulo}>
+    <MarcoAcceso titulo={t.titulo} subtitulo={t.subtitulo} contexto={null}>
       <Form {...formulario}>
         <form
           noValidate
@@ -63,6 +64,7 @@ export function RecuperarClave() {
             nombre="correo"
             etiqueta={t.correo}
             type="email"
+            icono={Mail}
             autoComplete="email"
           />
           <Button type="submit" disabled={mutacion.isPending} aria-busy={mutacion.isPending}>

@@ -1,7 +1,13 @@
 // Textos del panel (identidad-visual.md §7): tuteo, frases cortas y tono cercano.
 export const textos = {
+  campos: {
+    mostrarClave: (campo: string) => `Mostrar: ${campo}`,
+    ocultarClave: (campo: string) => `Ocultar: ${campo}`,
+  },
+  apariencia: { titulo: 'Apariencia', claro: 'Claro', oscuro: 'Oscuro', sistema: 'Sistema' },
   marca: {
     etiqueta: 'Panel del propietario',
+    accesoPanel: 'Panel para barberías',
     nombre: 'Barlis',
   },
   inicioSesion: {
@@ -1543,7 +1549,7 @@ export const textos = {
     asesorConsultas: 'Consultas',
     asesorReservaron: 'Reservaron',
     asesorReservaronValor: (cantidad: number, conversion: number) =>
-      `${cantidad} · ${conversion} %`,
+      `${cantidad} ${cantidad === 1 ? 'reserva' : 'reservas'} (${conversion} %)`,
     asesorCortes: 'Cortes más recomendados',
     asesorSinBarbero: 'El asesor no se filtra por barbero: muestra toda la barbería.',
     sinConsultas: 'Sin consultas del asesor en este periodo.',

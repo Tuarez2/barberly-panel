@@ -119,7 +119,7 @@ export function TarjetaQrBarberia({ barberiaId, nombreBarberia }: Props) {
   }
 
   return (
-    <Card className="lg:col-span-2" data-testid="tarjeta-qr-barberia">
+    <Card data-testid="tarjeta-qr-barberia">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <QrCode aria-hidden="true" strokeWidth={1.75} className="size-5 text-texto-secundario" />

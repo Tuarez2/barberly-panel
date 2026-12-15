@@ -14,15 +14,24 @@ interface Props {
   titulo: string;
   subtitulo?: string;
   dividido?: boolean;
+  contexto?: string | null;
   children: ReactNode;
 }
 
-export function MarcoAcceso({ titulo, subtitulo, dividido = false, children }: Props) {
+export function MarcoAcceso({
+  titulo,
+  subtitulo,
+  dividido = false,
+  contexto = textos.marca.etiqueta,
+  children,
+}: Props) {
   const formulario = (
     <div className="w-full max-w-md">
       <header className="mb-6 px-2">
-        <p className={cn(tipografia.etiqueta, 'text-acento-texto')}>{textos.marca.etiqueta}</p>
-        <div className="mt-2">
+        {contexto ? (
+          <p className={cn(tipografia.etiqueta, 'mb-2 text-acento-texto')}>{contexto}</p>
+        ) : null}
+        <div>
           <WordmarkBarlis className="h-9" etiqueta={textos.marca.nombre} />
         </div>
       </header>
@@ -42,14 +51,12 @@ export function MarcoAcceso({ titulo, subtitulo, dividido = false, children }: P
     return (
       <main className="grid min-h-dvh bg-fondo lg:grid-cols-2">
         <div className="flex items-center justify-center px-4 py-10 sm:px-8">{formulario}</div>
-        <div
-          className="relative hidden min-h-dvh overflow-hidden bg-velo lg:block"
-          aria-hidden="true"
-        >
+        <div className="portada-acceso relative overflow-hidden bg-velo" aria-hidden="true">
           <img
-            src="/foto-portada.webp"
+            src={`${import.meta.env.BASE_URL}foto-portada.webp`}
+            fetchPriority="high"
             alt=""
-            className="absolute inset-0 h-full w-full object-cover object-center"
+            className="h-full w-full object-cover object-center"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-velo/75 via-velo/25 to-transparent" />
           <div className="absolute inset-x-10 bottom-10">

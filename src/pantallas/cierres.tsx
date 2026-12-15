@@ -78,9 +78,11 @@ export function Cierres() {
     <Pagina
       titulo={t.titulo}
       acciones={
-        <Button asChild>
-          <Link to={rutaNuevo}>{t.agregar}</Link>
-        </Button>
+        datos.length > 0 ? (
+          <Button asChild>
+            <Link to={rutaNuevo}>{t.agregar}</Link>
+          </Button>
+        ) : undefined
       }
     >
       {zona && barberiaId ? (

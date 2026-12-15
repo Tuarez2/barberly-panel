@@ -373,19 +373,15 @@ function FormularioCita({ barberiaId, zona }: Props) {
         </div>
 
         <Grupo titulo={t.cliente} aria-describedby="error-cliente">
-          <div className="grid grid-cols-[auto_1fr] items-end gap-2">
-            <span className={cn(tipografia.cuerpo, 'flex h-11 items-center text-tinta')}>
-              {t.prefijo}
-            </span>
-            <CampoTexto
-              control={control}
-              nombre="telefono"
-              etiqueta={t.telefono}
-              inputMode="tel"
-              autoComplete="off"
-              ayuda={t.ayudaTelefono}
-            />
-          </div>
+          <CampoTexto
+            control={control}
+            nombre="telefono"
+            etiqueta={t.telefono}
+            inputMode="tel"
+            autoComplete="off"
+            ayuda={t.ayudaTelefono}
+            prefijo={t.prefijo}
+          />
           {busqueda.isFetching ? (
             <p role="status" className={cn(tipografia.textoChico, 'text-texto-secundario')}>
               {t.buscandoCliente}

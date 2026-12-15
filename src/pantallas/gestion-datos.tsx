@@ -345,79 +345,90 @@ function ContenidoBarberia({ barberia }: { barberia: DetalleBarberia }) {
       : undefined;
 
   return (
-    <Pagina titulo={t.titulo}>
-      <Form {...formulario}>
-        <form
-          id={ID_FORMULARIO}
-          noValidate
-          aria-label={t.titulo}
-          className="grid items-start gap-6 lg:grid-cols-2"
-          onSubmit={(evento) => void guardar(evento)}
-        >
-          <Card>
-            <CardContent className="grid gap-4">
-              {mutacion.isError ? <AvisoError mensaje={mensajeDeError(mutacion.error)} /> : null}
-              <CampoTexto control={formulario.control} nombre="nombre" etiqueta={t.nombre} />
-              <CampoAreaTexto
-                control={formulario.control}
-                nombre="descripcion"
-                etiqueta={t.descripcion}
-                info={t.ayudaDescripcion}
-                autoAjustar
-                accion={
-                  <BotonSugerirDescripcion
-                    alPedir={pedirSugerenciaBarberia}
-                    alSugerir={(descripcion) => {
-                      setAvisoSugerencia(null);
-                      formulario.setValue('descripcion', descripcion, {
-                        shouldDirty: true,
-                        shouldValidate: true,
-                      });
-                    }}
-                    alAviso={setAvisoSugerencia}
+    <Pagina titulo={t.titulo} ancho="ancho">
+      <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="grid min-w-0 gap-6">
+          <Form {...formulario}>
+            <form
+              id={ID_FORMULARIO}
+              noValidate
+              aria-label={t.titulo}
+              className="grid min-w-0 gap-6"
+              onSubmit={(evento) => void guardar(evento)}
+            >
+              <Card className="min-w-0">
+                <CardContent className="grid min-w-0 gap-4">
+                  {mutacion.isError ? (
+                    <AvisoError mensaje={mensajeDeError(mutacion.error)} />
+                  ) : null}
+                  <CampoTexto control={formulario.control} nombre="nombre" etiqueta={t.nombre} />
+                  <CampoAreaTexto
+                    control={formulario.control}
+                    nombre="descripcion"
+                    etiqueta={t.descripcion}
+                    info={t.ayudaDescripcion}
+                    autoAjustar
+                    accion={
+                      <BotonSugerirDescripcion
+                        alPedir={pedirSugerenciaBarberia}
+                        alSugerir={(descripcion) => {
+                          setAvisoSugerencia(null);
+                          formulario.setValue('descripcion', descripcion, {
+                            shouldDirty: true,
+                            shouldValidate: true,
+                          });
+                        }}
+                        alAviso={setAvisoSugerencia}
+                      />
+                    }
+                    pie={
+                      avisoSugerencia ? (
+                        <p
+                          role="status"
+                          className={cn(tipografia.textoChico, 'text-texto-secundario')}
+                        >
+                          {avisoSugerencia}
+                        </p>
+                      ) : null
+                    }
                   />
-                }
-                pie={
-                  avisoSugerencia ? (
-                    <p role="status" className={cn(tipografia.textoChico, 'text-texto-secundario')}>
-                      {avisoSugerencia}
-                    </p>
-                  ) : null
-                }
-              />
-              <CampoTexto
-                control={formulario.control}
-                nombre="direccion"
-                etiqueta={t.direccion}
-                autoComplete="street-address"
-              />
-              <CampoTexto
-                control={formulario.control}
-                nombre="telefono"
-                etiqueta={t.telefono}
-                ayuda={ayudaTelefono}
-                type="tel"
-                autoComplete="tel"
-              />
-            </CardContent>
-          </Card>
+                  <CampoTexto
+                    control={formulario.control}
+                    nombre="direccion"
+                    etiqueta={t.direccion}
+                    autoComplete="street-address"
+                  />
+                  <CampoTexto
+                    control={formulario.control}
+                    nombre="telefono"
+                    etiqueta={t.telefono}
+                    ayuda={ayudaTelefono}
+                    type="tel"
+                    autoComplete="tel"
+                  />
+                </CardContent>
+              </Card>
 
+              <Card className="min-w-0">
+                <CardContent>
+                  <SelectorUbicacion valor={ubicacion} alCambiar={setUbicacion} />
+                </CardContent>
+              </Card>
+            </form>
+          </Form>
+          <TarjetaVisibilidadBarberia barberia={barberia} />
+          <TarjetaQrBarberia barberiaId={barberia.id} nombreBarberia={barberia.nombre} />
+        </div>
+
+        <aside aria-labelledby="titulo-vista-previa" className="min-w-0 lg:sticky lg:top-6">
           <VistaPreviaYPortada
             barberia={barberia}
             nombre={nombre ?? ''}
             direccion={direccion ?? ''}
             telefono={telefono ?? ''}
           />
-
-          <Card className="lg:col-span-2">
-            <CardContent>
-              <SelectorUbicacion valor={ubicacion} alCambiar={setUbicacion} />
-            </CardContent>
-          </Card>
-        </form>
-      </Form>
-      <TarjetaVisibilidadBarberia barberia={barberia} />
-      <TarjetaQrBarberia barberiaId={barberia.id} nombreBarberia={barberia.nombre} />
+        </aside>
+      </div>
       <GuardadoFormulario
         hayCambios={hayCambios}
         guardando={mutacion.isPending}
@@ -433,11 +444,15 @@ function ContenidoBarberia({ barberia }: { barberia: DetalleBarberia }) {
 
 function CargaBarberia() {
   return (
-    <Pagina titulo={t.titulo}>
-      <div role="status" aria-label={textos.gestion.cargando} className="grid gap-6 lg:grid-cols-2">
+    <Pagina titulo={t.titulo} ancho="ancho">
+      <div
+        role="status"
+        aria-label={textos.gestion.cargando}
+        className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+      >
         <Skeleton className="h-80 w-full" />
         <Skeleton className="h-80 w-full" />
-        <Skeleton className="h-72 w-full lg:col-span-2" />
+        <Skeleton className="h-72 w-full" />
       </div>
     </Pagina>
   );
@@ -449,7 +464,7 @@ export function GestionDatos() {
   if (consulta.isPending) return <CargaBarberia />;
   if (consulta.isError) {
     return (
-      <Pagina titulo={t.titulo}>
+      <Pagina titulo={t.titulo} ancho="ancho">
         <EstadoError
           mensaje={`${textos.gestion.errorCarga} ${mensajeDeError(consulta.error)}`}
           textoReintentar={textos.gestion.reintentar}

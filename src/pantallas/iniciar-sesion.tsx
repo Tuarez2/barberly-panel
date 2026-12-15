@@ -1,6 +1,7 @@
 // /iniciar-sesion (HU-AUT-02, AUT-02, D-40, E4B.P T8.67; nodo 67:172): con Google o con correo y
 // contraseña en Firebase, y canje del ID token. El formulario de correo sigue usable mientras la
 // ventana de Google está abierta; cerrar la ventana de cuentas no muestra error.
+import { Lock, Mail } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router';
@@ -40,7 +41,12 @@ export function IniciarSesion() {
   const t = textos.inicioSesion;
 
   return (
-    <MarcoAcceso titulo={t.titulo} subtitulo={t.subtitulo} dividido>
+    <MarcoAcceso
+      titulo={t.titulo}
+      subtitulo={t.subtitulo}
+      dividido
+      contexto={textos.marca.accesoPanel}
+    >
       <Form {...formulario}>
         <form
           noValidate
@@ -63,6 +69,7 @@ export function IniciarSesion() {
             nombre="correo"
             etiqueta={t.correo}
             type="email"
+            icono={Mail}
             autoComplete="email"
           />
           <CampoTexto
@@ -70,6 +77,7 @@ export function IniciarSesion() {
             nombre="clave"
             etiqueta={t.clave}
             type="password"
+            icono={Lock}
             autoComplete="current-password"
           />
           <Button
