@@ -213,6 +213,20 @@ describe('T10.46 (O3, D-84): destinos, agrupacion y formato del contador', () =>
         }),
         '/barberia',
       ],
+      [
+        crearNotificacion({
+          id: '6f1c2a40-0000-4000-8000-000000001009',
+          tipo: 'RESUMEN_SEMANAL',
+          titulo: 'Tu resumen de la semana',
+          cuerpo: 'Ya puedes ver cómo le fue a tu barbería.',
+          datos: {
+            tipo: 'RESUMEN_SEMANAL',
+            barberiaId: BARBERIA_1.barberia.id,
+            semanaInicio: '2026-12-07',
+          },
+        }),
+        '/estadisticas',
+      ],
     ];
 
     for (const [aviso, esperado] of casos) {

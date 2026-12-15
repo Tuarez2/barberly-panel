@@ -1,11 +1,16 @@
 // Estadisticas del propietario (E5.C, EST-01 a EST-08, D-85): GET /barberias/:id/estadisticas,
-// /estadisticas/demanda y /estadisticas/exportar. Los filtros viajan en la consulta.
+// /estadisticas/demanda, /estadisticas/exportar y /estadisticas/resumen-semanal. Los filtros viajan en la consulta.
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
 
 import { type ArchivoDescargado, pedir } from './cliente';
-import type { DemandaEstadisticas, Estadisticas, PeriodoEstadisticas } from './contrato';
+import type {
+  DemandaEstadisticas,
+  Estadisticas,
+  PeriodoEstadisticas,
+  ResumenSemanal,
+} from './contrato';
 
 export interface FiltrosEstadisticas {
   periodo: PeriodoEstadisticas;
@@ -77,6 +82,31 @@ export function useDemanda(filtros: FiltrosEstadisticas, habilitado = true) {
     queryFn: ({ signal }) => obtenerDemanda(id, filtros, signal),
     enabled: habilitado && barberiaId !== null && filtrosCompletos(filtros),
     placeholderData: keepPreviousData,
+  });
+}
+
+export const claveResumenSemanal = (barberiaId: string) =>
+  ['barberias', barberiaId, 'estadisticas', 'resumen-semanal'] as const;
+
+// IA-12 (D-85): el ultimo resumen LISTO o null. No depende de los filtros.
+export async function obtenerResumenSemanal(
+  barberiaId: string,
+  senal?: AbortSignal,
+): Promise<ResumenSemanal | null> {
+  const { datos } = await pedir<ResumenSemanal | null>(
+    `/barberias/${encodeURIComponent(barberiaId)}/estadisticas/resumen-semanal`,
+    { autenticado: true, senal },
+  );
+  return datos;
+}
+
+export function useResumenSemanal() {
+  const { barberiaId } = useBarberiaActiva();
+  const id = barberiaId ?? '';
+  return useQuery({
+    queryKey: claveResumenSemanal(id),
+    queryFn: ({ signal }) => obtenerResumenSemanal(id, signal),
+    enabled: barberiaId !== null,
   });
 }
 

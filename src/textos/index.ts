@@ -1392,6 +1392,14 @@ export const textos = {
     reintentar: 'Reintentar',
     // T6.10 (EST-04 a EST-08).
     errorDemanda: 'No pudimos cargar la demanda del periodo.',
+    // T6.6 (IA-12, RN-EST-E).
+    resumenTitulo: 'Resumen de la semana',
+    resumenSemana: (rango: string) => `Semana del ${rango}`,
+    resumenRecomendacion: 'Para la próxima semana',
+    resumenOrigenIa: 'Redactado con IA a partir de tus cifras.',
+    resumenOrigenPlantilla: 'Resumen automático con tus cifras.',
+    resumenVacio: 'Cada lunes desde las 07:00 verás aquí el resumen de la semana anterior.',
+    resumenError: 'No pudimos cargar el resumen de la semana.',
     ocupacionTitulo: 'Ocupación por barbero',
     ocupacionTotal: (valor: number) => `Total: ${valor} %`,
     ocupacionFila: (valor: number, reservados: number, disponibles: number) =>

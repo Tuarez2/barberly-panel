@@ -169,6 +169,7 @@ function configurarBase() {
     }),
   );
   api.responder(`GET /barberias/${ID}/estadisticas/demanda`, () => json({ datos: DEMANDA }));
+  api.responder(`GET /barberias/${ID}/estadisticas/resumen-semanal`, () => json({ datos: null }));
   return api;
 }
 
@@ -415,6 +416,48 @@ describe('Estadísticas (E5.C, T6.4)', () => {
       await screen.findByText('No pudimos exportar el reporte. Inténtalo de nuevo.'),
     ).toBeInTheDocument();
     expect(screen.getByTestId('boton-exportar')).toBeEnabled();
+  });
+
+  it('IA-12, RN-EST-E (T6.6): tarjeta Resumen de la semana con texto, recomendación y origen', async () => {
+    const api = configurarBase();
+    api.responder(RUTA, () => json({ datos: MES }));
+    api.responder(`GET /barberias/${ID}/estadisticas/resumen-semanal`, () =>
+      json({
+        datos: {
+          semanaInicio: '2026-12-07',
+          semanaFin: '2026-12-13',
+          origen: 'IA',
+          texto: 'Semana con 12 citas completadas e ingresos de $180.00. <b>no es HTML</b>',
+          recomendacion: 'Abre más horarios el sábado.',
+          generadoEn: '2026-12-14T12:00:00.000Z',
+        },
+      }),
+    );
+
+    renderizarPanel('/estadisticas');
+    const tarjeta = await screen.findByRole('region', { name: 'Resumen de la semana' });
+    expect(await within(tarjeta).findByText(/Semana con 12 citas completadas/)).toBeInTheDocument();
+    // Texto plano: las etiquetas se ven como texto, nunca se interpretan.
+    expect(within(tarjeta).getByText(/<b>no es HTML<\/b>/)).toBeInTheDocument();
+    expect(tarjeta.querySelector('b')).toBeNull();
+    expect(within(tarjeta).getByText('Semana del 7 al 13 de diciembre')).toBeInTheDocument();
+    expect(within(tarjeta).getByText('Abre más horarios el sábado.')).toBeInTheDocument();
+    expect(
+      within(tarjeta).getByText('Redactado con IA a partir de tus cifras.'),
+    ).toBeInTheDocument();
+  });
+
+  it('T6.6: sin resumen todavía explica cuándo llega', async () => {
+    const api = configurarBase();
+    api.responder(RUTA, () => json({ datos: MES }));
+
+    renderizarPanel('/estadisticas');
+    const tarjeta = await screen.findByRole('region', { name: 'Resumen de la semana' });
+    expect(
+      await within(tarjeta).findByText(
+        'Cada lunes desde las 07:00 verás aquí el resumen de la semana anterior.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('utilidades: rangos, etiquetas y deltas', () => {
