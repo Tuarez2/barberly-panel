@@ -29,8 +29,8 @@ export const OPCIONES_ANTICIPACION_MAX = [1, 3, 7, 14, 30, 60, 90] as const;
 
 export const MAX_CITAS_MIN = 1;
 export const MAX_CITAS_MAX = 10;
-export const PORCENTAJE_MIN = 1;
-export const PORCENTAJE_MAX = 100;
+export const PORCENTAJE_MIN = 10;
+export const PORCENTAJE_MAX = 50;
 export const MONTO_ANTICIPO_EJEMPLO = '2.00';
 export const PORCENTAJE_ANTICIPO_EJEMPLO = 20;
 
@@ -257,7 +257,7 @@ export const esquemaFormularioReglas = z
       contexto.addIssue({
         code: 'custom',
         path: ['porcentajeAnticipo'],
-        message: 'Ingresa un porcentaje entre 1 y 100',
+        message: 'Ingresa un porcentaje entre 10 y 50',
       });
     }
   });
@@ -279,7 +279,12 @@ export function valoresFormularioReglas(reglas: ReglasBarberia): EntradaFormular
     anticipoActivo: reglas.anticipoActivo,
     tipoAnticipo: reglas.tipoAnticipo,
     montoAnticipo: reglas.montoAnticipo ?? '',
-    porcentajeAnticipo: reglas.porcentajeAnticipo ?? undefined,
+    porcentajeAnticipo:
+      reglas.porcentajeAnticipo !== null &&
+      reglas.porcentajeAnticipo >= PORCENTAJE_MIN &&
+      reglas.porcentajeAnticipo <= PORCENTAJE_MAX
+        ? reglas.porcentajeAnticipo
+        : undefined,
     minutosPagoAnticipo: reglas.minutosPagoAnticipo,
     alcanceAnticipo: reglas.alcanceAnticipo,
     serviciosSinAnticipo: [...reglas.serviciosSinAnticipo],

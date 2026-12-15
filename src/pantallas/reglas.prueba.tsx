@@ -1,5 +1,5 @@
 // Reglas y anticipo (/reglas, ADM-10, ADM-15, D-61 a D-65, RN-PNL-A; nodos 18:1450 y 19:1459).
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import type { ReglasBarberia, ServicioGestion } from '@/api/contrato';
@@ -125,6 +125,9 @@ function elegirEnSelect(etiqueta: string, opcion: string) {
 
 async function abrir(reglas = reglasBase(), servicios: ServicioGestion[] = SERVICIOS) {
   const api = conSesionGuardada(propietario);
+  api.responder(`GET /barberias/${ID}/cuenta-pagos`, () =>
+    json({ datos: { proveedor: 'simulada', ultimosCuatro: null, permitePayphone: false } }),
+  );
   api.responder(GET_BARBERIA, () => json({ datos: barberiaCon(reglas) }));
   api.responder(GET_SERVICIOS, () => json({ datos: servicios, meta: { total: servicios.length } }));
   const resultado = renderizarPanel('/reglas');
@@ -134,8 +137,59 @@ async function abrir(reglas = reglasBase(), servicios: ServicioGestion[] = SERVI
 }
 
 describe('Reglas y anticipo (/reglas, ADM-10, ADM-15, D-61 a D-65)', () => {
+  it('P2 y P9 con Payphone exige confirmar el modo de prueba y borra los campos al guardar', async () => {
+    const api = conSesionGuardada(propietario);
+    const ruta = `/barberias/${ID}/cuenta-pagos`;
+    const cuenta = { proveedor: 'payphone', ultimosCuatro: null, permitePayphone: true };
+    api.responder('GET ' + ruta, () => json({ datos: cuenta }));
+    api.responder('PUT ' + ruta, () => json({ datos: { ...cuenta, ultimosCuatro: '2345' } }));
+    api.responder(GET_BARBERIA, () => json({ datos: barberiaCon(reglasBase()) }));
+    api.responder(GET_SERVICIOS, () =>
+      json({ datos: SERVICIOS, meta: { total: SERVICIOS.length } }),
+    );
+    renderizarPanel('/reglas');
+    await screen.findByRole('heading', { name: 'Reglas y anticipo' });
+    await screen.findByText('Reglas de reserva');
+    fireEvent.click(
+      await screen.findByText('Configurar Payphone de prueba', {}, { timeout: 4000 }),
+    );
+    expect(screen.queryByText('Conectar cuenta de prueba')).not.toBeInTheDocument();
+    expect(screen.getByText(/Recibes aproximadamente \$4.71/)).toBeInTheDocument();
+    expect(screen.getByText(/DeUna · Próximamente/)).toBeInTheDocument();
+    const tienda = screen.getByLabelText('Store ID de prueba');
+    const token = screen.getByLabelText('Token de prueba');
+    fireEvent.change(tienda, { target: { value: 'tienda-demo' } });
+    fireEvent.change(token, { target: { value: 'token-demo-2345' } });
+    const boton = screen.getByRole('button', { name: 'Guardar credenciales de prueba' });
+    expect(boton).toBeDisabled();
+    fireEvent.click(screen.getByLabelText(/Confirmo que la aplicación/));
+    fireEvent.click(boton);
+    expect(await screen.findByText(/••••2345/)).toBeInTheDocument();
+    await waitFor(() => expect(token).toHaveValue(''));
+    expect(tienda).toHaveValue('');
+  });
+
+  it('D-87 y D-88: vincular la demo habilita el interruptor y avisa del porcentaje anterior', async () => {
+    const { api } = await abrir(reglasBase({ porcentajeAnticipo: 80 }));
+    expect(screen.getByText(/porcentaje anterior/)).toBeInTheDocument();
+    api.responder(`PUT /barberias/${ID}/cuenta-pagos`, () =>
+      json({ datos: { proveedor: 'simulada', ultimosCuatro: '1234', permitePayphone: false } }),
+    );
+    api.responder(GET_BARBERIA, () =>
+      json({ datos: barberiaCon(reglasBase({ anticipoDisponible: true })) }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Conectar cuenta de prueba' }));
+    expect(await screen.findByText(/••••1234/)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: 'Pedir anticipo' })).toBeEnabled(),
+    );
+  });
+
   it('desde el menu Configuracion abre /reglas con valores en palabras, resumen en vivo y aviso hacia adelante', async () => {
     const api = conSesionGuardada(propietario);
+    api.responder(`GET /barberias/${ID}/cuenta-pagos`, () =>
+      json({ datos: { proveedor: 'simulada', ultimosCuatro: null, permitePayphone: false } }),
+    );
     api.responder(GET_BARBERIA, () => json({ datos: barberiaCon() }));
     api.responder(GET_SERVICIOS, () =>
       json({ datos: SERVICIOS, meta: { total: SERVICIOS.length } }),
@@ -207,7 +261,7 @@ describe('Reglas y anticipo (/reglas, ADM-10, ADM-15, D-61 a D-65)', () => {
     expect(interruptor).toBeDisabled();
     expect(interruptor).not.toBeChecked();
     expect(screen.getByText('Con pagos en línea')).toBeInTheDocument();
-    expect(screen.getByText('Disponible cuando activemos los pagos en línea')).toBeInTheDocument();
+    expect(screen.getByText('Conecta una cuenta para activar el anticipo.')).toBeInTheDocument();
 
     elegirEnSelect('Cancelar hasta', '3 horas');
     fireEvent.click(screen.getByRole('button', { name: 'Sumar 1 cita activa' }));
@@ -272,9 +326,9 @@ describe('Reglas y anticipo (/reglas, ADM-10, ADM-15, D-61 a D-65)', () => {
     expect(screen.getByText('Corte y barba $18.00 → anticipo $2.00')).toBeInTheDocument();
     expect(screen.queryByText(/Servicio viejo \$2\.00 →/)).not.toBeInTheDocument();
 
-    // Fijo mayor que el precio del servicio mas barato: tope en el precio ($6.00).
+    // Fijo mayor que el precio del servicio mas barato: tope en la mitad ($3.00).
     fireEvent.change(screen.getByLabelText('Monto fijo (USD)'), { target: { value: '8.00' } });
-    expect(screen.getByText('Barba $6.00 → anticipo $6.00')).toBeInTheDocument();
+    expect(screen.getByText('Barba $6.00 → anticipo $3.00')).toBeInTheDocument();
     expect(screen.getByText('Corte y barba $18.00 → anticipo $8.00')).toBeInTheDocument();
 
     // Porcentaje 15%: 15% de $6.00 = $0.90 -> minimo $1.00; 15% de $18.00 = $2.70.
@@ -354,6 +408,9 @@ describe('Reglas y anticipo (/reglas, ADM-10, ADM-15, D-61 a D-65)', () => {
 
   it('muestra estado de carga y estado de error con Reintentar', async () => {
     const api = conSesionGuardada(propietario);
+    api.responder(`GET /barberias/${ID}/cuenta-pagos`, () =>
+      json({ datos: { proveedor: 'simulada', ultimosCuatro: null, permitePayphone: false } }),
+    );
     api.responder(
       GET_BARBERIA,
       () => errorApi('INTERNO', 500),
