@@ -329,7 +329,7 @@ export function Demanda({
           {t.clientesSinVisitasAyuda}{' '}
           <Link
             to="/clientes-inactivos"
-            className="font-semibold text-texto-primario hover:underline"
+            className="font-semibold text-tinta underline underline-offset-4 hover:no-underline"
           >
             {t.verPorRecuperar}
           </Link>
