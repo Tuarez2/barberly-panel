@@ -342,7 +342,7 @@ describe('Estadísticas (E5.C, T6.4)', () => {
     expect(
       within(screen.getByTestId(`barra-ingreso-${SERVICIO_BARBA}`)).getByText('$20.00'),
     ).toBeInTheDocument();
-    expect(screen.getByTestId('cifra-reservaron')).toHaveTextContent('2 · 50 %');
+    expect(screen.getByTestId('cifra-reservaron')).toHaveTextContent('2 reservas (50 %)');
     expect(screen.getByTestId(`corte-${SERVICIO_CORTE}`)).toHaveTextContent('3');
     expect(screen.queryByText(/El asesor no se filtra por barbero/)).not.toBeInTheDocument();
 

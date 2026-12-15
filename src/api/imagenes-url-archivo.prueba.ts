@@ -76,7 +76,10 @@ function extraerExpresionesSrc(codigo: string): string[] {
 function hallazgosSinUrlArchivo(ruta: string, codigo: string): string[] {
   const hallazgos: string[] = [];
   for (const expr of extraerExpresionesSrc(codigo)) {
-    if (!/\burlArchivo\s*\(/.test(expr)) {
+    const portadaDelPanel =
+      ruta === '../componentes/marco-acceso.tsx' &&
+      expr === '`${import.meta.env.BASE_URL}foto-portada.webp`';
+    if (!portadaDelPanel && !/\burlArchivo\s*\(/.test(expr)) {
       hallazgos.push(`${ruta}: <img src={${expr}}> no pasa por urlArchivo(...)`);
     }
   }

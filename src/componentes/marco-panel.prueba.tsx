@@ -82,6 +82,35 @@ describe('Marco del panel', () => {
     expect(within(menu).getByText('Configuración')).toBeInTheDocument();
   });
 
+  it('recuerda los grupos plegados y el tema elegido al pie del menú', async () => {
+    simularAncho(1366);
+    conSesionGuardada(propietario);
+    localStorage.setItem('barberly.menu.negocio', 'plegado');
+    try {
+      renderizarPanel('/resumen');
+      const menu = await screen.findByRole('navigation', { name: 'Menú del panel' });
+      const negocio = within(menu).getByRole('button', { name: 'Negocio' });
+      expect(negocio).toHaveAttribute('aria-expanded', 'false');
+      expect(within(menu).queryByRole('link', { name: 'Agenda' })).not.toBeInTheDocument();
+      fireEvent.click(negocio);
+      expect(within(menu).getByRole('link', { name: 'Agenda' })).toBeInTheDocument();
+      expect(localStorage.getItem('barberly.menu.negocio')).toBe('abierto');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Apariencia, Sistema' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Oscuro' }));
+      expect(document.documentElement).toHaveAttribute('data-tema', 'oscuro');
+      expect(localStorage.getItem('barberly.tema')).toBe('oscuro');
+      fireEvent.click(screen.getByRole('button', { name: 'Apariencia, Oscuro' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Sistema' }));
+      expect(document.documentElement).not.toHaveAttribute('data-tema');
+      expect(localStorage.getItem('barberly.tema')).toBe('sistema');
+    } finally {
+      document.documentElement.removeAttribute('data-tema');
+      localStorage.removeItem('barberly.tema');
+      localStorage.removeItem('barberly.menu.negocio');
+    }
+  });
+
   it('el conmutador lista las barberias propias y cambia la activa', async () => {
     const barba = membresia('PROPIETARIO', 'Barba Negra', 2);
     conSesionGuardada(perfilCon([membresia('PROPIETARIO', 'Corte Fino', 1), barba]));

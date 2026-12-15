@@ -84,9 +84,6 @@ function CampoEstilos({ formulario }: { formulario: FormularioServicioRhf }) {
                         ) : null}
                         {estilo.nombre}
                       </button>
-                      <AyudaInfo aria-label={textos.ayuda(estilo.nombre)} className="size-9">
-                        {estilo.descripcion}
-                      </AyudaInfo>
                     </span>
                   );
                 })}

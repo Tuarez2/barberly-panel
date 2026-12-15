@@ -1,6 +1,7 @@
 // /accion-cuenta (AUT-01, AUT-02, AUT-07, D-40, D-81): pagina publica para enlaces de correo de
 // Firebase Authentication (verifyEmail y resetPassword). Usa siempre la configuracion fija del
 // panel (ignora apiKey y continueUrl), no persiste ni registra oobCode y limpia la URL al procesar.
+import { Lock } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -198,7 +199,7 @@ export function AccionCuenta() {
   }, [codigoActivo, estado.tipo, inicial.modo, intento]);
 
   return (
-    <MarcoAcceso titulo={tituloDe(estado)}>
+    <MarcoAcceso titulo={tituloDe(estado)} contexto={null}>
       {estado.tipo === 'cargando' ? (
         <p
           role="status"
@@ -288,6 +289,7 @@ export function AccionCuenta() {
               etiqueta={t.nuevaClave}
               ayuda={t.ayudaClave}
               type="password"
+              icono={Lock}
               autoComplete="new-password"
             />
             <CampoTexto
@@ -295,6 +297,7 @@ export function AccionCuenta() {
               nombre="confirmarClave"
               etiqueta={t.confirmarClave}
               type="password"
+              icono={Lock}
               autoComplete="new-password"
             />
             <Button

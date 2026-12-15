@@ -62,7 +62,7 @@ export function CancelarCita({ barberiaId, citaId, alTerminar, alFallar }: Props
   return (
     <AlertDialog open={abierto} onOpenChange={setAbierto}>
       <AlertDialogTrigger asChild>
-        <Button variant="destructive" className="w-full">
+        <Button variant="outline" className="w-full border-error/60 text-error hover:bg-error/10">
           {t.cancelar}
         </Button>
       </AlertDialogTrigger>

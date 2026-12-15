@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CircleDollarSign } from 'lucide-react';
 import { DateTime } from 'luxon';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
@@ -6,6 +7,7 @@ import { Link } from 'react-router';
 import { ErrorApi, pedir } from '@/api/cliente';
 import { esquemaListaDevoluciones, esquemaMarcarDevolucion, type Devolucion } from '@/api/contrato';
 import { AvisoError } from '@/componentes/aviso-error';
+import { EstadoVacio } from '@/componentes/estado-vacio';
 import { Pagina } from '@/componentes/pagina';
 import { Button } from '@/componentes/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/componentes/ui/card';
@@ -207,7 +209,9 @@ function ListaDevoluciones({ barberiaId }: { barberiaId: string }) {
           </Button>
         </div>
       ) : null}
-      {respuesta && respuesta.datos.casos.length === 0 ? <p>{t.vacio}</p> : null}
+      {respuesta && respuesta.datos.casos.length === 0 ? (
+        <EstadoVacio icono={CircleDollarSign} texto={t.vacio} />
+      ) : null}
       {respuesta?.datos.casos.map((caso) => (
         <CasoDevolucion key={caso.id} caso={caso} barberiaId={barberiaId} />
       ))}

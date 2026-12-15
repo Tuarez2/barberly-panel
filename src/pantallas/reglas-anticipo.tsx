@@ -14,6 +14,7 @@ import {
 } from '@/api/contrato';
 import { AyudaInfo } from '@/componentes/ayuda-info';
 import { CampoNumero } from '@/componentes/campo-numero';
+import { Casilla } from '@/componentes/ui/casilla';
 import { EstadoVacio } from '@/componentes/estado-vacio';
 import { Badge } from '@/componentes/ui/badge';
 import { Button } from '@/componentes/ui/button';
@@ -359,12 +360,10 @@ export function BloqueAnticipo({ formulario, anticipoDisponible, servicios }: Pr
                               )}
                             >
                               <span className="flex min-w-0 items-center gap-3">
-                                <input
-                                  type="checkbox"
+                                <Casilla
                                   checked={excluido}
                                   onChange={(e) => alternar(servicio.id, e.target.checked)}
                                   onBlur={field.onBlur}
-                                  className="size-4 shrink-0 cursor-pointer accent-primario"
                                 />
                                 <span className={cn(tipografia.cuerpo, 'truncate text-tinta')}>
                                   {servicio.nombre}

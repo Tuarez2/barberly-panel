@@ -49,7 +49,8 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-tema='claro']) {
+    color-scheme: dark;
     --color-fondo: #161512;
     --color-superficie: #211f1b;
     --color-tinta: #f4efe6;
@@ -72,6 +73,10 @@
     --color-calor4: #d66f69;
     --color-calor5: #f19e97;
   }
+}
+
+:root[data-tema='claro'] {
+  color-scheme: light;
 }
 
 /* Tema oscuro forzado en contenedor local (D-82, /tablero para TV) sin cambiar la preferencia del usuario. */
@@ -219,5 +224,22 @@
     animation-iteration-count: 1 !important;
     transition-duration: var(--duracion-rapida) !important;
     scroll-behavior: auto !important;
+  }
+}
+
+.portada-acceso {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .portada-acceso {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    min-height: 100dvh;
+  }
+
+  .portada-acceso > img {
+    position: absolute;
+    inset: 0;
   }
 }

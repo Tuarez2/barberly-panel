@@ -2,6 +2,7 @@
 import { useId } from 'react';
 import { Link } from 'react-router';
 
+import { Casilla } from '@/componentes/ui/casilla';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { cn } from '@/utilidades/cn';
@@ -27,15 +28,14 @@ export function CasillaTerminos({ marcado, alCambiar, error, deshabilitado }: Pr
           'flex cursor-pointer items-start gap-2.5 text-texto-secundario',
         )}
       >
-        <input
+        <Casilla
           id={id}
-          type="checkbox"
           checked={marcado}
           disabled={deshabilitado}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? idError : undefined}
           onChange={(evento) => alCambiar(evento.target.checked)}
-          className="mt-0.5 size-4 shrink-0 rounded border-borde accent-acento focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento"
+          className="mt-0.5"
         />
         <span>
           {t.prefijo}

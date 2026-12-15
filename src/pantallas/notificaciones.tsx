@@ -85,12 +85,7 @@ function FilaNotificacion({ item, zona, alAbrir, alMarcarLeida, marcando }: Prop
   const tieneDestino = destinoNotificacionPanel(item) !== null;
 
   return (
-    <li
-      className={cn(
-        'flex items-stretch gap-2 rounded-tarjeta border border-borde bg-superficie transition-colors',
-        sinLeer && 'border-l-4 border-l-primario bg-superficie',
-      )}
-    >
+    <li className="flex items-stretch gap-2 rounded-tarjeta border border-borde bg-superficie">
       <button
         type="button"
         onClick={() => alAbrir(item)}
@@ -98,10 +93,7 @@ function FilaNotificacion({ item, zona, alAbrir, alMarcarLeida, marcando }: Prop
       >
         <span
           aria-hidden="true"
-          className={cn(
-            'mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-total',
-            sinLeer ? 'bg-primario/10 text-primario' : 'bg-fondo text-texto-secundario',
-          )}
+          className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-total bg-fondo text-texto-secundario"
         >
           <Icono strokeWidth={1.75} className="size-4" />
         </span>
@@ -117,10 +109,10 @@ function FilaNotificacion({ item, zona, alAbrir, alMarcarLeida, marcando }: Prop
               {item.titulo}
             </span>
             {sinLeer ? (
-              <span className="inline-flex items-center gap-1 rounded-total bg-primario/10 px-2 py-0.5 text-xs font-medium text-tinta">
-                <span aria-hidden="true" className="size-1.5 rounded-total bg-primario" />
-                {t.noLeidaEtiqueta}
-              </span>
+              <>
+                <span aria-hidden="true" className="size-2 shrink-0 rounded-total bg-primario" />
+                <span className="sr-only">{t.noLeidaEtiqueta}</span>
+              </>
             ) : null}
           </span>
           <span className={cn(tipografia.cuerpo, 'text-texto-secundario')}>{item.cuerpo}</span>
