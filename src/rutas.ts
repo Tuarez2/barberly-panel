@@ -13,6 +13,7 @@ import { Cierres } from '@/pantallas/cierres';
 import { CierresNuevo } from '@/pantallas/cierres-nuevo';
 import { ClientesInactivos } from '@/pantallas/clientes-inactivos';
 import { CompletarPerfil } from '@/pantallas/completar-perfil';
+import { Devoluciones } from '@/pantallas/devoluciones';
 import { EditarPerfil } from '@/pantallas/editar-perfil';
 import { ElegirBarberia } from '@/pantallas/elegir-barberia';
 import { EnlaceBarberia } from '@/pantallas/enlace-barberia';
@@ -132,6 +133,11 @@ export const rutas: RouteObject[] = [
             Component: MarcoPanel,
             children: [
               { path: '/resumen', Component: Resumen },
+              {
+                path: '/devoluciones',
+                Component: Devoluciones,
+                handle: migas(textos.devoluciones.titulo),
+              },
               {
                 path: '/notificaciones',
                 Component: Notificaciones,
