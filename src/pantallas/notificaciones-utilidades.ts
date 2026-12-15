@@ -44,6 +44,7 @@ export function destinoNotificacionPanel(notificacion: NotificacionUsuario): str
   if (tipo === 'BARBERIA_PAUSADA') {
     return '/barberia';
   }
+  if (tipo === 'DEVOLUCION_ANTICIPO') return '/devoluciones';
   if (tipo === 'RESUMEN_SEMANAL') {
     return '/estadisticas';
   }

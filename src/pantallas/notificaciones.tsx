@@ -8,6 +8,7 @@ import {
   CheckCheck,
   ChevronRight,
   Clock,
+  CircleDollarSign,
   EyeOff,
   Flag,
   type LucideIcon,
@@ -55,6 +56,7 @@ const ICONO_POR_TIPO: Record<string, LucideIcon> = {
   RESENA_REPORTADA: Flag,
   BARBERIA_PAUSADA: EyeOff,
   RESUMEN_SEMANAL: Sparkles,
+  DEVOLUCION_ANTICIPO: CircleDollarSign,
 };
 
 function Esqueleto() {
