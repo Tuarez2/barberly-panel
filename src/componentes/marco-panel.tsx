@@ -26,6 +26,8 @@ import { type Blocker, NavLink, Outlet, useLocation } from 'react-router';
 
 import { usePendientes } from '@/api/bloqueos';
 import { useContadorNotificaciones } from '@/api/notificaciones';
+import { useSuscripcion } from '@/api/suscripcion';
+import { AvisoSuscripcion } from '@/pantallas/suscripcion';
 import { useConfiguracion } from '@/api/panel';
 import { ConfirmarSalida, useHayCambiosPendientes } from '@/componentes/barra-cambios';
 import { BotonCerrarSesion } from '@/componentes/boton-cerrar-sesion';
@@ -74,6 +76,7 @@ const GRUPOS: { titulo: string; enlaces: Enlace[] }[] = [
       { ruta: '/servicios', texto: t.servicios, Icono: Scissors },
       { ruta: '/horarios', texto: t.horarios, Icono: Clock },
       { ruta: '/equipo', texto: t.equipo, Icono: Users },
+      { ruta: '/suscripcion', texto: textos.suscripcion.titulo, Icono: CircleDollarSign },
       { ruta: '/reglas', texto: t.reglas, Icono: SlidersHorizontal },
     ],
   },
@@ -407,6 +410,7 @@ export function MarcoPanel() {
   const [hojaAbierta, setHojaAbierta] = useState(false);
   const { barberiaId } = useBarberiaActiva();
   const { noLeidas } = useContadorNotificaciones(barberiaId);
+  const suscripcion = useSuscripcion(barberiaId);
 
   return (
     <div className={cn('min-h-dvh bg-fondo', modo !== 'movil' && 'flex')}>
@@ -458,6 +462,7 @@ export function MarcoPanel() {
         </aside>
       )}
       <main id="contenido" className="min-w-0 flex-1 px-5 py-8 md:px-8 md:py-10">
+        <AvisoSuscripcion datos={suscripcion.data} />
         <Outlet />
       </main>
     </div>

@@ -42,6 +42,7 @@ import { RecuperarClave } from '@/pantallas/recuperar-clave';
 import { Registro } from '@/pantallas/registro';
 import { RegistrarBarberia } from '@/pantallas/registrar-barberia';
 import { SinAcceso } from '@/pantallas/sin-acceso';
+import { Suscripcion } from '@/pantallas/suscripcion';
 import { TableroTv } from '@/pantallas/tablero-tv';
 import { VerificarCorreo } from '@/pantallas/verificar-correo';
 import {
@@ -224,6 +225,11 @@ export const rutas: RouteObject[] = [
                 path: '/clientes/:clave',
                 Component: FichaCliente,
                 handle: migas(m.agenda, '/agenda', textos.fichaCliente.titulo),
+              },
+              {
+                path: '/suscripcion',
+                Component: Suscripcion,
+                handle: migas(textos.suscripcion.titulo),
               },
               { path: '/reglas', Component: Reglas, handle: migas(m.reglas) },
               { path: '/perfil', Component: EditarPerfil, handle: migas(m.perfil) },

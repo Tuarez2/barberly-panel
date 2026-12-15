@@ -1,5 +1,7 @@
 // Bloque de configuracion del anticipo y tarjeta de vista previa "Asi lo vera el cliente"
 // (ADM-15, D-61 a D-65, RN-PNL-A, RN-PAG-A; nodo 19:1459).
+import { useSuscripcion } from '@/api/suscripcion';
+import { useBarberiaActiva } from '@/sesion/barberia-activa';
 import { Lock, Scissors } from 'lucide-react';
 import { useWatch } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router';
@@ -61,6 +63,8 @@ interface PropsBloque {
 
 export function BloqueAnticipo({ formulario, anticipoDisponible, servicios }: PropsBloque) {
   const navegar = useNavigate();
+  const plan = useSuscripcion(useBarberiaActiva().barberiaId);
+  const alcance = useWatch({ control: formulario.control, name: 'alcanceAnticipo' });
   const tipoAnticipo = useWatch({ control: formulario.control, name: 'tipoAnticipo' });
 
   return (
@@ -112,6 +116,26 @@ export function BloqueAnticipo({ formulario, anticipoDisponible, servicios }: Pr
           )}
         />
 
+        {plan.data?.plan === 'BASICO' && alcance === 'CON_AUSENCIAS' ? (
+          <div role="status" className="grid gap-2 rounded-lg border border-acento p-4">
+            <p>{textos.suscripcion.avisoAlcance}</p>
+            <div className="flex flex-wrap items-center gap-4">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  formulario.setValue('alcanceAnticipo', 'TODOS', { shouldDirty: true })
+                }
+              >
+                {textos.suscripcion.elegirTodos}
+              </Button>
+              <Link className="underline" to="/suscripcion">
+                {textos.suscripcion.verSuscripcion}
+              </Link>
+            </div>
+          </div>
+        ) : null}
         {/* Tipo de anticipo: FIJO o PORCENTAJE (D-61). */}
         <FormField
           control={formulario.control}
