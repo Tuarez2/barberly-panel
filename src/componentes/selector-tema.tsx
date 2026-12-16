@@ -14,7 +14,7 @@ const OPCIONES = [
 ] as const;
 type Tema = (typeof OPCIONES)[number]['modo'];
 
-export function SelectorTema({ compacto }: { compacto: boolean }) {
+export function SelectorTema() {
   const [tema, setTema] = useState<Tema>(() => {
     const inicial = document.documentElement.dataset.tema;
     return inicial === 'claro' || inicial === 'oscuro' ? inicial : 'sistema';
@@ -37,12 +37,17 @@ export function SelectorTema({ compacto }: { compacto: boolean }) {
   return (
     <Popover open={abierto} onOpenChange={setAbierto}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" size="sm" aria-label={`${t.titulo}, ${t[tema]}`}>
-          <IconoActual aria-hidden="true" strokeWidth={1.75} />
-          {compacto ? null : t[tema]}
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label={`${t.titulo}, ${t[tema]}`}
+          title={t.titulo}
+        >
+          <IconoActual aria-hidden="true" strokeWidth={1.75} className="size-5" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent side={compacto ? 'right' : 'top'} align="start" className="w-40 p-1">
+      <PopoverContent side="bottom" align="end" className="w-40 p-1">
         <div role="group" aria-label={t.titulo} className="grid gap-1">
           {OPCIONES.map(({ modo, Icono }) => (
             <Button
