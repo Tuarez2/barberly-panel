@@ -3,7 +3,6 @@
 // barbería activa (AUT-09) se cambia desde el conmutador. El ítem activo lleva fondo, barra y
 // aria-current (no solo color).
 import {
-  Bell,
   CalendarDays,
   ChartColumn,
   CircleDollarSign,
@@ -32,7 +31,6 @@ import { AvisoSuscripcion } from '@/pantallas/suscripcion';
 import { useConfiguracion } from '@/api/panel';
 import { ConfirmarSalida, useHayCambiosPendientes } from '@/componentes/barra-cambios';
 import { BotonCerrarSesion } from '@/componentes/boton-cerrar-sesion';
-import { SelectorTema } from '@/componentes/selector-tema';
 import { Button } from '@/componentes/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/componentes/ui/popover';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/componentes/ui/sheet';
@@ -55,8 +53,6 @@ interface Enlace {
 
 // D-80: bloqueos de los barberos que esperan aprobación, junto a Horarios y cierres.
 const RUTA_CON_PENDIENTES = '/horarios';
-// D-84: bandeja de notificaciones de la barbería activa.
-const RUTA_NOTIFICACIONES = '/notificaciones';
 
 type GrupoMenu = 'negocio' | 'configuracion';
 
@@ -66,7 +62,6 @@ const GRUPOS: { clave: GrupoMenu; titulo: string; enlaces: Enlace[] }[] = [
     titulo: t.negocio,
     enlaces: [
       { ruta: '/resumen', texto: t.resumen, Icono: LayoutDashboard },
-      { ruta: RUTA_NOTIFICACIONES, texto: t.notificaciones, Icono: Bell },
       { ruta: '/agenda', texto: t.agenda, Icono: CalendarDays },
       { ruta: '/estadisticas', texto: t.estadisticas, Icono: ChartColumn },
       { ruta: '/devoluciones', texto: textos.devoluciones.titulo, Icono: CircleDollarSign },
@@ -214,21 +209,16 @@ function ItemMenu({
   alNavegar,
   contador = 0,
   etiquetaContador,
-  tonoContador = 'acento',
 }: {
   enlace: Enlace;
   compacto: boolean;
   alNavegar?: () => void;
   contador?: number;
   etiquetaContador?: string | null;
-  tonoContador?: 'acento' | 'primario';
 }) {
   const { ruta, texto, Icono } = enlace;
   const mostrarContador = contador > 0 && Boolean(etiquetaContador);
   const textoNumero = etiquetaContadorNotificaciones(contador);
-  const claseInsignia =
-    tonoContador === 'primario' ? 'bg-primario text-sobre-primario' : 'bg-acento text-tinta';
-  const clasePunto = tonoContador === 'primario' ? 'bg-primario' : 'bg-acento';
   const vinculo = (
     <NavLink
       to={ruta}
@@ -241,7 +231,7 @@ function ItemMenu({
       className={({ isActive }) =>
         cn(
           tipografia.cuerpo,
-          'relative flex min-h-8 items-center gap-2 rounded-boton px-2 text-texto-secundario outline-none transition-colors hover:bg-fondo hover:text-tinta focus-visible:ring-3 focus-visible:ring-ring/50',
+          'relative flex min-h-11 items-center gap-2.5 rounded-boton px-3 text-texto-secundario outline-none transition-colors hover:bg-fondo hover:text-tinta focus-visible:ring-3 focus-visible:ring-ring/50 md:min-h-9 [@media(min-height:56rem)]:min-h-11',
           compacto && 'justify-center px-0',
           isActive && 'bg-fondo font-semibold text-tinta',
         )
@@ -265,15 +255,12 @@ function ItemMenu({
             compacto ? (
               <span
                 aria-hidden="true"
-                className={cn('absolute top-2 right-2 size-2 rounded-total', clasePunto)}
+                className="absolute top-2 right-2 size-2 rounded-total bg-acento"
               />
             ) : (
               <span
                 aria-hidden="true"
-                className={cn(
-                  'ml-auto inline-flex min-w-5 items-center justify-center rounded-total px-1.5 text-xs font-semibold',
-                  claseInsignia,
-                )}
+                className="ml-auto inline-flex min-w-5 items-center justify-center rounded-total bg-acento px-1.5 text-xs font-semibold text-tinta"
               >
                 {textoNumero}
               </span>
@@ -296,15 +283,7 @@ function ItemMenu({
   );
 }
 
-function Menu({
-  compacto,
-  alNavegar,
-  notificacionesNoLeidas,
-}: {
-  compacto: boolean;
-  alNavegar?: () => void;
-  notificacionesNoLeidas: number;
-}) {
+function Menu({ compacto, alNavegar }: { compacto: boolean; alNavegar?: () => void }) {
   // Misma consulta que Resumen y /configurar: pasos requeridos pendientes junto a Configuración.
   const { data } = useConfiguracion();
   const pendientes = data ? Math.max(0, data.progreso.total - data.progreso.completos) : 0;
@@ -337,7 +316,7 @@ function Menu({
         <Conmutador compacto={compacto} />
       </div>
       <nav aria-label={t.menu} className="min-h-0 flex-1 overflow-y-auto">
-        <div className="grid gap-2">
+        <div className="grid gap-2.5 [@media(min-height:56rem)]:gap-4">
           {GRUPOS.map((grupo) => (
             <div key={grupo.clave}>
               <button
@@ -349,7 +328,7 @@ function Menu({
                 onClick={() => alternarGrupo(grupo.clave)}
                 className={cn(
                   tipografia.etiqueta,
-                  'mb-0.5 flex min-h-7 w-full items-center gap-1 rounded-chico px-2 text-left text-texto-secundario hover:bg-fondo focus-visible:outline-2 focus-visible:outline-tinta',
+                  'mb-0.5 flex min-h-8 w-full items-center gap-1 rounded-chico px-3 text-left text-texto-secundario hover:bg-fondo focus-visible:outline-2 focus-visible:outline-tinta md:min-h-7',
                   compacto && 'justify-center px-0',
                 )}
               >
@@ -372,23 +351,13 @@ function Menu({
                   )}
                 />
               </button>
-              <ul id={`${idMenu}-${grupo.clave}`} hidden={plegados[grupo.clave]}>
+              <ul
+                id={`${idMenu}-${grupo.clave}`}
+                className="space-y-1 md:space-y-0.5 [@media(min-height:56rem)]:space-y-1"
+                hidden={plegados[grupo.clave]}
+              >
                 {grupo.enlaces.map((enlace) => {
-                  const esPendientes = enlace.ruta === RUTA_CON_PENDIENTES;
-                  const esNotificaciones = enlace.ruta === RUTA_NOTIFICACIONES;
-                  const contador = esPendientes
-                    ? porAprobar
-                    : esNotificaciones
-                      ? notificacionesNoLeidas
-                      : 0;
-                  const etiquetaContador =
-                    contador > 0
-                      ? esPendientes
-                        ? t.porAprobar(contador)
-                        : esNotificaciones
-                          ? t.notificacionesSinLeer(contador)
-                          : null
-                      : null;
+                  const contador = enlace.ruta === RUTA_CON_PENDIENTES ? porAprobar : 0;
                   return (
                     <ItemMenu
                       key={enlace.ruta}
@@ -396,8 +365,7 @@ function Menu({
                       compacto={compacto}
                       alNavegar={alNavegar}
                       contador={contador}
-                      etiquetaContador={etiquetaContador}
-                      tonoContador={esNotificaciones ? 'primario' : 'acento'}
+                      etiquetaContador={contador > 0 ? t.porAprobar(contador) : null}
                     />
                   );
                 })}
@@ -407,41 +375,20 @@ function Menu({
         </div>
       </nav>
       <div className="mt-auto grid shrink-0 gap-1 border-t border-borde pt-2">
-        <SelectorTema compacto={compacto} />
         <ul>
           <ItemMenu enlace={PERFIL} compacto={compacto} alNavegar={alNavegar} />
         </ul>
-        <BotonCerrarSesion soloIcono={compacto} className="h-8" />
+        <BotonCerrarSesion
+          soloIcono={compacto}
+          className="min-h-11 md:min-h-9 [@media(min-height:56rem)]:min-h-11"
+        />
       </div>
     </>
   );
 }
 
-function CampanaMovil({ noLeidas }: { noLeidas: number }) {
-  const etiqueta =
-    noLeidas > 0 ? `${t.notificaciones}, ${t.notificacionesSinLeer(noLeidas)}` : t.notificaciones;
-  return (
-    <NavLink
-      to={RUTA_NOTIFICACIONES}
-      aria-label={etiqueta}
-      className={({ isActive }) =>
-        cn(
-          'relative ml-auto inline-flex size-11 items-center justify-center rounded-boton text-tinta outline-none transition-colors hover:bg-fondo focus-visible:ring-3 focus-visible:ring-ring/50',
-          isActive && 'bg-fondo text-primario',
-        )
-      }
-    >
-      <Bell aria-hidden="true" strokeWidth={1.75} className="size-5" />
-      {noLeidas > 0 ? (
-        <span
-          aria-hidden="true"
-          className="absolute top-1 right-1 inline-flex min-w-4 items-center justify-center rounded-total bg-primario px-1 text-xs leading-4 font-semibold text-sobre-primario"
-        >
-          {etiquetaContadorNotificaciones(noLeidas)}
-        </span>
-      ) : null}
-    </NavLink>
-  );
+export interface ContextoMarcoPanel {
+  notificacionesNoLeidas: number;
 }
 
 export function MarcoPanel() {
@@ -479,15 +426,10 @@ export function MarcoPanel() {
                   <WordmarkBarlis className="h-7" etiqueta={textos.marca.nombre} />
                 </SheetTitle>
               </SheetHeader>
-              <Menu
-                compacto={false}
-                alNavegar={() => setHojaAbierta(false)}
-                notificacionesNoLeidas={noLeidas}
-              />
+              <Menu compacto={false} alNavegar={() => setHojaAbierta(false)} />
             </SheetContent>
           </Sheet>
           <WordmarkBarlis className="h-7" etiqueta={textos.marca.nombre} />
-          <CampanaMovil noLeidas={noLeidas} />
         </header>
       ) : (
         <aside
@@ -497,12 +439,12 @@ export function MarcoPanel() {
           )}
         >
           <Marca compacta={modo === 'iconos'} />
-          <Menu compacto={modo === 'iconos'} notificacionesNoLeidas={noLeidas} />
+          <Menu compacto={modo === 'iconos'} />
         </aside>
       )}
       <main id="contenido" className="min-w-0 flex-1 px-5 py-8 md:px-8 md:py-10">
         <AvisoSuscripcion datos={suscripcion.data} />
-        <Outlet />
+        <Outlet context={{ notificacionesNoLeidas: noLeidas } satisfies ContextoMarcoPanel} />
       </main>
     </div>
   );

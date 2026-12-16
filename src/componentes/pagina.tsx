@@ -70,8 +70,10 @@ export function Pagina({ titulo, migas, acciones, ancho = 'formulario', children
           </Breadcrumb>
         ) : null}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className={cn(tipografia.tituloGrande, 'text-tinta')}>{titulo}</h1>
-          {acciones ? <div className="flex items-center gap-2">{acciones}</div> : null}
+          <h1 className={cn(tipografia.tituloGrande, 'min-w-0 wrap-anywhere text-tinta')}>
+            {titulo}
+          </h1>
+          {acciones ? <div className="ml-auto flex items-center gap-2">{acciones}</div> : null}
         </div>
       </header>
       {children}
