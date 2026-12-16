@@ -3,6 +3,7 @@ import { Navigate, type RouteObject } from 'react-router';
 
 import { Redireccion } from '@/componentes/redireccion';
 import { textos } from '@/textos';
+import { textosRedesSociales } from '@/textos/redes-sociales';
 
 import { MarcoPanel } from '@/componentes/marco-panel';
 import { AccionCuenta } from '@/pantallas/accion-cuenta';
@@ -15,6 +16,7 @@ import { ClientesInactivos } from '@/pantallas/clientes-inactivos';
 import { CompletarPerfil } from '@/pantallas/completar-perfil';
 import { Devoluciones } from '@/pantallas/devoluciones';
 import { EditarPerfil } from '@/pantallas/editar-perfil';
+import { EditarRedesPropietario } from '@/pantallas/editar-redes-propietario';
 import { ElegirBarberia } from '@/pantallas/elegir-barberia';
 import { EnlaceBarberia } from '@/pantallas/enlace-barberia';
 import { EstadisticasPantalla } from '@/pantallas/estadisticas';
@@ -32,6 +34,7 @@ import { GestionServicioNuevo } from '@/pantallas/gestion-servicio-nuevo';
 import { GestionServicios } from '@/pantallas/gestion-servicios';
 import { NoEncontrada } from '@/pantallas/no-encontrada';
 import { Notificaciones } from '@/pantallas/notificaciones';
+import { ParaBarberias } from '@/pantallas/para-barberias';
 import { IniciarSesion } from '@/pantallas/iniciar-sesion';
 import { Configurar } from '@/pantallas/configurar';
 import { EliminarCuenta, Privacidad, Terminos } from '@/pantallas/paginas-legales';
@@ -93,6 +96,7 @@ export const rutas: RouteObject[] = [
   { path: '/terminos', Component: Terminos },
   { path: '/privacidad', Component: Privacidad },
   { path: '/eliminar-cuenta', Component: EliminarCuenta },
+  { path: '/para-barberias', Component: ParaBarberias },
   { path: '/accion-cuenta', Component: AccionCuenta },
   { path: '/b/:barberiaId', Component: EnlaceBarberia },
   {
@@ -233,6 +237,11 @@ export const rutas: RouteObject[] = [
               },
               { path: '/reglas', Component: Reglas, handle: migas(m.reglas) },
               { path: '/perfil', Component: EditarPerfil, handle: migas(m.perfil) },
+              {
+                path: '/perfil/redes',
+                Component: EditarRedesPropietario,
+                handle: migas(m.perfil, '/perfil', textosRedesSociales.titulo),
+              },
               { path: '*', Component: NoEncontrada },
             ],
           },

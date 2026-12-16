@@ -29,6 +29,25 @@ function escribir(etiqueta: string, valor: string) {
 }
 
 describe('Editar perfil (AUT-05)', () => {
+  it('guarda las redes del propietario para la barbería activa y publica solo al activar el interruptor', async () => {
+    const api = conSesionGuardada(propietario);
+    const ruta = `/barberias/${propietario.membresias[0]!.barberia.id}/mis-redes`;
+    const enlaces = { instagram: 'https://instagram.com/cortefino' };
+    api.responder(`GET ${ruta}`, () => json({ datos: { enlaces: {}, publicar: false } }));
+    api.responder(`PUT ${ruta}`, () => json({ datos: { enlaces, publicar: true } }));
+    renderizarPanel('/perfil');
+    fireEvent.click(await screen.findByRole('link', { name: 'Redes sociales' }));
+    const publicar = await screen.findByRole('switch', {
+      name: 'Mostrar mis redes en la ficha de mi barbería',
+    });
+    expect(publicar).not.toBeChecked();
+    escribir('Instagram', enlaces.instagram);
+    fireEvent.click(publicar);
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText('Redes sociales guardadas')).toBeInTheDocument();
+    expect(api.solicitudes(`PUT ${ruta}`)[0]?.cuerpo).toEqual({ enlaces, publicar: true });
+  });
+
   it('AUT-05: desde / abre Editar perfil con sus datos y envia el telefono normalizado', async () => {
     const api = conSesionGuardada(propietario, { ...propietario, telefono: '+593991234568' });
     api.responder('PATCH /usuarios/yo', () =>
