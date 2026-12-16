@@ -82,7 +82,7 @@ describe('Marco del panel', () => {
     expect(within(menu).getByText('Configuración')).toBeInTheDocument();
   });
 
-  it('recuerda los grupos plegados y el tema elegido al pie del menú', async () => {
+  it('recuerda los grupos plegados y guarda el tema elegido desde Resumen (T9.16)', async () => {
     simularAncho(1366);
     conSesionGuardada(propietario);
     localStorage.setItem('barberly.menu.negocio', 'plegado');
@@ -96,7 +96,12 @@ describe('Marco del panel', () => {
       expect(within(menu).getByRole('link', { name: 'Agenda' })).toBeInTheDocument();
       expect(localStorage.getItem('barberly.menu.negocio')).toBe('abierto');
 
-      fireEvent.click(screen.getByRole('button', { name: 'Apariencia, Sistema' }));
+      const apariencia = screen.getByRole('button', { name: 'Apariencia, Sistema' });
+      expect(screen.getByRole('heading', { level: 1 }).closest('header')).toContainElement(
+        apariencia,
+      );
+      expect(menu.closest('aside')).not.toContainElement(apariencia);
+      fireEvent.click(apariencia);
       fireEvent.click(await screen.findByRole('button', { name: 'Oscuro' }));
       expect(document.documentElement).toHaveAttribute('data-tema', 'oscuro');
       expect(localStorage.getItem('barberly.tema')).toBe('oscuro');
@@ -154,6 +159,12 @@ describe('Marco del panel', () => {
     const menu = await screen.findByRole('navigation', { name: 'Menú del panel' });
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(boton).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      within(screen.getByRole('dialog')).queryByRole('link', { name: /Notificaciones/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole('dialog')).queryByRole('button', { name: /Apariencia/ }),
+    ).not.toBeInTheDocument();
 
     fireEvent.click(within(menu).getByRole('link', { name: 'Equipo' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

@@ -1,4 +1,4 @@
-// T10.46 (E4D.I, O3, AUT-09, PNL-01, D-84): campana con contador en barra lateral y cabecera movil,
+// T10.46 y T9.16 (O3, AUT-09, PNL-01, D-84): campana con contador en Resumen,
 // pagina /notificaciones, marcar una y todas como leidas, enlaces O3 de cada tipo, aislamiento al
 // cambiar de barberia activa y consulta periodica cada 60 s solo con pestaña visible.
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -280,7 +280,7 @@ describe('T10.46 (O3, D-84): destinos, agrupacion y formato del contador', () =>
 });
 
 describe('T10.46 (PNL-01, AUT-09, D-84): campana, bandeja, marcar leidas y cambio de barberia', () => {
-  it('muestra contador en barra lateral y cabecera movil, permite marcar una/todas y abre el destino al tocar', async () => {
+  it('la campana de Resumen abre la bandeja y refleja las notificaciones pendientes al volver', async () => {
     simularAncho(1280);
     const id1 = '6f1c2a40-0000-4000-8000-000000003001';
     const id2 = '6f1c2a40-0000-4000-8000-000000003002';
@@ -329,37 +329,47 @@ describe('T10.46 (PNL-01, AUT-09, D-84): campana, bandeja, marcar leidas y cambi
       return new Response(null, { status: 204 });
     });
 
-    const { enrutador } = renderizarPanel('/notificaciones');
+    const { enrutador } = renderizarPanel('/resumen');
 
-    // Contador inicial = 2 en el menú lateral.
     const menu = await screen.findByRole('navigation', { name: 'Menú del panel' });
-    expect(
-      await within(menu).findByRole('link', { name: 'Notificaciones, 2 notificaciones sin leer' }),
-    ).toBeInTheDocument();
+    const campana = await screen.findByRole('link', {
+      name: 'Notificaciones, 2 notificaciones sin leer',
+    });
+    expect(within(menu).queryByRole('link', { name: /Notificaciones/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 }).closest('header')).toContainElement(campana);
+    fireEvent.click(campana);
     expect(await screen.findByText('Carlos pide bloquear mañana.')).toBeInTheDocument();
     expect(screen.getByText('Mateo V. calificó con 5★ a Carlos.')).toBeInTheDocument();
 
-    // Marcar individualmente el segundo aviso (sin navegar).
     fireEvent.click(screen.getByRole('button', { name: 'Marcar leída: Nueva reseña' }));
     await waitFor(() =>
       expect(
-        within(menu).getByRole('link', { name: 'Notificaciones, 1 notificación sin leer' }),
-      ).toBeInTheDocument(),
+        screen.queryByRole('button', { name: 'Marcar leída: Nueva reseña' }),
+      ).not.toBeInTheDocument(),
+    );
+    fireEvent.click(within(menu).getByRole('link', { name: 'Resumen' }));
+    fireEvent.click(
+      await screen.findByRole('link', { name: 'Notificaciones, 1 notificación sin leer' }),
     );
 
-    // Marcar todas como leídas baja el contador a 0.
-    fireEvent.click(screen.getByRole('button', { name: 'Marcar todas como leídas' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Marcar todas como leídas' }));
     await waitFor(() =>
-      expect(within(menu).getByRole('link', { name: 'Notificaciones' })).toBeInTheDocument(),
+      expect(
+        screen.queryByRole('button', { name: 'Marcar todas como leídas' }),
+      ).not.toBeInTheDocument(),
     );
+    fireEvent.click(within(menu).getByRole('link', { name: 'Resumen' }));
+    const sinPendientes = await screen.findByRole('link', { name: 'Notificaciones' });
+    expect(sinPendientes.textContent).toBe('');
+    fireEvent.click(sinPendientes);
 
     // Tocar el aviso de bloqueo abre /horarios/cierres (O3).
-    fireEvent.click(screen.getByText('Bloqueo por aprobar'));
+    fireEvent.click(await screen.findByText('Bloqueo por aprobar'));
     await waitFor(() => expect(rutaActual(enrutador)).toBe('/horarios/cierres'));
   });
 
-  it('en movil muestra la campana con contador en la cabecera fija', async () => {
-    simularAncho(400);
+  it.each([800, 400])('a %i px agrupa notificaciones y apariencia en Resumen', async (ancho) => {
+    simularAncho(ancho);
     const api = conSesionGuardada(perfilCon([BARBERIA_1]));
     api.responder(`GET /barberias/${BARBERIA_1.barberia.id}/notificaciones`, () =>
       json({ datos: [], meta: { limite: 1, siguienteCursor: null, noLeidas: 4 } }),
@@ -371,6 +381,12 @@ describe('T10.46 (PNL-01, AUT-09, D-84): campana, bandeja, marcar leidas y cambi
     });
     expect(campana).toHaveAttribute('href', '/notificaciones');
     expect(campana).toHaveTextContent('4');
+    const encabezado = screen.getByRole('heading', { level: 1 }).closest('header');
+    expect(encabezado).toContainElement(campana);
+    expect(encabezado).toContainElement(
+      screen.getByRole('button', { name: 'Apariencia, Sistema' }),
+    );
+    expect(screen.getAllByRole('link', { name: /Notificaciones/ })).toHaveLength(1);
   });
 
   it('AUT-09: cambiar de barberia activa cambia de inmediato la bandeja y el contador', async () => {
@@ -423,8 +439,9 @@ describe('T10.46 (PNL-01, AUT-09, D-84): campana, bandeja, marcar leidas y cambi
     expect(await screen.findByText('Aviso de Barba Negra')).toBeInTheDocument();
     expect(screen.queryByText('Aviso de Corte Fino')).not.toBeInTheDocument();
     const menu = screen.getByRole('navigation', { name: 'Menú del panel' });
+    fireEvent.click(within(menu).getByRole('link', { name: 'Resumen' }));
     expect(
-      await within(menu).findByRole('link', { name: 'Notificaciones, 3 notificaciones sin leer' }),
+      await screen.findByRole('link', { name: 'Notificaciones, 3 notificaciones sin leer' }),
     ).toBeInTheDocument();
   });
 
