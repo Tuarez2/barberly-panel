@@ -34,6 +34,7 @@ import { GestionServicioNuevo } from '@/pantallas/gestion-servicio-nuevo';
 import { GestionServicios } from '@/pantallas/gestion-servicios';
 import { NoEncontrada } from '@/pantallas/no-encontrada';
 import { Notificaciones } from '@/pantallas/notificaciones';
+import { ParaBarberias } from '@/pantallas/para-barberias';
 import { IniciarSesion } from '@/pantallas/iniciar-sesion';
 import { Configurar } from '@/pantallas/configurar';
 import { EliminarCuenta, Privacidad, Terminos } from '@/pantallas/paginas-legales';
@@ -95,6 +96,7 @@ export const rutas: RouteObject[] = [
   { path: '/terminos', Component: Terminos },
   { path: '/privacidad', Component: Privacidad },
   { path: '/eliminar-cuenta', Component: EliminarCuenta },
+  { path: '/para-barberias', Component: ParaBarberias },
   { path: '/accion-cuenta', Component: AccionCuenta },
   { path: '/b/:barberiaId', Component: EnlaceBarberia },
   {

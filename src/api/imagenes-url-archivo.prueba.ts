@@ -76,10 +76,13 @@ function extraerExpresionesSrc(codigo: string): string[] {
 function hallazgosSinUrlArchivo(ruta: string, codigo: string): string[] {
   const hallazgos: string[] = [];
   for (const expr of extraerExpresionesSrc(codigo)) {
-    const portadaDelPanel =
-      ruta === '../componentes/marco-acceso.tsx' &&
+    const portadaLocal =
+      (ruta === '../componentes/marco-acceso.tsx' || ruta === '../pantallas/para-barberias.tsx') &&
       expr === '`${import.meta.env.BASE_URL}foto-portada.webp`';
-    if (!portadaDelPanel && !/\burlArchivo\s*\(/.test(expr)) {
+    const capturasLocales =
+      ruta === '../pantallas/para-barberias.tsx' &&
+      expr === '`${import.meta.env.BASE_URL}imagenes-comerciales/${vista.imagen}`';
+    if (!portadaLocal && !capturasLocales && !/\burlArchivo\s*\(/.test(expr)) {
       hallazgos.push(`${ruta}: <img src={${expr}}> no pasa por urlArchivo(...)`);
     }
   }
