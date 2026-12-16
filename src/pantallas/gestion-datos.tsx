@@ -17,7 +17,12 @@ import {
   sugerirDescripcionBarberia,
 } from '@/api/barberias';
 import { ErrorApi, urlArchivo } from '@/api/cliente';
-import { type DetalleBarberia, esquemaRegistroBarberia } from '@/api/contrato';
+import {
+  camposRedesSocialesVacios,
+  type DetalleBarberia,
+  esquemaRedesSociales,
+  esquemaRegistroBarberia,
+} from '@/api/contrato';
 import { useBarberiaGestion } from '@/api/gestion';
 import { invalidarPanel } from '@/api/panel';
 import { AvisoError } from '@/componentes/aviso-error';
@@ -27,6 +32,7 @@ import { CampoAreaTexto } from '@/componentes/campo-area-texto';
 import { CampoTexto } from '@/componentes/campo-texto';
 import { EstadoError } from '@/componentes/estado-error';
 import { GuardadoFormulario } from '@/componentes/guardado-formulario';
+import { CamposRedesSociales } from '@/componentes/campos-redes-sociales';
 import { Pagina } from '@/componentes/pagina';
 import { SelectorUbicacion, type Ubicacion } from '@/componentes/selector-ubicacion';
 import { TarjetaQrBarberia } from '@/componentes/tarjeta-qr-barberia';
@@ -48,15 +54,16 @@ import { Skeleton } from '@/componentes/ui/skeleton';
 import { useSesion } from '@/sesion/proveedor-sesion';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
+import { textosRedesSociales } from '@/textos/redes-sociales';
 import { erroresPorCampo, mensajeDeError } from '@/textos/errores';
 import { cn } from '@/utilidades/cn';
 import { formatearTelefono } from '@/utilidades/telefono';
 
 const t = textos.datosBarberia;
 
-// Mismas reglas que POST /barberias; aqui se envian los cuatro campos.
-type Entrada = z.input<typeof esquemaRegistroBarberia>;
-type Salida = z.output<typeof esquemaRegistroBarberia>;
+const esquemaFormulario = esquemaRegistroBarberia.extend({ redesSociales: esquemaRedesSociales });
+type Entrada = z.input<typeof esquemaFormulario>;
+type Salida = z.output<typeof esquemaFormulario>;
 
 const CAMPOS = ['nombre', 'descripcion', 'direccion', 'telefono'] as const;
 const ID_FORMULARIO = 'formulario-barberia';
@@ -67,6 +74,7 @@ function valoresIniciales(barberia: DetalleBarberia): Entrada {
     descripcion: barberia.descripcion ?? '',
     direccion: barberia.direccion,
     telefono: barberia.telefono,
+    redesSociales: { ...camposRedesSocialesVacios, ...barberia.redesSociales },
   };
 }
 
@@ -271,7 +279,7 @@ function ContenidoBarberia({ barberia }: { barberia: DetalleBarberia }) {
     if (sinCambios) setUbicacion(nuevaBase);
   }
   const formulario = useForm<Entrada, unknown, Salida>({
-    resolver: zodResolver(esquemaRegistroBarberia),
+    resolver: zodResolver(esquemaFormulario),
     defaultValues: valoresIniciales(barberia),
   });
   const [avisoSugerencia, setAvisoSugerencia] = useState<string | null>(null);
@@ -294,13 +302,14 @@ function ContenidoBarberia({ barberia }: { barberia: DetalleBarberia }) {
   const mutacion = useMutation({
     // La descripcion vacia sale null del esquema; la API la borra con ''.
     // D-58: latitud y longitud viajan juntas, y solo si el pin cambio.
-    mutationFn: ({ descripcion, ...datos }: Salida) => {
+    mutationFn: ({ descripcion, redesSociales, ...datos }: Salida) => {
       const original = ubicacionDe(barberia);
       const cambio =
         ubicacion?.latitud !== original?.latitud || ubicacion?.longitud !== original?.longitud;
       return editarBarberia(barberia.id, {
         ...datos,
         descripcion: descripcion ?? '',
+        ...(formulario.formState.dirtyFields.redesSociales ? { redesSociales } : {}),
         ...(cambio
           ? { latitud: ubicacion?.latitud ?? null, longitud: ubicacion?.longitud ?? null }
           : {}),
@@ -308,14 +317,31 @@ function ContenidoBarberia({ barberia }: { barberia: DetalleBarberia }) {
     },
     onSuccess: async (editada) => {
       const { nombre, descripcion, direccion, telefono, urlPortada, latitud, longitud } = editada;
+      const redesSociales = editada.redesSociales ?? barberia.redesSociales ?? {};
       clienteConsultas.setQueryData<DetalleBarberia>(claveBarberia(barberia.id), (actual) =>
         actual
-          ? { ...actual, nombre, descripcion, direccion, telefono, urlPortada, latitud, longitud }
+          ? {
+              ...actual,
+              nombre,
+              descripcion,
+              direccion,
+              telefono,
+              urlPortada,
+              latitud,
+              longitud,
+              redesSociales,
+            }
           : actual,
       );
       void invalidarPanel(clienteConsultas, barberia.id);
       setUbicacion(ubicacionDe({ latitud, longitud }));
-      formulario.reset({ nombre, descripcion: descripcion ?? '', direccion, telefono });
+      formulario.reset({
+        nombre,
+        descripcion: descripcion ?? '',
+        direccion,
+        telefono,
+        redesSociales: { ...camposRedesSocialesVacios, ...redesSociales },
+      });
       avisarExito(t.guardado);
       // El nombre tambien sale en GET /usuarios/yo (menu y conmutador); si falla, el
       // formulario ya muestra los datos guardados.
@@ -406,6 +432,18 @@ function ContenidoBarberia({ barberia }: { barberia: DetalleBarberia }) {
                     type="tel"
                     autoComplete="tel"
                   />
+                </CardContent>
+              </Card>
+
+              <Card className="min-w-0">
+                <CardContent className="grid gap-4">
+                  <div>
+                    <h2 className="subtitulo text-tinta">{textosRedesSociales.titulo}</h2>
+                    <p className="texto-chico text-texto-secundario">
+                      {textosRedesSociales.descripcion}
+                    </p>
+                  </div>
+                  <CamposRedesSociales control={formulario.control} />
                 </CardContent>
               </Card>
 
