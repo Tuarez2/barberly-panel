@@ -3,9 +3,10 @@
 // eliminación de cuenta con reautenticación.
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
-import { ImageUp, Trash2, User } from 'lucide-react';
+import { ImageUp, Share2, Trash2, User } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { Link } from 'react-router';
 import type { z } from 'zod';
 
 import { ErrorApi, urlArchivo } from '@/api/cliente';
@@ -35,6 +36,7 @@ import { useSesion } from '@/sesion/proveedor-sesion';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { erroresPorCampo, mensajeDeError } from '@/textos/errores';
+import { textosRedesSociales } from '@/textos/redes-sociales';
 import { cn } from '@/utilidades/cn';
 
 import { SeccionCambiarClave } from './editar-perfil-clave';
@@ -259,6 +261,21 @@ export function EditarPerfil() {
               </div>
             </form>
           </Form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="subtitulo text-tinta">{textosRedesSociales.propietario}</h2>
+            <p className="texto-chico text-texto-secundario">{textosRedesSociales.descripcion}</p>
+          </div>
+          <Button asChild variant="outline">
+            <Link to="/perfil/redes">
+              <Share2 aria-hidden="true" />
+              {textosRedesSociales.titulo}
+            </Link>
+          </Button>
         </CardContent>
       </Card>
 

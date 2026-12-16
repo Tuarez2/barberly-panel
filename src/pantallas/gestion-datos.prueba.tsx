@@ -142,6 +142,23 @@ describe('Datos de la barberia (ADM-01)', () => {
     expect(api.solicitudes('GET /usuarios/yo')).toHaveLength(2);
   });
 
+  it('reemplaza las redes de la barbería y permite borrar un enlace (T10.55)', async () => {
+    const redesSociales = { instagram: 'https://instagram.com/cortefino' };
+    const { api } = await abrir(detalleBarberia({ redesSociales }));
+    api.responder(PATCH_BARBERIA, () => {
+      api.responder(GET_BARBERIA, () => json({ datos: detalleBarberia() }));
+      return json({ datos: { ...barberiaEditada(), redesSociales: {} } });
+    });
+
+    expect(screen.getByLabelText('Instagram')).toHaveValue(redesSociales.instagram);
+    escribir('Instagram', '');
+    guardar();
+    await screen.findByText('Los datos de tu barbería se actualizaron.');
+    expect(api.solicitudes(PATCH_BARBERIA)[0]?.cuerpo).toMatchObject({ redesSociales: {} });
+    expect(screen.getByLabelText('Instagram')).toHaveValue('');
+    expect(screen.queryByRole('region', { name: 'Tienes cambios sin guardar' })).toBeNull();
+  });
+
   it('ADM-01, D-58: sin pin muestra Sin ubicacion, la atribucion de OpenStreetMap y no envia coordenadas', async () => {
     const { api } = await abrir();
     api.responder(PATCH_BARBERIA, () => json({ datos: barberiaEditada() }));
