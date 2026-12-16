@@ -3,6 +3,7 @@ import { Navigate, type RouteObject } from 'react-router';
 
 import { Redireccion } from '@/componentes/redireccion';
 import { textos } from '@/textos';
+import { textosRedesSociales } from '@/textos/redes-sociales';
 
 import { MarcoPanel } from '@/componentes/marco-panel';
 import { AccionCuenta } from '@/pantallas/accion-cuenta';
@@ -15,6 +16,7 @@ import { ClientesInactivos } from '@/pantallas/clientes-inactivos';
 import { CompletarPerfil } from '@/pantallas/completar-perfil';
 import { Devoluciones } from '@/pantallas/devoluciones';
 import { EditarPerfil } from '@/pantallas/editar-perfil';
+import { EditarRedesPropietario } from '@/pantallas/editar-redes-propietario';
 import { ElegirBarberia } from '@/pantallas/elegir-barberia';
 import { EnlaceBarberia } from '@/pantallas/enlace-barberia';
 import { EstadisticasPantalla } from '@/pantallas/estadisticas';
@@ -233,6 +235,11 @@ export const rutas: RouteObject[] = [
               },
               { path: '/reglas', Component: Reglas, handle: migas(m.reglas) },
               { path: '/perfil', Component: EditarPerfil, handle: migas(m.perfil) },
+              {
+                path: '/perfil/redes',
+                Component: EditarRedesPropietario,
+                handle: migas(m.perfil, '/perfil', textosRedesSociales.titulo),
+              },
               { path: '*', Component: NoEncontrada },
             ],
           },
