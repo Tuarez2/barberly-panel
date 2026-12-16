@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { Link } from 'react-router';
 
 import { DemoReserva } from '@/componentes/pagina-comercial/demo-reserva';
+import { RedesOficialesBarlis } from '@/componentes/redes-oficiales-barlis';
 import { Button } from '@/componentes/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/componentes/ui/tabs';
 import { WordmarkBarlis } from '@/componentes/wordmark-barlis';
@@ -77,6 +78,7 @@ export function ParaBarberias() {
           <a className="comercial-marca" href="#inicio">
             <WordmarkBarlis className="h-10" />
           </a>
+          <RedesOficialesBarlis />
           <div>
             <Link to="/terminos">{t.cierre.terminos}</Link>
             <Link to="/privacidad">{t.cierre.privacidad}</Link>

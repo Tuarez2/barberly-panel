@@ -27,13 +27,15 @@ import { textosRedesSociales as t } from '@/textos/redes-sociales';
 
 const esquemaFormulario = z.object({ redesSociales: esquemaRedesSociales, publicar: z.boolean() });
 const rutaRedes = (barberiaId: string) => `/barberias/${encodeURIComponent(barberiaId)}/mis-redes`;
-const claveMisRedes = (barberiaId: string) => [...claveBarberia(barberiaId), 'mis-redes'] as const;
+const claveMisRedes = (barberiaId: string, membresiaId: string) =>
+  [...claveBarberia(barberiaId), 'mis-redes', membresiaId] as const;
 
 export function EditarRedesPropietario() {
   const { barberiaId, membresia } = useBarberiaActiva();
+  const membresiaId = membresia?.id ?? '';
   const consulta = useQuery({
-    queryKey: claveMisRedes(barberiaId ?? ''),
-    enabled: barberiaId !== null,
+    queryKey: claveMisRedes(barberiaId ?? '', membresiaId),
+    enabled: Boolean(barberiaId && membresiaId),
     queryFn: async ({ signal }) =>
       esquemaRespuestaMisRedes.parse(
         await pedir(rutaRedes(barberiaId ?? ''), { autenticado: true, senal: signal }),
@@ -48,10 +50,11 @@ export function EditarRedesPropietario() {
           textoReintentar={t.reintentar}
           alReintentar={() => void consulta.refetch()}
         />
-      ) : consulta.data && barberiaId ? (
+      ) : consulta.data && barberiaId && membresiaId ? (
         <FormularioPropietario
-          key={barberiaId}
+          key={membresiaId}
           barberiaId={barberiaId}
+          membresiaId={membresiaId}
           datos={consulta.data}
           nombreBarberia={membresia?.barberia.nombre ?? ''}
         />
@@ -66,10 +69,12 @@ export function EditarRedesPropietario() {
 
 function FormularioPropietario({
   barberiaId,
+  membresiaId,
   datos,
   nombreBarberia,
 }: {
   barberiaId: string;
+  membresiaId: string;
   datos: MisRedes;
   nombreBarberia: string;
 }) {
@@ -95,7 +100,7 @@ function FormularioPropietario({
         redesSociales: { ...camposRedesSocialesVacios, ...guardadas.enlaces },
         publicar: guardadas.publicar,
       });
-      cliente.setQueryData(claveMisRedes(barberiaId), guardadas);
+      cliente.setQueryData(claveMisRedes(barberiaId, membresiaId), guardadas);
       void cliente.invalidateQueries({ queryKey: claveBarberia(barberiaId), exact: true });
       avisarExito(t.guardadas);
     },

@@ -1,8 +1,13 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { rutas } from '@/rutas';
+
+const { redesOficialesBarlis } = vi.hoisted(() => ({
+  redesOficialesBarlis: {} as { instagram?: string },
+}));
+vi.mock('@/configuracion/redes-barlis', () => ({ redesOficialesBarlis }));
 
 function abrirPagina() {
   const router = createMemoryRouter(rutas, { initialEntries: ['/para-barberias'] });
@@ -25,6 +30,23 @@ describe('T7.9 · Página comercial pública', () => {
       expect(enlace).toHaveAttribute('href', '/registro');
     }
     expect(screen.getByRole('link', { name: 'Ver demo' })).toHaveAttribute('href', '#demo');
+    expect(screen.queryByRole('navigation', { name: 'Sigue a Barlis' })).toBeNull();
+  });
+
+  it('muestra en el pie solo los enlaces oficiales configurados (T10.55)', () => {
+    redesOficialesBarlis.instagram = 'https://instagram.com/barlis.ejemplo';
+    try {
+      abrirPagina();
+
+      const pie = screen.getByRole('contentinfo');
+      const redes = within(pie).getByRole('navigation', { name: 'Sigue a Barlis' });
+      const enlace = within(redes).getByRole('link', { name: 'Barlis en Instagram' });
+      expect(enlace).toHaveAttribute('href', redesOficialesBarlis.instagram);
+      expect(enlace).toHaveAttribute('rel', 'noopener noreferrer');
+      expect(within(redes).getAllByRole('link')).toHaveLength(1);
+    } finally {
+      delete redesOficialesBarlis.instagram;
+    }
   });
 
   it('refleja el servicio y la hora elegidos en el ticket y la agenda y permite repetir', () => {

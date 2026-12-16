@@ -592,6 +592,11 @@
   border-top: 1px solid var(--color-borde);
 }
 
+.comercial-pie > div {
+  flex-wrap: wrap;
+  padding-block: 0.5rem;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .comercial-turno-nuevo,
   .comercial-demo-ticket {
