@@ -587,6 +587,7 @@ export const textos = {
     cancelar: 'Cancelar cita',
     desde: (hora: string) => `Podrás completarla o marcarla como ausente desde las ${hora}.`,
     pendienteIniciada: 'Está pendiente: debe estar confirmada para completarla.',
+    citaTerminada: 'La cita ya terminó. Registra el servicio realizado al completarla.',
     ausenteHecho: 'Cita marcada como ausente',
     completadaHecha: 'Cita completada',
     canceladaHecha: 'Cita cancelada',

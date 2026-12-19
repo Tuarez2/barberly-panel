@@ -87,7 +87,7 @@ export function ContenidoCita({
   const cliente = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const ausente = useCambiarEstadoCita(barberiaId);
-  const acciones = accionesDe(cita.estado, cita.iniciaEn, zona);
+  const acciones = accionesDe(cita.estado, cita.iniciaEn, cita.terminaEn, zona);
   const horario = horarioDe(cita, zona);
   const nombre = cita.cliente.nombre ?? textos.agenda.sinNombre;
   const telefono = cita.cliente.telefono;

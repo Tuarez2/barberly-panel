@@ -231,4 +231,54 @@ describe('O6 — Cambiar servicio en el detalle de cita del panel (D-83)', () =>
 
     expect(await screen.findByText(/ya tiene una cita/)).toBeInTheDocument();
   });
+
+  it('D-105, RN-CS-A: el botón se ve hasta terminaEn y desde ese instante solo quedan Completar y Ausente', async () => {
+    const terminaEn = Date.parse('2026-12-08T15:30:00.000Z');
+
+    // Un milisegundo antes de terminar todavía se puede cambiar.
+    Settings.now = () => terminaEn - 1;
+    prepararApi(crearCita());
+    const antes = renderizarPanel(`/agenda/citas/${CITA_ID}?vista=dia&fecha=2026-12-08`);
+    expect(await screen.findByRole('button', { name: 'Cambiar servicio' })).toBeInTheDocument();
+    antes.unmount();
+
+    // En terminaEn exacto y después, no.
+    for (const ahora of [terminaEn, terminaEn + 3_600_000]) {
+      Settings.now = () => ahora;
+      prepararApi(crearCita());
+      const despues = renderizarPanel(`/agenda/citas/${CITA_ID}?vista=dia&fecha=2026-12-08`);
+      expect(await screen.findByRole('button', { name: 'Completar' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Marcar ausente' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Cambiar servicio' })).not.toBeInTheDocument();
+      despues.unmount();
+    }
+  });
+
+  it('D-105: si la API rechaza porque la cita ya terminó, explica que se registra al completarla', async () => {
+    Settings.now = () => Date.parse('2026-12-08T15:40:00.000Z');
+    const { api } = prepararApi(crearCita());
+    api.responder(`PATCH /citas/${CITA_ID}/servicio`, () => errorApi('TRANSICION_INVALIDA', 409));
+    renderizarPanel(`/agenda/citas/${CITA_ID}/cambiar-servicio?vista=dia&fecha=2026-12-08`);
+
+    fireEvent.click(await screen.findByRole('radio', { name: /Corte y barba/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar servicio' }));
+
+    expect(
+      await screen.findByText('La cita ya terminó. Registra el servicio realizado al completarla.'),
+    ).toBeInTheDocument();
+  });
+
+  it('D-105: TRANSICION_INVALIDA con la cita sin terminar mantiene el texto general', async () => {
+    const { api } = prepararApi(crearCita());
+    api.responder(`PATCH /citas/${CITA_ID}/servicio`, () => errorApi('TRANSICION_INVALIDA', 409));
+    renderizarPanel(`/agenda/citas/${CITA_ID}/cambiar-servicio?vista=dia&fecha=2026-12-08`);
+
+    fireEvent.click(await screen.findByRole('radio', { name: /Corte y barba/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar servicio' }));
+
+    expect(
+      await screen.findByText(/La cita cambió y ya no admite esta acción/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/La cita ya terminó/)).not.toBeInTheDocument();
+  });
 });

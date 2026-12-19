@@ -14,7 +14,7 @@ import { Button } from '@/componentes/ui/button';
 import { SheetDescription, SheetHeader, SheetTitle } from '@/componentes/ui/sheet';
 import { textos } from '@/textos';
 
-import { codigoError, horarioDe, textoError } from './cita-utilidades';
+import { codigoError, horarioDe, textoErrorCambioServicio } from './cita-utilidades';
 
 const t = textos.cita;
 
@@ -65,7 +65,7 @@ export function CambiarServicioCita({ cita, zona, barberiaId, alVolver }: Props)
           alVolver();
         },
         onError: (e) => {
-          setProblema(textoError(e));
+          setProblema(textoErrorCambioServicio(e, cita.terminaEn));
           if (codigoError(e) === 'TRANSICION_INVALIDA') void invalidarAgenda(cliente, barberiaId);
         },
       },
