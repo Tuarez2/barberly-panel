@@ -16,7 +16,7 @@ export const esCitaPersonal = (cita: DetalleCita): cita is CitaPersonal => 'clie
 export interface AccionesCita {
   cerrar: boolean; // Completar y Ausente
   reasignar: boolean;
-  cambiarServicio: boolean; // O6 (D-83): solo CONFIRMADA (antes de cerrar)
+  cambiarServicio: boolean; // O6 (D-83, D-105): solo CONFIRMADA y mientras ahora < terminaEn
   cancelar: boolean;
   aviso: string | null;
 }
@@ -24,6 +24,7 @@ export interface AccionesCita {
 export function accionesDe(
   estado: EstadoCita,
   iniciaEn: string,
+  terminaEn: string,
   zona: string,
   ahoraMs = DateTime.now().toMillis(),
 ): AccionesCita {
@@ -35,7 +36,7 @@ export function accionesDe(
   return {
     cerrar: estado === 'CONFIRMADA' && !futura,
     reasignar: activa && futura,
-    cambiarServicio: estado === 'CONFIRMADA',
+    cambiarServicio: estado === 'CONFIRMADA' && Date.parse(terminaEn) > ahoraMs,
     cancelar: activa && futura,
     aviso,
   };
@@ -56,6 +57,19 @@ export const codigoError = (error: unknown): string | null =>
 export function textoError(error: unknown): string {
   const codigo = codigoError(error);
   return (codigo && t.errores[codigo]) || t.errores.DEFECTO!;
+}
+
+// RN-CS-A (D-105): desde terminaEn la API rechaza el cambio de servicio con TRANSICION_INVALIDA. Si la
+// cita ya terminó, se explica eso; si no, el motivo es otro (cambió de estado) y vale el texto general.
+export function textoErrorCambioServicio(
+  error: unknown,
+  terminaEn: string,
+  ahoraMs = DateTime.now().toMillis(),
+): string {
+  if (codigoError(error) === 'TRANSICION_INVALIDA' && Date.parse(terminaEn) <= ahoraMs) {
+    return t.citaTerminada;
+  }
+  return textoError(error);
 }
 
 export const hrefTelefono = (telefono: string): string => `tel:${telefono.replace(/[^+\d]/g, '')}`;
