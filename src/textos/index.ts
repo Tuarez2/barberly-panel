@@ -582,6 +582,10 @@ export const textos = {
     motivoCancelacion: (motivo: string) => `Motivo de la cancelación: ${motivo}`,
     completar: 'Completar',
     ausente: 'Marcar ausente',
+    ausenteTitulo: '¿Marcar ausente?',
+    ausenteDescripcion: (cliente: string) =>
+      `Se registrará la ausencia de ${cliente}. La cita queda cerrada y no se puede deshacer.`,
+    marcandoAusente: 'Marcando…',
     reasignar: 'Reasignar a otro barbero',
     cambiarServicio: 'Cambiar servicio',
     cancelar: 'Cancelar cita',
