@@ -297,6 +297,90 @@ describe('Acciones según el estado (AGE-05, ADM-09, RN-16, RN-19)', () => {
   });
 });
 
+describe('Marcar ausente con confirmación (AGE-05, D-105, T10.100)', () => {
+  const abrirDialogo = async (sobre: Record<string, unknown> = {}) => {
+    const resultado = abrir(RUTA, { iniciaEn: PASADA, ...sobre });
+    const panel = await screen.findByRole('dialog');
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Marcar ausente' }));
+    const dialogo = await screen.findByRole('alertdialog', { name: '¿Marcar ausente?' });
+    return { ...resultado, dialogo };
+  };
+
+  it('abre un diálogo accesible que nombra al cliente y no envía nada todavía', async () => {
+    const { api, dialogo } = await abrirDialogo();
+
+    expect(dialogo).toHaveAccessibleDescription(/Se registrará la ausencia de Pablo Ruiz/);
+    // El foco va a la acción segura y el botón principal dice la acción, sin «Sí».
+    expect(within(dialogo).getByRole('button', { name: 'Volver' })).toHaveFocus();
+    const principal = within(dialogo).getByRole('button', { name: 'Marcar ausente' });
+    expect(principal).toBeEnabled();
+    // Tono normal: la ausencia no borra datos, así que no usa el rojo destructivo.
+    expect(principal).not.toHaveClass('bg-error');
+    expect(within(dialogo).queryByRole('button', { name: /^(Sí|Aceptar)/ })).toBeNull();
+    expect(api.solicitudes(`PATCH /citas/${CITA}/estado`)).toHaveLength(0);
+  });
+
+  it('Escape y Volver cierran sin enviar nada', async () => {
+    const { api, dialogo } = await abrirDialogo();
+
+    fireEvent.keyDown(dialogo, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+
+    const panel = screen.getByRole('dialog');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Marcar ausente' }));
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Volver' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(api.solicitudes(`PATCH /citas/${CITA}/estado`)).toHaveLength(0);
+  });
+
+  it('confirmar envía AUSENTE una sola vez aunque se toque dos veces, avisa y vuelve a la agenda', async () => {
+    const { api, dialogo, enrutador } = await abrirDialogo();
+    let terminar = () => {};
+    api.responder(
+      `PATCH /citas/${CITA}/estado`,
+      () =>
+        new Promise<Response>((resolver) => {
+          terminar = () => resolver(json({ datos: detalle({ estado: 'AUSENTE' }) }));
+        }),
+    );
+
+    const confirmar = within(dialogo).getByRole('button', { name: 'Marcar ausente' });
+    fireEvent.click(confirmar);
+    fireEvent.click(confirmar);
+    expect(await within(dialogo).findByRole('button', { name: 'Marcando…' })).toBeDisabled();
+    terminar();
+
+    expect(await screen.findByText('Cita marcada como ausente')).toBeInTheDocument();
+    expect(api.solicitudes(`PATCH /citas/${CITA}/estado`)).toHaveLength(1);
+    expect(api.solicitudes(`PATCH /citas/${CITA}/estado`)[0]?.cuerpo).toEqual({
+      estado: 'AUSENTE',
+    });
+    await waitFor(() => expect(enrutador.state.location.pathname).toBe('/agenda'));
+  });
+
+  it('si la API rechaza, el error se ve dentro del diálogo y se puede reintentar', async () => {
+    const { api, dialogo } = await abrirDialogo();
+    api.responder(
+      `PATCH /citas/${CITA}/estado`,
+      () => errorApi('TRANSICION_INVALIDA', 409),
+      () => json({ datos: detalle({ estado: 'AUSENTE' }) }),
+    );
+
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Marcar ausente' }));
+
+    expect(
+      await within(dialogo).findByText(/La cita cambió y ya no admite esta acción/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    const reintentar = within(dialogo).getByRole('button', { name: 'Marcar ausente' });
+    await waitFor(() => expect(reintentar).toBeEnabled());
+    fireEvent.click(reintentar);
+    expect(await screen.findByText('Cita marcada como ausente')).toBeInTheDocument();
+  });
+});
+
 describe('Reasignar (ADM-09, RN-PNL-B, D-64)', () => {
   const RUTA_REASIGNAR = `/agenda/citas/${CITA}/reasignar?vista=dia&fecha=2026-12-05`;
 

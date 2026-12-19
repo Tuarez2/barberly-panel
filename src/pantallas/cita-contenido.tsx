@@ -5,11 +5,10 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { invalidarAgenda, useCambiarEstadoCita } from '@/api/citas';
+import { invalidarAgenda } from '@/api/citas';
 import { useFichaEstilo } from '@/api/citas-detalle';
 import { urlArchivo } from '@/api/cliente';
 import type { CitaPersonal } from '@/api/contrato';
-import { avisarExito } from '@/componentes/avisos';
 import { MarcaClienteInsignia } from '@/componentes/marca-cliente';
 import { Button } from '@/componentes/ui/button';
 import { SheetDescription, SheetHeader, SheetTitle } from '@/componentes/ui/sheet';
@@ -18,6 +17,7 @@ import { aFechaHoraLocal } from '@/utilidades/zona-horaria';
 
 import { InsigniaEstado } from './agenda-estado';
 import { etiquetaFecha } from './agenda-utilidades';
+import { MarcarAusenteCita } from './cita-ausente';
 import { CancelarCita } from './cita-cancelar';
 import { CompletarCita } from './cita-completar';
 import { accionesDe, codigoError, hrefTelefono, horarioDe, textoError } from './cita-utilidades';
@@ -86,7 +86,6 @@ export function ContenidoCita({
 }: Props) {
   const cliente = useQueryClient();
   const [error, setError] = useState<string | null>(null);
-  const ausente = useCambiarEstadoCita(barberiaId);
   const acciones = accionesDe(cita.estado, cita.iniciaEn, cita.terminaEn, zona);
   const horario = horarioDe(cita, zona);
   const nombre = cita.cliente.nombre ?? textos.agenda.sinNombre;
@@ -99,20 +98,6 @@ export function ContenidoCita({
     setError(textoError(e));
     if (codigoError(e) === 'TRANSICION_INVALIDA') void invalidarAgenda(cliente, barberiaId);
   };
-
-  function marcarAusente() {
-    setError(null);
-    ausente.mutate(
-      { citaId: cita.id, entrada: { estado: 'AUSENTE' } },
-      {
-        onSuccess: () => {
-          avisarExito(t.ausenteHecho);
-          alCerrar();
-        },
-        onError: alFallar,
-      },
-    );
-  }
 
   return (
     <>
@@ -182,9 +167,12 @@ export function ContenidoCita({
                 alTerminar={alCerrar}
                 alFallar={alFallar}
               />
-              <Button variant="outline" disabled={ausente.isPending} onClick={marcarAusente}>
-                {t.ausente}
-              </Button>
+              <MarcarAusenteCita
+                barberiaId={barberiaId}
+                citaId={cita.id}
+                cliente={nombre}
+                alTerminar={alCerrar}
+              />
             </>
           ) : null}
           {acciones.cambiarServicio ? (
