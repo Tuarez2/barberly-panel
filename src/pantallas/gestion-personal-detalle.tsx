@@ -36,6 +36,7 @@ import { avisarExito } from '@/componentes/avisos';
 import { AyudaInfo } from '@/componentes/ayuda-info';
 import { CampoTexto } from '@/componentes/campo-texto';
 import { EstadoError } from '@/componentes/estado-error';
+import { TarjetaQrBarbero } from '@/componentes/tarjeta-qr-barbero';
 import { GuardadoFormulario } from '@/componentes/guardado-formulario';
 import { Pagina } from '@/componentes/pagina';
 import {
@@ -663,6 +664,13 @@ export function GestionPersonalDetalle() {
               </TabsList>
               <TabsContent value="perfil" className="grid gap-6">
                 <FotoBarbero barberiaId={barberiaId} barbero={elemento.barbero} />
+                {elemento.estado === 'ACTIVO' ? (
+                  <TarjetaQrBarbero
+                    barberiaId={barberiaId}
+                    perfilId={elemento.barbero.id}
+                    nombreBarbero={elemento.barbero.nombreVisible}
+                  />
+                ) : null}
                 {consultaServicios.isPending ? <Skeleton className="h-48 w-full" /> : null}
                 {consultaServicios.isError ? (
                   <EstadoError
