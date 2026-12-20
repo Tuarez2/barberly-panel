@@ -1,7 +1,7 @@
 // Personal e invitaciones del panel (T2.11, ADM-03, ADM-04, ADM-06, ADM-12, RN-23, RN-24, RN-25,
 // D-06, D-08, D-10, D-31, D-44, D-45, Hueco 9 de pantallas.md).
 import { fireEvent, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { ElementoPersonal, HorarioAtencion, ServicioGestion } from '@/api/contrato';
 import {
@@ -433,6 +433,48 @@ describe('Detalle de personal, servicios, foto y estado (ADM-03, ADM-04, ADM-12,
       'href',
       '/equipo/invitar',
     );
+  });
+});
+
+describe('Enlace para reservar del barbero en Personal (D-109, T10.114)', () => {
+  const BASE = 'https://reservas.barlis.test';
+
+  it('ADM-04: un barbero activo muestra su QR con ambos UUID y no consulta su perfil a la API', async () => {
+    vi.stubEnv('VITE_URL_BASE_PUBLICA', BASE);
+    const api = configurarBase();
+    renderizarPanel(`/equipo/${MEMBRESIA_CARLOS}`);
+
+    const tarjeta = await screen.findByRole('region', { name: 'Enlace para reservar' });
+    expect(within(tarjeta).getByTestId('enlace-publico-barbero')).toHaveTextContent(
+      `${BASE}/b/${ID}/barbero/${BARBERO_CARLOS}`,
+    );
+    expect(await within(tarjeta).findByRole('img', { name: /Carlos/ })).toBeInTheDocument();
+    expect(within(tarjeta).getByRole('button', { name: 'Copiar enlace' })).toBeEnabled();
+    expect(within(tarjeta).getByRole('button', { name: 'Descargar QR (PNG)' })).toBeEnabled();
+    expect(api.solicitudes(`GET /barberias/${ID}/barberos/${BARBERO_CARLOS}`)).toHaveLength(0);
+  });
+
+  it('un barbero inactivo, uno invitado y un propietario sin perfil no tienen la acción', async () => {
+    vi.stubEnv('VITE_URL_BASE_PUBLICA', BASE);
+    for (const membresiaId of [MEMBRESIA_MARIO, MEMBRESIA_DIEGO, MEMBRESIA_PROP]) {
+      configurarBase();
+      const vista = renderizarPanel(`/equipo/${membresiaId}`);
+      await screen.findByRole('region', { name: 'Estado de la membresía' });
+      expect(
+        screen.queryByRole('region', { name: 'Enlace para reservar' }),
+      ).not.toBeInTheDocument();
+      vista.unmount();
+    }
+  });
+
+  it('sin VITE_URL_BASE_PUBLICA avisa y deshabilita las acciones del enlace', async () => {
+    vi.stubEnv('VITE_URL_BASE_PUBLICA', '');
+    configurarBase();
+    renderizarPanel(`/equipo/${MEMBRESIA_CARLOS}`);
+
+    const tarjeta = await screen.findByRole('region', { name: 'Enlace para reservar' });
+    expect(within(tarjeta).getByRole('status')).toHaveTextContent('VITE_URL_BASE_PUBLICA');
+    expect(within(tarjeta).queryByRole('button')).not.toBeInTheDocument();
   });
 });
 

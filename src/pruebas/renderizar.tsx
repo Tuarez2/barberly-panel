@@ -17,7 +17,7 @@ export function renderizarPanel(ruta = '/') {
   const enrutador = createMemoryRouter(rutas, { initialEntries: [ruta] });
   const resultado = render(
     <QueryClientProvider client={clienteConsultas}>
-      <ProveedorSesion>
+      <ProveedorSesion rutaInicial={() => ruta}>
         <RouterProvider router={enrutador} />
         <Avisos />
       </ProveedorSesion>
