@@ -14,6 +14,7 @@ import { cerrarSesion, consultarPerfil } from '@/api/autenticacion';
 import { configurarCliente, renovarSesion } from '@/api/cliente';
 import type { DatosRenovacion, PerfilUsuario } from '@/api/contrato';
 
+import { esRutaPublicaSinApi } from './rutas-publicas';
 import { almacenSesion, type MetodoAcceso, renovarTokens } from './almacen-sesion';
 import { almacenBarberiaActiva } from './almacen-barberia-activa';
 
@@ -53,10 +54,24 @@ export const PLAZO_CIERRE_MS = 5_000;
 
 const ContextoSesion = createContext<Sesion | null>(null);
 
-export function ProveedorSesion({ children }: { children: ReactNode }) {
+function rutaDelNavegador(): string {
+  return window.location.pathname;
+}
+
+interface PropiedadesProveedor {
+  children: ReactNode;
+  // Ruta con la que se abrió el panel (solo las pruebas la cambian).
+  rutaInicial?: () => string;
+}
+
+export function ProveedorSesion({
+  children,
+  rutaInicial = rutaDelNavegador,
+}: PropiedadesProveedor) {
   const clienteConsultas = useQueryClient();
+  const [omitirRestauracion] = useState(() => esRutaPublicaSinApi(rutaInicial()));
   const [estado, setEstado] = useState<EstadoSesion>(() =>
-    almacenSesion.tokenRenovacion() ? 'cargando' : 'sin-sesion',
+    almacenSesion.tokenRenovacion() && !omitirRestauracion ? 'cargando' : 'sin-sesion',
   );
   const [errorInicio, setErrorInicio] = useState<unknown>(null);
   const [intento, setIntento] = useState(0);
@@ -100,6 +115,7 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
   // HU-AUT-02: con un token de renovacion guardado, al abrir el panel se renueva y sigue dentro.
   // Comparte la promesa del cliente: en StrictMode o con solicitudes en curso hay una sola.
   useEffect(() => {
+    if (omitirRestauracion) return;
     let activo = true;
     renovarSesion().then(
       (renovada) => {
@@ -117,7 +133,7 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
     return () => {
       activo = false;
     };
-  }, [intento, olvidarBarberia]);
+  }, [intento, olvidarBarberia, omitirRestauracion]);
 
   // AUT-08: las membresias deciden a donde entra.
   const consultaPerfil = useQuery({

@@ -7,6 +7,8 @@ interface ImportMetaEnv {
   readonly VITE_CORREO_PRIVACIDAD?: string;
   // Enlace opcional a Google Play mostrado en /b/:barberiaId (D-82).
   readonly VITE_URL_GOOGLE_PLAY?: string;
+  // Origen público del panel usado en los enlaces y QR de los barberos (D-109).
+  readonly VITE_URL_BASE_PUBLICA?: string;
 }
 
 interface ImportMeta {

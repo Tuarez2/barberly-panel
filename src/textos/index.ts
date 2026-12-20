@@ -824,6 +824,31 @@ export const textos = {
     enlaceInvalidoDescripcion:
       'Este enlace de barbería no es válido. Pide un código QR actualizado en el local.',
   },
+  // Enlace público del barbero (/b/:barberiaId/barbero/:perfilId, D-109, T10.114): sin datos del barbero.
+  paginaQrBarbero: {
+    descripcion:
+      'Abre la app de Barlis para ver el perfil de este barbero, elegir su servicio y reservar tu cita con él.',
+    ayuda:
+      'Si aún no tienes Barlis instalada en tu teléfono, descárgala desde Google Play y vuelve a abrir este enlace.',
+    enlaceInvalidoDescripcion:
+      'Este enlace de barbero no es válido. Pídele a tu barbero un código QR actualizado.',
+  },
+  // Enlace para reservar de un barbero en Personal (D-109, T10.114).
+  compartirBarbero: {
+    titulo: 'Enlace para reservar',
+    descripcion:
+      'Comparte este enlace o código QR para que tus clientes abran tu perfil en Barlis y reserven directo contigo.',
+    enlaceEtiqueta: 'Enlace del barbero',
+    copiar: 'Copiar enlace',
+    copiado: 'Enlace copiado',
+    errorCopiar: 'No pudimos copiar el enlace. Selecciónalo y cópialo manualmente.',
+    descargarQr: 'Descargar QR (PNG)',
+    descargandoQr: 'Generando PNG…',
+    errorQr: 'No pudimos generar el código QR. Inténtalo de nuevo.',
+    altQr: (nombre: string) => `Código QR para reservar con ${nombre}`,
+    sinConfiguracion:
+      'Falta configurar la dirección pública de Barlis (VITE_URL_BASE_PUBLICA). Hasta entonces no se puede compartir el enlace.',
+  },
   // Tablero para TV (/tablero, E4D.G, T10.33, D-57, D-82).
   tableroTv: {
     titulo: 'Turnos de hoy',

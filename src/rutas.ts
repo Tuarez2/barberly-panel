@@ -19,6 +19,7 @@ import { EditarPerfil } from '@/pantallas/editar-perfil';
 import { EditarRedesPropietario } from '@/pantallas/editar-redes-propietario';
 import { ElegirBarberia } from '@/pantallas/elegir-barberia';
 import { EnlaceBarberia } from '@/pantallas/enlace-barberia';
+import { EnlaceBarbero } from '@/pantallas/enlace-barbero';
 import { EstadisticasPantalla } from '@/pantallas/estadisticas';
 import { FichaCliente } from '@/pantallas/ficha-cliente';
 import { GestionDatos } from '@/pantallas/gestion-datos';
@@ -99,6 +100,7 @@ export const rutas: RouteObject[] = [
   { path: '/para-barberias', Component: ParaBarberias },
   { path: '/accion-cuenta', Component: AccionCuenta },
   { path: '/b/:barberiaId', Component: EnlaceBarberia },
+  { path: '/b/:barberiaId/barbero/:perfilId', Component: EnlaceBarbero },
   {
     Component: SoloSinSesion,
     children: [

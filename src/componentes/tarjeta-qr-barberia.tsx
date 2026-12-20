@@ -14,6 +14,7 @@ import { tipografia } from '@/tema';
 import { colores } from '@/tema/colores';
 import { textos } from '@/textos';
 import { cn } from '@/utilidades/cn';
+import { nombreArchivoQr } from '@/utilidades/enlace-qr';
 
 const t = textos.compartirBarberia;
 const TAMANO_VISTA_PREVIA = 256;
@@ -26,16 +27,6 @@ function urlPublicaBarberia(barberiaId: string, origen?: string): string {
     origen ??
     (typeof window !== 'undefined' && window.location.origin ? window.location.origin : '');
   return `${base.replace(/\/+$/, '')}/b/${encodeURIComponent(barberiaId)}`;
-}
-
-function nombreArchivoQr(nombreBarberia: string): string {
-  const limpio = nombreBarberia
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return `qr-barlis-${limpio || 'barberia'}.png`;
 }
 
 interface Props {
@@ -107,7 +98,7 @@ export function TarjetaQrBarberia({ barberiaId, nombreBarberia }: Props) {
       });
       const ancla = document.createElement('a');
       ancla.href = png;
-      ancla.download = nombreArchivoQr(nombreBarberia);
+      ancla.download = nombreArchivoQr(nombreBarberia, 'barberia');
       document.body.appendChild(ancla);
       ancla.click();
       ancla.remove();
