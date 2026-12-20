@@ -79,6 +79,15 @@ describe('T10.114 (D-109): página pública /b/:barberiaId/barbero/:perfilId', (
     expect(fetchEspia).not.toHaveBeenCalled();
   });
 
+  it('con la ruta en mayúsculas (/B/…) tampoco llama a la API aunque haya sesión guardada', async () => {
+    const api = conSesionGuardada(perfilCon([membresia('PROPIETARIO', 'Corte Fino', 1)]));
+
+    renderizarPanel(`/B/${BARBERIA}/barbero/${PERFIL}`);
+
+    expect(await screen.findByRole('link', { name: 'Abrir en la app' })).toBeInTheDocument();
+    expect(api.fetch).not.toHaveBeenCalled();
+  });
+
   it('la ruta de la barbería tampoco llama a la API con una sesión guardada', async () => {
     const api = conSesionGuardada(perfilCon([membresia('PROPIETARIO', 'Corte Fino', 1)]));
     renderizarPanel(`/b/${BARBERIA}`);
@@ -94,6 +103,7 @@ describe('T10.114 (D-109): origen público y enlace', () => {
   it('solo /b y sus subrutas omiten recuperar la sesión', () => {
     expect(esRutaPublicaSinApi(`/b/${BARBERIA}/barbero/${PERFIL}`)).toBe(true);
     expect(esRutaPublicaSinApi(`/b/${BARBERIA}`)).toBe(true);
+    expect(esRutaPublicaSinApi(`/B/${BARBERIA}/barbero/${PERFIL}`)).toBe(true);
     expect(esRutaPublicaSinApi('/barberia')).toBe(false);
     expect(esRutaPublicaSinApi('/equipo')).toBe(false);
     expect(esRutaPublicaSinApi('/')).toBe(false);
@@ -156,7 +166,7 @@ describe('T10.114 (D-109): TarjetaQrBarbero', () => {
     expect(fetchEspia).not.toHaveBeenCalled();
   });
 
-  it('el QR generado de verdad codifica el enlace del barbero', async () => {
+  it('el QR se genera con el enlace del barbero y entrega una imagen PNG', async () => {
     vi.stubEnv('VITE_URL_BASE_PUBLICA', ORIGEN);
     const generar = vi.spyOn(QRCode, 'toDataURL');
     montar();
