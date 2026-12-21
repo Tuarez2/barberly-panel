@@ -3,12 +3,14 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { Settings } from 'luxon';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { ErrorApi } from '@/api/cliente';
 import { etiquetaAriaDia } from '@/componentes/selector-fecha';
 import { errorApi, json } from '@/pruebas/api-falsa';
 import { renderizarPanel, rutaActual } from '@/pruebas/renderizar';
+import { mensajeDeError } from '@/textos/errores';
 
 import { GET_BLOQUEOS, ID, LUIS, pagina, preparar } from './cierres.apoyo-prueba';
-import { resolverCierre } from './cierres-utilidades';
+import { etiquetaCierre, resolverCierre } from './cierres-utilidades';
 
 const POST_BLOQUEOS = `POST /barberias/${ID}/bloqueos`;
 const CITA_A = '6f1c2a40-0000-4000-8000-000000000b01';
@@ -403,5 +405,205 @@ describe('Choque con citas (HORARIO_OCUPADO, D-42)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(api.fetch.mock.calls.filter(([, init]) => init?.method === 'PATCH')).toHaveLength(0);
     expect(cuerpos(api)).toHaveLength(1);
+  });
+});
+
+describe('T10.141: etiquetas, «Todo el día» desde hoy, BLOQUEO_REPETIDO y citas iniciadas', () => {
+  it('etiquetaCierre formatea varios días desde una hora y mismo día hasta medianoche en la zona de la barbería', () => {
+    Settings.defaultZone = 'Asia/Tokyo';
+    expect(
+      etiquetaCierre('2026-12-23T19:15:00Z', '2026-12-28T05:00:00Z', 'America/Guayaquil'),
+    ).toBe('Mié 23 dic 14:15 – Dom 27 dic');
+    expect(
+      etiquetaCierre('2026-12-04T17:00:00Z', '2026-12-05T05:00:00Z', 'America/Guayaquil'),
+    ).toBe('Vie 4 dic · 12:00 a 24:00');
+    expect(
+      etiquetaCierre('2026-12-28T05:00:00Z', '2027-01-04T05:00:00Z', 'America/Guayaquil'),
+    ).toBe('Lun 28 dic – Dom 3 ene · Todo el día');
+    expect(
+      etiquetaCierre('2026-12-05T14:00:00Z', '2026-12-06T14:00:00Z', 'America/Guayaquil'),
+    ).toBe('Sáb 5 dic 09:00 – Dom 6 dic 09:00');
+  });
+
+  it('«Todo el día» empezando hoy arranca en el próximo cuarto de hora local (un día y varios días, navegador en Asia/Tokyo)', async () => {
+    Settings.defaultZone = 'Asia/Tokyo';
+    // 14:02 del 5 de diciembre en Guayaquil (UTC-5) → 04:02 del 6 de diciembre en Tokyo.
+    Settings.now = () => Date.parse('2026-12-05T19:02:00Z');
+    const { api } = await abrir();
+    expect(
+      screen.getByText(
+        'Para hoy, empieza a las 14:15 (próximo cuarto de hora) hasta el final del último día.',
+      ),
+    ).toBeInTheDocument();
+    guardar();
+
+    await waitFor(() => expect(cuerpos(api)).toHaveLength(1));
+    expect(cuerpos(api)[0]).toEqual({
+      iniciaEn: '2026-12-05T19:15:00Z',
+      terminaEn: '2026-12-06T05:00:00Z',
+    });
+
+    // Varios días empezando hoy (5 al 7 de diciembre): inicia a las 14:15 y termina el 8 a las 00:00.
+    const segundo = await abrir();
+    elegirFecha('Hasta', '2026-12-07');
+    guardar();
+    await waitFor(() => expect(cuerpos(segundo.api)).toHaveLength(1));
+    expect(cuerpos(segundo.api)[0]).toEqual({
+      iniciaEn: '2026-12-05T19:15:00Z',
+      terminaEn: '2026-12-08T05:00:00Z',
+    });
+  });
+
+  it('«Todo el día» empezando hoy tras las 23:45 locales muestra error y no llama a la API', async () => {
+    Settings.defaultZone = 'Asia/Tokyo';
+    // 23:50 del 5 de diciembre en Guayaquil (UTC-5).
+    Settings.now = () => Date.parse('2026-12-06T04:50:00Z');
+    const { api } = await abrir();
+    guardar();
+
+    expect(
+      await screen.findByText('Ya no queda tiempo disponible hoy. Elige desde mañana.'),
+    ).toBeInTheDocument();
+    expect(cuerpos(api)).toHaveLength(0);
+  });
+
+  it('409 BLOQUEO_REPETIDO al crear muestra su texto propio y no abre el diálogo de citas en conflicto', async () => {
+    expect(mensajeDeError(new ErrorApi('BLOQUEO_REPETIDO', 409, 'repetido'))).toBe(
+      'Ya existe un bloqueo que cubre ese horario.',
+    );
+    const { api } = await abrir();
+    api.responder(POST_BLOQUEOS, () => errorApi('BLOQUEO_REPETIDO', 409));
+    elegirFecha('Desde', '2026-12-25');
+    elegirFecha('Hasta', '2026-12-25');
+    guardar();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Ya existe un bloqueo que cubre ese horario.',
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('choque con cita iniciada en «Todo el día» desde hoy: propone empezar después y recalcula el reloj al confirmar', async () => {
+    Settings.defaultZone = 'Asia/Tokyo';
+    // 14:02 en Guayaquil (UTC-5).
+    Settings.now = () => Date.parse('2026-12-05T19:02:00Z');
+    const { api, enrutador } = await abrir();
+    api.responder(
+      POST_BLOQUEOS,
+      () =>
+        errorApi('HORARIO_OCUPADO', 409, [
+          // 14:00 a 14:30 en Guayaquil (ya empezó).
+          { id: CITA_A, iniciaEn: '2026-12-05T19:00:00Z', terminaEn: '2026-12-05T19:30:00Z' },
+        ]),
+      () => json({ datos: CREADO }, 201),
+    );
+    api.responder(`GET /citas/${CITA_A}`, () => detalleCita(CITA_A, 'Ana Paz', 'Corte clásico'));
+    guardar();
+
+    const dialogo = await screen.findByRole('dialog', { name: 'Hay citas en ese horario' });
+    expect(within(dialogo).getByText('La cita de las 14:00 ya empezó.')).toBeInTheDocument();
+    expect(
+      within(dialogo).getByText(
+        'Puedes empezar el cierre a las 14:30, al terminar las citas en curso.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialogo).getByText('Ya empezó, no se puede cancelar')).toBeInTheDocument();
+    expect(within(dialogo).queryByRole('button', { name: /Cancelar/ })).not.toBeInTheDocument();
+    // No reintenta hasta que el propietario confirme.
+    expect(cuerpos(api)).toHaveLength(1);
+
+    // El reloj avanza a las 14:32 antes de confirmar: recalcula al próximo cuarto de hora (14:45).
+    Settings.now = () => Date.parse('2026-12-05T19:32:00Z');
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Empezar a las 14:30' }));
+
+    await waitFor(() => expect(cuerpos(api)).toHaveLength(2));
+    expect(api.solicitudes(`PATCH /citas/${CITA_A}/cancelar`)).toHaveLength(0);
+    expect(cuerpos(api)[1]).toEqual({
+      iniciaEn: '2026-12-05T19:45:00Z',
+      terminaEn: '2026-12-06T05:00:00Z',
+    });
+    await waitFor(() => expect(rutaActual(enrutador)).toBe('/horarios/cierres'));
+  });
+
+  it('choque mezclado (iniciada y futura) en «Todo el día» desde hoy: cancela solo la futura y empieza tras la iniciada', async () => {
+    Settings.defaultZone = 'Asia/Tokyo';
+    // 14:02 en Guayaquil (UTC-5).
+    Settings.now = () => Date.parse('2026-12-05T19:02:00Z');
+    const { api, enrutador } = await abrir();
+    api.responder(
+      POST_BLOQUEOS,
+      () =>
+        errorApi('HORARIO_OCUPADO', 409, [
+          // 14:00 a 14:30 (iniciada) y 16:00 a 16:30 (futura).
+          { id: CITA_A, iniciaEn: '2026-12-05T19:00:00Z', terminaEn: '2026-12-05T19:30:00Z' },
+          { id: CITA_B, iniciaEn: '2026-12-05T21:00:00Z', terminaEn: '2026-12-05T21:30:00Z' },
+        ]),
+      () => json({ datos: CREADO }, 201),
+    );
+    api.responder(`GET /citas/${CITA_A}`, () => detalleCita(CITA_A, 'Ana Paz', 'Corte clásico'));
+    api.responder(`GET /citas/${CITA_B}`, () => detalleCita(CITA_B, 'Beto Mora', 'Barba'));
+    api.responder(`PATCH /citas/${CITA_B}/cancelar`, () => json({ datos: {} }));
+    guardar();
+
+    const dialogo = await screen.findByRole('dialog', { name: 'Hay citas en ese horario' });
+    expect(within(dialogo).getByText('La cita de las 14:00 ya empezó.')).toBeInTheDocument();
+    expect(within(dialogo).getByText('Ya empezó, no se puede cancelar')).toBeInTheDocument();
+    expect(
+      within(dialogo).queryByRole('button', { name: /Cancelar estas 2 citas/ }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(
+      within(dialogo).getByRole('button', { name: 'Cancelar esta cita y empezar a las 14:30' }),
+    );
+    const confirmar = await screen.findByRole('alertdialog');
+    expect(within(confirmar).getByText('¿Cancelar esta cita?')).toBeInTheDocument();
+    fireEvent.change(within(confirmar).getByLabelText('Motivo de la cancelación'), {
+      target: { value: 'Emergencia en el local' },
+    });
+    fireEvent.click(within(confirmar).getByRole('button', { name: 'Sí, cancelar' }));
+
+    await waitFor(() => expect(cuerpos(api)).toHaveLength(2));
+    expect(api.solicitudes(`PATCH /citas/${CITA_A}/cancelar`)).toHaveLength(0);
+    expect(api.solicitudes(`PATCH /citas/${CITA_B}/cancelar`)).toHaveLength(1);
+    expect(cuerpos(api)[1]).toEqual({
+      iniciaEn: '2026-12-05T19:30:00Z',
+      terminaEn: '2026-12-06T05:00:00Z',
+    });
+    await waitFor(() => expect(rutaActual(enrutador)).toBe('/horarios/cierres'));
+    expect(await screen.findByText('Cancelamos 1 cita y guardamos el cierre.')).toBeInTheDocument();
+  });
+
+  it('choque con cita iniciada en horas manuales: marca la cita, pide inicio posterior y no ofrece cancelarla', async () => {
+    Settings.defaultZone = 'Asia/Tokyo';
+    // 14:02 en Guayaquil (UTC-5).
+    Settings.now = () => Date.parse('2026-12-05T19:02:00Z');
+    const { api } = await abrir();
+    api.responder(POST_BLOQUEOS, () =>
+      errorApi('HORARIO_OCUPADO', 409, [
+        { id: CITA_A, iniciaEn: '2026-12-05T19:00:00Z', terminaEn: '2026-12-05T19:30:00Z' },
+        { id: CITA_B, iniciaEn: '2026-12-05T21:00:00Z', terminaEn: '2026-12-05T21:30:00Z' },
+      ]),
+    );
+    api.responder(`GET /citas/${CITA_A}`, () => detalleCita(CITA_A, 'Ana Paz', 'Corte clásico'));
+    api.responder(`GET /citas/${CITA_B}`, () => detalleCita(CITA_B, 'Beto Mora', 'Barba'));
+
+    await pasarAHoras();
+    elegirFecha('Fecha', '2026-12-05');
+    elegirHora('Hora de inicio', '14:15');
+    elegirHora('Hora de fin', '17:00');
+    guardar();
+
+    const dialogo = await screen.findByRole('dialog', { name: 'Hay citas en ese horario' });
+    expect(within(dialogo).getByText('La cita de las 14:00 ya empezó.')).toBeInTheDocument();
+    expect(
+      within(dialogo).getByText('Elige una hora de inicio posterior para guardar este cierre.'),
+    ).toBeInTheDocument();
+    expect(within(dialogo).getByText('Ya empezó, no se puede cancelar')).toBeInTheDocument();
+    expect(within(dialogo).queryByRole('button', { name: /Cancelar/ })).not.toBeInTheDocument();
+    expect(
+      within(dialogo).queryByRole('button', { name: /Empezar a las/ }),
+    ).not.toBeInTheDocument();
+    expect(api.solicitudes(`PATCH /citas/${CITA_A}/cancelar`)).toHaveLength(0);
+    expect(api.solicitudes(`PATCH /citas/${CITA_B}/cancelar`)).toHaveLength(0);
   });
 });
