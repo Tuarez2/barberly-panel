@@ -1073,6 +1073,10 @@ export const textos = {
     verCierres: 'Ver los cierres',
     todoElDiaEtiqueta: 'Todo el día',
     ayudaTodoElDia: 'Cierra desde las 00:00 del primer día hasta el final del último.',
+    ayudaTodoElDiaHoy: (hora: string) =>
+      `Para hoy, empieza a las ${hora} (próximo cuarto de hora) hasta el final del último día.`,
+    ayudaInicioConservado: (hora: string) =>
+      `Se conserva la hora de inicio original (${hora}) mientras no cambies la fecha de inicio.`,
     desde: 'Desde',
     hasta: 'Hasta',
     fecha: 'Fecha',
@@ -1086,6 +1090,7 @@ export const textos = {
     creado: 'Guardamos el cierre.',
     errorFechaFalta: 'Elige una fecha',
     errorFechaPasada: 'La fecha ya pasó',
+    errorHoySinTiempo: 'Ya no queda tiempo disponible hoy. Elige desde mañana.',
     errorHastaAntes: 'La fecha final no puede ser anterior a la inicial',
     errorHoraFalta: 'Elige una hora',
     errorHoraBloque: 'La hora debe ser en bloques de 15 minutos',
@@ -1094,6 +1099,7 @@ export const textos = {
     errorMotivo: 'El motivo no puede pasar de 200 caracteres',
     erroresApi: {
       HORARIO_PASADO: 'Ese horario ya pasó. Elige uno que aún no haya empezado.',
+      BLOQUEO_REPETIDO: 'Ya existe un bloqueo que cubre ese horario.',
       ACCESO_DENEGADO: 'No tienes permiso para crear este cierre.',
       DATOS_INVALIDOS: 'Revisa los datos marcados.',
       DEFECTO: 'No pudimos guardar el cierre. Inténtalo de nuevo.',
@@ -1103,6 +1109,24 @@ export const textos = {
     choqueDescripcion:
       'No guardamos el cierre porque estas citas siguen agendadas. Cancélalas o elige otro horario.',
     choqueCargando: 'Cargando los datos de las citas…',
+    citaYaEmpezo: 'Ya empezó, no se puede cancelar',
+    choqueIniciadaAviso: (hora: string) => `La cita de las ${hora} ya empezó.`,
+    choqueIniciadasAviso: (n: number) => `Hay ${n} citas que ya empezaron y no se pueden cancelar.`,
+    choqueManualIniciada: 'Elige una hora de inicio posterior para guardar este cierre.',
+    choqueMoverSolo: (hora: string) =>
+      `Puedes empezar el cierre a las ${hora}, al terminar las citas en curso.`,
+    choqueMoverYCancelar: (n: number, hora: string) =>
+      n === 1
+        ? `Puedes empezar el cierre a las ${hora} y cancelar la otra cita.`
+        : `Puedes empezar el cierre a las ${hora} y cancelar las otras ${n} citas.`,
+    choqueSinTiempoHoy: 'No queda horario disponible hoy después de esa cita. Elige otro horario.',
+    empezarDesde: (hora: string) => `Empezar a las ${hora}`,
+    cancelarYEmpezarDesde: (n: number, hora: string) =>
+      n === 1
+        ? `Cancelar esta cita y empezar a las ${hora}`
+        : `Cancelar estas ${n} citas y empezar a las ${hora}`,
+    cancelarYMoverDescripcion: (hora: string) =>
+      `Los clientes de las citas que aún no empezaron recibirán el aviso de cancelación con el motivo. Después guardamos el cierre desde las ${hora}.`,
     clienteDesconocido: 'Cliente',
     citaDe: (servicio: string, barbero: string) => `${servicio} con ${barbero}`,
     verCita: 'Ver cita',

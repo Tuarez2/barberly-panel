@@ -208,3 +208,135 @@ describe('D-80: aviso al propietario en el panel', () => {
     );
   });
 });
+
+describe('T10.141: edición multi-día, medianoche, BLOQUEO_REPETIDO y aprobación', () => {
+  const VARIOS_DIAS_ID = '6f1c2a40-0000-4000-8000-000000000a11';
+  // Mié 23 dic 14:15 a Lun 28 dic 00:00 en Guayaquil (UTC-5).
+  const VARIOS_DIAS = {
+    id: VARIOS_DIAS_ID,
+    barberoId: null,
+    iniciaEn: '2026-12-23T19:15:00.000Z',
+    terminaEn: '2026-12-28T05:00:00.000Z',
+    motivo: 'Vacaciones',
+    estado: 'APROBADO' as const,
+  };
+  const MEDIANOCHE_ID = '6f1c2a40-0000-4000-8000-000000000a12';
+  // Vie 4 dic 12:00 a Sáb 5 dic 00:00 en Guayaquil (UTC-5).
+  const HASTA_MEDIANOCHE = {
+    id: MEDIANOCHE_ID,
+    barberoId: null,
+    iniciaEn: '2026-12-04T17:00:00.000Z',
+    terminaEn: '2026-12-05T05:00:00.000Z',
+    motivo: 'Mantenimiento',
+    estado: 'APROBADO' as const,
+  };
+
+  it('editar un bloqueo de varios días desde una hora conserva inicio y fecha final al cambiar solo el motivo', async () => {
+    Settings.defaultZone = 'Asia/Tokyo';
+    const api = conPendientes([]);
+    api.responder(`GET /barberias/${ID}/bloqueos`, () => pagina([VARIOS_DIAS]));
+    const PATCH = `PATCH /barberias/${ID}/bloqueos/${VARIOS_DIAS_ID}`;
+    api.responder(PATCH, () => json({ datos: { ...VARIOS_DIAS, motivo: 'Descanso' } }));
+    renderizarPanel('/horarios/cierres');
+
+    const lista = await screen.findByRole('list', { name: 'Próximos cierres' });
+    expect(lista).toHaveTextContent('Mié 23 dic 14:15 – Dom 27 dic');
+    fireEvent.click(
+      within(lista).getByRole('link', {
+        name: 'Editar el cierre del Mié 23 dic 14:15 – Dom 27 dic',
+      }),
+    );
+
+    expect(await screen.findByRole('heading', { name: 'Editar cierre' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Todo el día' })).toBeChecked();
+    expect(
+      screen.getByText(
+        'Se conserva la hora de inicio original (14:15) mientras no cambies la fecha de inicio.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Desde')).toHaveTextContent('23 de diciembre de 2026');
+    expect(screen.getByLabelText('Hasta')).toHaveTextContent('27 de diciembre de 2026');
+
+    fireEvent.change(screen.getByLabelText('Motivo (opcional)'), {
+      target: { value: 'Descanso' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cierre' }));
+
+    expect(await screen.findByText('Guardamos los cambios del cierre.')).toBeInTheDocument();
+    const [solicitud] = api.solicitudes(PATCH);
+    const cuerpo = solicitud?.cuerpo as { iniciaEn: string; terminaEn: string; motivo: string };
+    expect(Date.parse(cuerpo.iniciaEn)).toBe(Date.parse(VARIOS_DIAS.iniciaEn));
+    expect(Date.parse(cuerpo.terminaEn)).toBe(Date.parse(VARIOS_DIAS.terminaEn));
+    expect(cuerpo.motivo).toBe('Descanso');
+  });
+
+  it('abrir un bloqueo del mismo día hasta medianoche (12:00 a 24:00) y guardarlo sin cambios envía el mismo inicio y fin', async () => {
+    Settings.defaultZone = 'Asia/Tokyo';
+    const api = conPendientes([]);
+    api.responder(`GET /barberias/${ID}/bloqueos`, () => pagina([HASTA_MEDIANOCHE]));
+    const PATCH = `PATCH /barberias/${ID}/bloqueos/${MEDIANOCHE_ID}`;
+    api.responder(PATCH, () => json({ datos: HASTA_MEDIANOCHE }));
+    renderizarPanel('/horarios/cierres');
+
+    const lista = await screen.findByRole('list', { name: 'Próximos cierres' });
+    expect(lista).toHaveTextContent('Vie 4 dic · 12:00 a 24:00');
+    fireEvent.click(
+      within(lista).getByRole('link', {
+        name: 'Editar el cierre del Vie 4 dic · 12:00 a 24:00',
+      }),
+    );
+
+    expect(await screen.findByRole('heading', { name: 'Editar cierre' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cierre' }));
+
+    expect(await screen.findByText('Guardamos los cambios del cierre.')).toBeInTheDocument();
+    const [solicitud] = api.solicitudes(PATCH);
+    const cuerpo = solicitud?.cuerpo as { iniciaEn: string; terminaEn: string; motivo: string };
+    expect(Date.parse(cuerpo.iniciaEn)).toBe(Date.parse(HASTA_MEDIANOCHE.iniciaEn));
+    expect(Date.parse(cuerpo.terminaEn)).toBe(Date.parse(HASTA_MEDIANOCHE.terminaEn));
+    expect(cuerpo.motivo).toBe('Mantenimiento');
+  });
+
+  it('409 BLOQUEO_REPETIDO al editar muestra su texto propio sin abrir el diálogo de choque', async () => {
+    const api = conPendientes([]);
+    const PATCH = `PATCH /barberias/${ID}/bloqueos/${BLOQUEO_DIA}`;
+    api.responder(PATCH, () => errorApi('BLOQUEO_REPETIDO', 409));
+    renderizarPanel('/horarios/cierres');
+
+    const lista = await screen.findByRole('list', { name: 'Próximos cierres' });
+    fireEvent.click(within(lista).getByRole('link', { name: /^Editar el cierre del/ }));
+    await screen.findByRole('heading', { name: 'Editar cierre' });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cierre' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Ya existe un bloqueo que cubre ese horario.',
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('aprobar un bloqueo pendiente de varios días ya cubierto por un cierre general se aprueba y actualiza la lista', async () => {
+    Settings.defaultZone = 'Asia/Tokyo';
+    const pendienteVarios = {
+      ...VARIOS_DIAS,
+      id: PENDIENTE_ID,
+      barberoId: LUIS,
+      estado: 'PENDIENTE' as const,
+    };
+    const api = conPendientes([pendienteVarios], []);
+    api.responder(APROBAR, () => json({ datos: { ...pendienteVarios, estado: 'APROBADO' } }));
+    renderizarPanel('/horarios/cierres');
+
+    const lista = await screen.findByRole('list', { name: 'Bloqueos por aprobar' });
+    expect(lista).toHaveTextContent('Mié 23 dic 14:15 – Dom 27 dic');
+    fireEvent.click(
+      within(lista).getByRole('button', {
+        name: 'Aprobar el bloqueo del Mié 23 dic 14:15 – Dom 27 dic',
+      }),
+    );
+
+    expect(await screen.findByText('Aprobamos el bloqueo.')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('list', { name: 'Bloqueos por aprobar' })).not.toBeInTheDocument(),
+    );
+  });
+});
