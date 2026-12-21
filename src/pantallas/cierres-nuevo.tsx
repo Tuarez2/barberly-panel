@@ -4,6 +4,7 @@
 // /horarios/cierres/:bloqueoId/editar el mismo formulario edita (PATCH) el bloqueo que llega en el
 // estado de la navegación desde la lista; sin él (p. ej. al recargar) se vuelve a la lista.
 import { UserX } from 'lucide-react';
+import { DateTime } from 'luxon';
 import { type FormEvent, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 
@@ -31,11 +32,15 @@ import { cn } from '@/utilidades/cn';
 import { hoyEnBarberia } from '@/utilidades/zona-horaria';
 
 import { Campo } from './cierres-campo';
-import { DialogoChoque } from './cierres-choque';
+import { type ConfirmacionChoque, DialogoChoque } from './cierres-choque';
 import {
   type CitaChoque,
   citasDeChoque,
   type ErroresCierre,
+  horaInicioConservada,
+  inicioTrasCitasIniciadas,
+  proximoCuartoDeHora,
+  type RangoCierre,
   resolverCierre,
   textoErrorCierre,
   type ValoresCierre,
@@ -156,8 +161,37 @@ export function CierresNuevo() {
     );
   }
 
-  const errores: ErroresCierre = intento ? resolverCierre(datos, zona).errores : {};
+  const ahoraMs = DateTime.now().toMillis();
+  const hoy = hoyEnBarberia(zona);
+  const inicioConservado = horaInicioConservada(datos, original, zona);
+  const proximoHoy =
+    datos.todoElDia && !inicioConservado && datos.desde === hoy
+      ? proximoCuartoDeHora(ahoraMs, zona)
+      : null;
+  const ayudaTodoElDia = inicioConservado
+    ? t.ayudaInicioConservado(inicioConservado)
+    : proximoHoy && proximoHoy.fecha === hoy
+      ? t.ayudaTodoElDiaHoy(proximoHoy.hora)
+      : t.ayudaTodoElDia;
+  const puedeMoverInicio = datos.todoElDia && !inicioConservado && datos.desde === hoy;
+
+  const errores: ErroresCierre = intento
+    ? resolverCierre(datos, zona, ahoraMs, original).errores
+    : {};
   const cambiar = (cambio: Partial<ValoresCierre>) => setValores({ ...datos, ...cambio });
+
+  function construirEntrada(rango: RangoCierre): CrearBloqueo | EditarBloqueo {
+    const motivo = (datos as ValoresCierre).motivo.trim();
+    // Al editar no cambia el barbero; motivo vacío lo borra (null).
+    return edicion
+      ? { iniciaEn: rango.iniciaEn, terminaEn: rango.terminaEn, motivo: motivo || null }
+      : {
+          ...(barbero ? { barberoId: barbero.id } : {}),
+          iniciaEn: rango.iniciaEn,
+          terminaEn: rango.terminaEn,
+          ...(motivo ? { motivo } : {}),
+        };
+  }
 
   function enviar(entrada: CrearBloqueo | EditarBloqueo, trasCancelar = 0) {
     setErrorGeneral(null);
@@ -183,20 +217,50 @@ export function CierresNuevo() {
   function alEnviar(evento: FormEvent) {
     evento.preventDefault();
     setIntento(true);
-    const { rango } = resolverCierre(datos as ValoresCierre, zona as string);
+    const { rango } = resolverCierre(
+      datos as ValoresCierre,
+      zona as string,
+      DateTime.now().toMillis(),
+      original,
+    );
     if (!rango) return;
-    const motivo = (datos as ValoresCierre).motivo.trim();
-    // Al editar no cambia el barbero; motivo vacío lo borra (null).
-    const entrada: CrearBloqueo | EditarBloqueo = edicion
-      ? { iniciaEn: rango.iniciaEn, terminaEn: rango.terminaEn, motivo: motivo || null }
-      : {
-          ...(barbero ? { barberoId: barbero.id } : {}),
-          iniciaEn: rango.iniciaEn,
-          terminaEn: rango.terminaEn,
-          ...(motivo ? { motivo } : {}),
-        };
+    const entrada = construirEntrada(rango);
     setPendiente(entrada);
     void enviar(entrada);
+  }
+
+  function alConfirmarChoque({ canceladas, moverInicioDesde }: ConfirmacionChoque) {
+    const relojActualMs = DateTime.now().toMillis();
+    if (moverInicioDesde && moverInicioDesde.length > 0 && pendiente?.terminaEn) {
+      const propuesto = inicioTrasCitasIniciadas(
+        moverInicioDesde,
+        pendiente.terminaEn,
+        zona as string,
+        relojActualMs,
+      );
+      if (!propuesto) {
+        setChoque(null);
+        setErrorGeneral(t.errorHoySinTiempo);
+        return;
+      }
+      const entrada = construirEntrada({ iniciaEn: propuesto.iso, terminaEn: pendiente.terminaEn });
+      setPendiente(entrada);
+      return enviar(entrada, canceladas);
+    }
+    const { errores: erroresReintento, rango } = resolverCierre(
+      datos as ValoresCierre,
+      zona as string,
+      relojActualMs,
+      original,
+    );
+    if (!rango) {
+      setChoque(null);
+      setErrorGeneral(erroresReintento.desde ?? erroresReintento.horaInicio ?? t.errorHoySinTiempo);
+      return;
+    }
+    const entrada = construirEntrada(rango);
+    setPendiente(entrada);
+    return enviar(entrada, canceladas);
   }
 
   return (
@@ -210,7 +274,7 @@ export function CierresNuevo() {
               {t.todoElDiaEtiqueta}
             </label>
             <span className={cn(tipografia.textoChico, 'text-texto-secundario')}>
-              {t.ayudaTodoElDia}
+              {ayudaTodoElDia}
             </span>
           </div>
           <Switch
@@ -299,13 +363,15 @@ export function CierresNuevo() {
         </div>
       </form>
 
-      {choque && pendiente ? (
+      {choque && pendiente?.terminaEn ? (
         <DialogoChoque
           key={choque.map((cita) => cita.id).join(',')}
           barberiaId={barberiaId}
           zona={zona}
           citas={choque}
-          alCanceladas={(cantidad) => enviar(pendiente, cantidad)}
+          puedeMoverInicio={puedeMoverInicio}
+          terminaEn={pendiente.terminaEn}
+          alConfirmar={alConfirmarChoque}
           alCerrar={() => setChoque(null)}
         />
       ) : null}

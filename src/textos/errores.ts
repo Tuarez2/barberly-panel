@@ -27,6 +27,7 @@ const MENSAJES: Record<string, string> = {
   ANTICIPO_SUPERA_PRECIO:
     'El anticipo ya pagado por el cliente supera el precio del servicio elegido.',
   HORARIO_OCUPADO: 'Ese horario ya está ocupado.',
+  BLOQUEO_REPETIDO: 'Ya existe un bloqueo que cubre ese horario.',
   BARBERO_NO_DISPONIBLE: 'El barbero tiene un bloqueo o día libre en ese horario.',
   CRUCE_DEL_CLIENTE: 'El cliente ya tiene otra cita que se cruza con la nueva duración.',
   SERVICIO_NO_OFRECIDO: 'Este barbero no ofrece el servicio elegido.',

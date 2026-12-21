@@ -10,7 +10,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
-import { pedir } from './cliente';
+import { ErrorApi, pedir } from './cliente';
 import type { Bloqueo, CrearBloqueo, EditarBloqueo, MetaPaginacion } from './contrato';
 
 export const LIMITE_BLOQUEOS = 10;
@@ -182,6 +182,11 @@ export function useCrearBloqueo(barberiaId: string) {
   return useMutation({
     mutationFn: (entrada: CrearBloqueo) => crearBloqueo(barberiaId, entrada),
     onSuccess: () => invalidarBloqueos(cliente, barberiaId),
+    onError: (error) => {
+      if (error instanceof ErrorApi && error.codigo === 'BLOQUEO_REPETIDO') {
+        void invalidarBloqueos(cliente, barberiaId);
+      }
+    },
   });
 }
 
@@ -199,6 +204,11 @@ export function useEditarBloqueo(barberiaId: string) {
     mutationFn: ({ bloqueoId, entrada }: { bloqueoId: string; entrada: EditarBloqueo }) =>
       editarBloqueo(barberiaId, bloqueoId, entrada),
     onSuccess: () => invalidarBloqueos(cliente, barberiaId),
+    onError: (error) => {
+      if (error instanceof ErrorApi && error.codigo === 'BLOQUEO_REPETIDO') {
+        void invalidarBloqueos(cliente, barberiaId);
+      }
+    },
   });
 }
 
