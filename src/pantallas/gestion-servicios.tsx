@@ -34,9 +34,16 @@ const NOMBRES_ESTILO = new Map<string, string>(
   ESTILOS_CORTE.map((estilo) => [estilo.codigo, estilo.nombre]),
 );
 
-const estilosDe = (servicio: ServicioGestion) =>
-  servicio.etiquetasEstilo.map((codigo) => NOMBRES_ESTILO.get(codigo) ?? codigo).join(' · ') ||
-  t.sinEstilos;
+// D-131: un servicio puede marcar decenas; la lista muestra los primeros.
+const ESTILOS_A_LA_VISTA = 3;
+
+function estilosDe(servicio: ServicioGestion) {
+  const nombres = servicio.etiquetasEstilo.map((codigo) => NOMBRES_ESTILO.get(codigo) ?? codigo);
+  if (nombres.length === 0) return t.sinEstilos;
+  const vistos = nombres.slice(0, ESTILOS_A_LA_VISTA).join(' · ');
+  const resto = nombres.length - ESTILOS_A_LA_VISTA;
+  return resto > 0 ? `${vistos} ${t.masEstilos(resto)}` : vistos;
+}
 
 function InsigniasServicio({ activo, sinAnticipo }: { activo: boolean; sinAnticipo: boolean }) {
   if (activo && !sinAnticipo) return null;

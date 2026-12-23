@@ -156,7 +156,7 @@ describe('Pestaña Trabajos del barbero en el panel (E4D.F, T10.26, D-74)', () =
       screen.getByText('Consentimiento confirmado por Carlos López el 4 de diciembre de 2026'),
     ).toBeInTheDocument();
 
-    const imagenFade = screen.getByAltText('Trabajo de Fade clásico realizado por Carlos');
+    const imagenFade = screen.getByAltText('Trabajo de Fade medio realizado por Carlos');
     expect(imagenFade).toHaveAttribute(
       'src',
       `http://api.prueba/api/v1/almacen/barberos/${BARBERO_CARLOS}/portafolio-1.jpg`,
@@ -167,7 +167,15 @@ describe('Pestaña Trabajos del barbero en el panel (E4D.F, T10.26, D-74)', () =
     const api = configurarBase();
     api.responder(
       GET_PORTAFOLIO,
-      () => json({ datos: [fotoFade, fotoCrop], meta: { total: 2, siguienteCursor: null } }),
+      () =>
+        json({
+          datos: [fotoFade, fotoCrop],
+          meta: {
+            total: 2,
+            estilosConFotos: ['fade', 'french-crop', 'mullet'],
+            siguienteCursor: null,
+          },
+        }),
       () => json({ datos: [fotoFade], meta: { total: 1, siguienteCursor: null } }),
       () => json({ datos: [], meta: { total: 0, siguienteCursor: null } }),
     );
@@ -177,7 +185,13 @@ describe('Pestaña Trabajos del barbero en el panel (E4D.F, T10.26, D-74)', () =
     await screen.findByText('2 de 30 fotos');
 
     const grupoFiltro = screen.getByRole('group', { name: 'Filtrar por estilo' });
-    fireEvent.click(within(grupoFiltro).getByRole('button', { name: 'Fade clásico' }));
+    // D-131: solo los estilos con fotos, en el orden de la lista.
+    expect(
+      within(grupoFiltro)
+        .getAllByRole('button')
+        .map((boton) => boton.textContent),
+    ).toEqual(['Todos', 'Fade medio', 'French crop', 'Mullet']);
+    fireEvent.click(within(grupoFiltro).getByRole('button', { name: 'Fade medio' }));
 
     expect(await screen.findByText('1 foto')).toBeInTheDocument();
     const urls = api.fetch.mock.calls.map(([url]) => String(url));
@@ -202,14 +216,14 @@ describe('Pestaña Trabajos del barbero en el panel (E4D.F, T10.26, D-74)', () =
     await screen.findByText('Fade medio con navaja');
 
     // Al abrir y cancelar no se envía DELETE.
-    fireEvent.click(screen.getByRole('button', { name: 'Eliminar foto de Fade clásico' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar foto de Fade medio' }));
     const dialogoCancel = await screen.findByRole('alertdialog');
     expect(dialogoCancel).toHaveTextContent('¿Eliminar esta foto del portafolio?');
     fireEvent.click(within(dialogoCancel).getByRole('button', { name: 'Cancelar' }));
     expect(api.solicitudes(deleteRuta)).toHaveLength(0);
 
     // Al confirmar se envía DELETE y se actualiza la lista.
-    fireEvent.click(screen.getByRole('button', { name: 'Eliminar foto de Fade clásico' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar foto de Fade medio' }));
     const dialogoConfirmar = await screen.findByRole('alertdialog');
     fireEvent.click(within(dialogoConfirmar).getByRole('button', { name: 'Sí, eliminar' }));
 
