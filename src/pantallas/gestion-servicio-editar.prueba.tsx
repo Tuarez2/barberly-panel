@@ -55,7 +55,7 @@ describe('Editar servicio (ADM-02, ADM-14, RN-21, D-49)', () => {
     expect(screen.getByLabelText('Descripción (opcional)')).toHaveValue('Tijera y máquina.');
     expect(screen.getByLabelText('Precio (USD)')).toHaveValue('25.00');
     expect(screen.getByLabelText('Duración')).toHaveValue('30');
-    expect(screen.getByRole('button', { name: 'Fade clásico' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Fade medio' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -82,7 +82,7 @@ describe('Editar servicio (ADM-02, ADM-14, RN-21, D-49)', () => {
     escribir('Descripción (opcional)', '  ');
     escribir('Precio (USD)', '30');
     escribir('Duración', '45');
-    fireEvent.click(screen.getByRole('button', { name: 'Fade clásico' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fade medio' }));
     fireEvent.click(screen.getByRole('button', { name: 'Buzz cut' }));
     guardar();
 

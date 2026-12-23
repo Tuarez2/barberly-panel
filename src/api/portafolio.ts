@@ -58,6 +58,7 @@ export async function listarPortafolioBarbero(
     datos: respuesta.datos,
     meta: {
       total: respuesta.meta?.total ?? respuesta.datos.length,
+      estilosConFotos: respuesta.meta?.estilosConFotos ?? [],
       siguienteCursor: respuesta.meta?.siguienteCursor ?? null,
     },
   };
