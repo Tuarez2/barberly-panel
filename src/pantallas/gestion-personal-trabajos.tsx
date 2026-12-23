@@ -65,6 +65,13 @@ export function TrabajosBarbero({
 
   const zonaHoraria = useBarberiaGestion().data?.zonaHoraria ?? ZONA_HORARIA_DEFECTO;
   const consulta = usePortafolioBarbero(barberiaId, barbero.id, estilo);
+  // D-131: solo se ofrecen los estilos con fotos. Sale de la consulta sin filtro, que no cambia al
+  // elegir uno.
+  const sinFiltro = usePortafolioBarbero(barberiaId, barbero.id);
+  const conFotos = new Set(sinFiltro.data?.pages[0]?.meta.estilosConFotos);
+  const filtros = ESTILOS_CORTE.filter(
+    (opcion) => opcion.codigo === estilo || conFotos.has(opcion.codigo),
+  );
   const eliminacion = useEliminarFotoPortafolio(barberiaId, barbero.id);
 
   const paginas = consulta.data?.pages ?? [];
@@ -117,7 +124,7 @@ export function TrabajosBarbero({
         >
           {t.todos}
         </button>
-        {ESTILOS_CORTE.map((opcion) => {
+        {filtros.map((opcion) => {
           const activo = estilo === opcion.codigo;
           return (
             <button

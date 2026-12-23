@@ -895,6 +895,7 @@ export const textos = {
     editar: 'Editar',
     editarServicio: (nombre: string) => `Editar ${nombre}`,
     sinEstilos: '—',
+    masEstilos: (total: number) => `y ${total} más`,
     sinActivos: 'No tienes servicios activos: tus clientes no pueden reservar.',
     creado: (nombre: string) => `Agregamos ${nombre}.`,
     precio: (precio: string) => `$${precio}`,
@@ -935,6 +936,22 @@ export const textos = {
     sinAnticipo: 'No pedir anticipo',
     ayudaSinAnticipo:
       'Aunque actives el anticipo en tu barbería, este servicio se podrá reservar sin pagarlo.',
+  },
+  // Selector de cortes del formulario de servicio (D-131).
+  selectorCortes: {
+    sinElegidos:
+      'Marca los cortes que incluye para que el asesor lo sugiera. Si no es un corte, déjalo vacío.',
+    elegidos: (total: number) => `Elegidos (${total})`,
+    quitar: (nombre: string) => `Quitar ${nombre}`,
+    buscar: 'Buscar corte o apodo…',
+    resultados: 'Resultados de la búsqueda',
+    sinResultados: 'No hay cortes con ese nombre.',
+    populares: 'Los más pedidos',
+    familia: (nombre: string, marcados: number, total: number) =>
+      `${nombre} (${marcados}/${total})`,
+    marcarFamilia: 'Marcar toda la familia',
+    quitarFamilia: 'Quitar todos',
+    avisoCatalogo: 'El asesor no lo sugiere, pero tus clientes lo verán en tus trabajos.',
   },
   // Horarios (ADM-05, D-31, D-44, RN-05, RN-24; nodos 18:1365, 18:1424 y 23:2025).
   horarios: {

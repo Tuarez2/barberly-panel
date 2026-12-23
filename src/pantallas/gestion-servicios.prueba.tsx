@@ -1,6 +1,8 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { ESTILOS_CORTE, FAMILIAS_CORTE } from '@/api/contrato';
+
 import {
   conSesionGuardada,
   errorApi,
@@ -76,7 +78,7 @@ describe('Servicios (ADM-02, ADM-14, Hueco 3)', () => {
     expect(celdaPrecio).toBeInTheDocument();
     expect(celdaPrecio).not.toHaveClass('cifra');
     expect(within(filaActiva).getByText('30 min')).toBeInTheDocument();
-    expect(within(filaActiva).getByText('Fade clásico · Undercut')).toBeInTheDocument();
+    expect(within(filaActiva).getByText('Fade medio · Undercut')).toBeInTheDocument();
     expect(within(filaActiva).queryByText('Activo')).not.toBeInTheDocument();
     const filaInactiva = within(tabla).getByRole('row', { name: /Barba/ });
     expect(within(filaInactiva).getByText('Inactivo')).toBeInTheDocument();
@@ -170,6 +172,94 @@ describe('Servicios (ADM-02, ADM-14, Hueco 3)', () => {
   });
 });
 
+describe('Cortes del servicio (D-131)', () => {
+  const abrir = async () => {
+    const { api } = abrirNuevo();
+    api.responder(POST_SERVICIO, () => json({ datos: servicio() }, 201));
+    await screen.findByRole('heading', { name: 'Agregar servicio' });
+    return api;
+  };
+  const enviados = async (api: Awaited<ReturnType<typeof abrir>>) => {
+    escribir('Nombre', 'Corte');
+    escribir('Precio (USD)', '12');
+    agregar();
+    await screen.findByRole('heading', { name: 'Servicios' });
+    return (api.solicitudes(POST_SERVICIO)[0]?.cuerpo as { etiquetasEstilo: string[] })
+      .etiquetasEstilo;
+  };
+  const boton = (nombre: string | RegExp | ((nombre: string) => boolean)) =>
+    screen.getByRole('button', { name: nombre });
+
+  it('sin cortes elegidos explica para que sirven; el elegido queda arriba y se puede quitar', async () => {
+    await abrir();
+    const aviso = /Marca los cortes que incluye para que el asesor lo sugiera/;
+    expect(screen.getByText(aviso)).toBeInTheDocument();
+
+    fireEvent.click(boton('Taper'));
+    const elegidos = screen.getByRole('group', { name: 'Elegidos (1)' });
+    expect(screen.queryByText(aviso)).not.toBeInTheDocument();
+
+    fireEvent.click(within(elegidos).getByRole('button', { name: 'Quitar Taper' }));
+    expect(screen.getByText(aviso)).toBeInTheDocument();
+  });
+
+  it('busca por otro nombre sin tildes ni mayusculas y Enter no guarda', async () => {
+    const api = await abrir();
+    const buscador = screen.getByRole('searchbox', { name: 'Buscar corte o apodo…' });
+
+    fireEvent.change(buscador, { target: { value: 'CLASICO' } });
+    const resultados = screen.getByRole('group', { name: 'Resultados de la búsqueda' });
+    expect(within(resultados).getAllByRole('button').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('group', { name: 'Los más pedidos' })).not.toBeInTheDocument();
+    fireEvent.keyDown(buscador, { key: 'Enter' });
+    expect(api.solicitudes(POST_SERVICIO)).toHaveLength(0);
+
+    fireEvent.change(buscador, { target: { value: 'zzz' } });
+    expect(screen.getByText('No hay cortes con ese nombre.')).toBeInTheDocument();
+  });
+
+  it('«Marcar toda la familia» incluye los de catalogo, con su aviso, y «Quitar todos» la vacia', async () => {
+    const api = await abrir();
+    const familia = () => boton(/^Trenzas y locs \(/);
+    expect(familia()).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(familia());
+    const grupo = screen.getByRole('group', { name: 'Trenzas y locs' });
+    expect(
+      within(grupo).getByText(
+        'El asesor no lo sugiere, pero tus clientes lo verán en tus trabajos.',
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(within(grupo).getByRole('button', { name: 'Marcar toda la familia' }));
+    const total = ESTILOS_CORTE.filter((estilo) => estilo.familia === 'Trenzas y locs').length;
+    expect(familia()).toHaveTextContent(`Trenzas y locs (${total}/${total})`);
+
+    fireEvent.click(within(grupo).getByRole('button', { name: 'Quitar todos' }));
+    expect(familia()).toHaveTextContent(`Trenzas y locs (0/${total})`);
+    fireEvent.click(within(grupo).getByRole('button', { name: 'Marcar toda la familia' }));
+    expect(await enviados(api)).toHaveLength(total);
+  });
+
+  it('con los 96 cortes recomendables en un servicio se guardan todos, en el orden de la lista', async () => {
+    const api = await abrir();
+
+    for (const familia of FAMILIAS_CORTE) {
+      fireEvent.click(boton((nombre) => nombre.startsWith(`${familia} (`)));
+      const grupo = screen.getByRole('group', { name: familia });
+      fireEvent.click(within(grupo).getByRole('button', { name: 'Marcar toda la familia' }));
+      fireEvent.click(boton((nombre) => nombre.startsWith(`${familia} (`)));
+    }
+    for (const estilo of ESTILOS_CORTE.filter((uno) => !uno.recomendable)) {
+      const quitar = screen.getByRole('button', { name: `Quitar ${estilo.nombre}` });
+      fireEvent.click(quitar);
+    }
+
+    expect(await enviados(api)).toEqual(
+      ESTILOS_CORTE.filter((estilo) => estilo.recomendable).map((estilo) => estilo.codigo),
+    );
+  }, 30_000);
+});
+
 describe('Agregar servicio (ADM-02, RN-22, D-49)', () => {
   it('HU-ADM-01: crea con POST, normaliza el precio, envia los codigos de estilo y vuelve a la lista', async () => {
     const creado = servicio({ etiquetasEstilo: ['fade', 'taper'], duracionMinutos: 45 });
@@ -182,8 +272,8 @@ describe('Agregar servicio (ADM-02, RN-22, D-49)', () => {
     escribir('Precio (USD)', '25');
     escribir('Duración', '45');
     fireEvent.click(screen.getByRole('button', { name: 'Taper' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Fade clásico' }));
-    expect(screen.getByRole('button', { name: 'Fade clásico' })).toHaveAttribute(
+    fireEvent.click(screen.getByRole('button', { name: 'Fade medio' }));
+    expect(screen.getByRole('button', { name: 'Fade medio' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );

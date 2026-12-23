@@ -1,16 +1,15 @@
 // Formulario comun de Agregar servicio (23:2107) y Editar servicio (18:1233) (ADM-02, ADM-14, RN-22,
 // D-49): nombre, descripcion, precio, duracion y estilos de corte. Valida con las reglas de POST
 // /barberias/:id/servicios antes de enviar; la API valida de nuevo (y la unicidad del nombre).
-import { Check } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
-import { type CodigoEstiloCorte, ESTILOS_CORTE } from '@/api/contrato';
 import { sugerirDescripcionServicio } from '@/api/servicios';
 import { AyudaInfo } from '@/componentes/ayuda-info';
 import { BotonSugerirDescripcion } from '@/componentes/boton-sugerir-descripcion';
 import { CampoAreaTexto } from '@/componentes/campo-area-texto';
 import { CampoNumero } from '@/componentes/campo-numero';
 import { CampoTexto } from '@/componentes/campo-texto';
+import { SelectorCortes } from '@/componentes/selector-cortes';
 import { Input } from '@/componentes/ui/input';
 import { Switch } from '@/componentes/ui/switch';
 import {
@@ -40,59 +39,27 @@ function CampoEstilos({ formulario }: { formulario: FormularioServicioRhf }) {
     <FormField
       control={formulario.control}
       name="etiquetasEstilo"
-      render={({ field }) => {
-        const elegidos: readonly CodigoEstiloCorte[] = field.value ?? [];
-        // Se guardan en el orden de ESTILOS_CORTE, sin repetir.
-        const alternar = (codigo: CodigoEstiloCorte) =>
-          field.onChange(
-            ESTILOS_CORTE.map((estilo) => estilo.codigo).filter((otro) =>
-              otro === codigo ? !elegidos.includes(codigo) : elegidos.includes(otro),
-            ),
-          );
-        return (
-          <FormItem>
-            <fieldset className="grid gap-2">
-              <legend
-                className={cn(
-                  tipografia.textoChico,
-                  'mb-2 flex items-center gap-1 font-semibold text-tinta',
-                )}
-              >
-                {t.estilos}
-                <AyudaInfo aria-label={textos.ayuda(t.estilos)}>{t.ayudaEstilos}</AyudaInfo>
-              </legend>
-              <div className="flex flex-wrap gap-2">
-                {ESTILOS_CORTE.map((estilo) => {
-                  const elegido = elegidos.includes(estilo.codigo);
-                  return (
-                    <span key={estilo.codigo} className="inline-flex items-center">
-                      <button
-                        type="button"
-                        aria-pressed={elegido}
-                        onClick={() => alternar(estilo.codigo)}
-                        onBlur={field.onBlur}
-                        className={cn(
-                          tipografia.textoChico,
-                          'inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-chico border px-3 py-1.5 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                          elegido
-                            ? 'border-tinta bg-tinta text-fondo'
-                            : 'border-borde bg-superficie text-tinta hover:bg-fondo',
-                        )}
-                      >
-                        {elegido ? (
-                          <Check aria-hidden="true" strokeWidth={1.75} className="size-4" />
-                        ) : null}
-                        {estilo.nombre}
-                      </button>
-                    </span>
-                  );
-                })}
-              </div>
-            </fieldset>
-            <FormMessage />
-          </FormItem>
-        );
-      }}
+      render={({ field }) => (
+        <FormItem>
+          <fieldset className="grid gap-2">
+            <legend
+              className={cn(
+                tipografia.textoChico,
+                'mb-2 flex items-center gap-1 font-semibold text-tinta',
+              )}
+            >
+              {t.estilos}
+              <AyudaInfo aria-label={textos.ayuda(t.estilos)}>{t.ayudaEstilos}</AyudaInfo>
+            </legend>
+            <SelectorCortes
+              elegidos={field.value ?? []}
+              alCambiar={field.onChange}
+              alSalir={field.onBlur}
+            />
+          </fieldset>
+          <FormMessage />
+        </FormItem>
+      )}
     />
   );
 }
