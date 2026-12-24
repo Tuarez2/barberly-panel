@@ -312,7 +312,7 @@ describe('Registrar cita', () => {
     expect(await screen.findByText('Elige un servicio')).toBeInTheDocument();
     expect(screen.getByText('Elige un barbero')).toBeInTheDocument();
     expect(screen.getByText('Elige un horario')).toBeInTheDocument();
-    expect(screen.getByText(/teléfono de Ecuador/)).toBeInTheDocument();
+    expect(screen.getByText(/Escribe el celular del cliente/)).toBeInTheDocument();
     expect(screen.getByText('Escribe el nombre del cliente')).toBeInTheDocument();
     expect(cuerpos(api)).toHaveLength(0);
   });
@@ -326,4 +326,18 @@ describe('Registrar cita', () => {
     await waitFor(() => expect(cuerpos(api)).toHaveLength(1));
     expect(cuerpos(api)[0]!.iniciaEn).toBe('2026-12-05T14:00:00Z');
   });
+});
+
+describe('D-139: celular del cliente en Registrar cita', () => {
+  it.each(['0991234567', '991234567', '+593991234567', '+5930991234567', '00593 99 123 4567'])(
+    '%s pegado queda 0991234567',
+    async (variante) => {
+      abrir();
+      await elegirServicioYBarbero();
+      escribir('Teléfono del cliente', variante);
+      expect(screen.getByLabelText('Teléfono del cliente')).toHaveValue('0991234567');
+      escribir('Teléfono del cliente', '099123456');
+      expect(screen.getByLabelText('Teléfono del cliente')).toHaveValue('099123456');
+    },
+  );
 });

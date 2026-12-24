@@ -7,10 +7,16 @@ import { ImageUp, Share2, Trash2, User } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router';
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import { ErrorApi, urlArchivo } from '@/api/cliente';
-import { esquemaEdicionPerfil, NOMBRE_MAXIMO, type PerfilUsuario } from '@/api/contrato';
+import {
+  esquemaNombre,
+  limpiarCelular,
+  mostrarCelular,
+  NOMBRE_MAXIMO,
+  type PerfilUsuario,
+} from '@/api/contrato';
 import { editarPerfil, fotoPerfilValida, quitarFotoPerfil, subirFotoPerfil } from '@/api/usuarios';
 import { AvisoError } from '@/componentes/aviso-error';
 import { avisarExito } from '@/componentes/avisos';
@@ -41,9 +47,16 @@ import { cn } from '@/utilidades/cn';
 
 import { SeccionCambiarClave } from './editar-perfil-clave';
 import { SeccionEliminarCuenta } from './editar-perfil-eliminar';
+import { esquemaCelular } from '@/utilidades/telefono';
 
-type Entrada = z.input<typeof esquemaEdicionPerfil>;
-type Salida = z.output<typeof esquemaEdicionPerfil>;
+// D-139: el celular se escribe como 09XXXXXXXX; la API valida lo demas.
+const esquemaFormulario = z.object({
+  nombre: esquemaNombre,
+  telefono: esquemaCelular(textos.errorCelular),
+});
+
+type Entrada = z.input<typeof esquemaFormulario>;
+type Salida = z.output<typeof esquemaFormulario>;
 
 const CAMPOS = ['nombre', 'telefono'] as const;
 const ID_FORMULARIO = 'formulario-perfil';
@@ -187,14 +200,20 @@ export function EditarPerfil() {
   const { perfil, recargarPerfil } = useSesion();
   const idCorreo = useId();
   const formulario = useForm<Entrada, unknown, Salida>({
-    resolver: zodResolver(esquemaEdicionPerfil),
-    defaultValues: { nombre: perfil?.nombre ?? '', telefono: perfil?.telefono ?? '' },
+    resolver: zodResolver(esquemaFormulario),
+    defaultValues: {
+      nombre: perfil?.nombre ?? '',
+      telefono: mostrarCelular(perfil?.telefono ?? ''),
+    },
   });
 
   const mutacion = useMutation({
     mutationFn: editarPerfil,
     onSuccess: async (usuario) => {
-      formulario.reset({ nombre: usuario.nombre, telefono: usuario.telefono ?? '' });
+      formulario.reset({
+        nombre: usuario.nombre,
+        telefono: mostrarCelular(usuario.telefono ?? ''),
+      });
       avisarExito(t.guardado);
       // Si falla, el formulario ya muestra los datos guardados.
       await recargarPerfil().catch(() => undefined);
@@ -243,6 +262,7 @@ export function EditarPerfil() {
                 etiqueta={t.telefono}
                 type="tel"
                 autoComplete="tel"
+                limpiar={limpiarCelular}
               />
               <div className="grid gap-1.5 lg:col-span-2">
                 <label htmlFor={idCorreo} className={cn(tipografia.cuerpoFuerte, 'text-tinta')}>

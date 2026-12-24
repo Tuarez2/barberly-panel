@@ -94,7 +94,7 @@ describe('T10.31 (D-82): Ficha del cliente (/clientes/:clave)', () => {
     renderizarPanel(`/clientes/${encodeURIComponent(CLAVE)}`);
 
     expect(await screen.findByRole('heading', { name: 'Diego Vera' })).toBeInTheDocument();
-    expect(screen.getByText('+593991112233')).toBeInTheDocument();
+    expect(screen.getByText('0991112233')).toBeInTheDocument();
     expect(screen.getByTestId('marca-cliente-frecuente')).toHaveTextContent('Frecuente');
     expect(screen.getByText('6')).toBeInTheDocument();
     expect(screen.getByText('$90.00')).toBeInTheDocument();

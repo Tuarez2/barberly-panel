@@ -2,6 +2,10 @@
 // En la base y en la API siempre se guarda el formato internacional (+593...). Esta función es
 // solo para mostrar: celulares de Ecuador (+593981000101 -> 098 100 0101), fijos de Ecuador
 // (+59342510101 -> 04 251 0101) y cualquier número fuera de Ecuador se devuelve tal cual.
+import { z } from 'zod';
+
+import { limpiarCelular, normalizarTelefono } from '@/api/contrato';
+
 export function formatearTelefono(telefono: string | null | undefined): string {
   const original = (telefono ?? '').trim();
   if (!original) return '';
@@ -24,3 +28,11 @@ export function formatearTelefono(telefono: string | null | undefined): string {
 
   return original;
 }
+
+// D-139: celular personal. Se escribe y se ve como 09XXXXXXXX y se guarda con +593.
+export const esquemaCelular = (mensaje: string) =>
+  z
+    .string()
+    .transform(limpiarCelular)
+    .pipe(z.string().regex(/^09\d{8}$/, mensaje))
+    .transform(normalizarTelefono);
