@@ -156,7 +156,7 @@ export const textos = {
     nombre: 'Nombre',
     telefono: 'Teléfono',
     correo: 'Correo',
-    ayudaCorreo: 'Cámbialo desde la app.',
+    ayudaCorreo: 'Se cambia desde la app. Si entras con Google, viene de tu cuenta de Google.',
     guardar: 'Guardar cambios',
     guardando: 'Guardando…',
     guardado: 'Tus datos se actualizaron.',
