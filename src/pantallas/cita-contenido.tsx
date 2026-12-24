@@ -8,7 +8,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { invalidarAgenda } from '@/api/citas';
 import { useFichaEstilo } from '@/api/citas-detalle';
 import { urlArchivo } from '@/api/cliente';
-import type { CitaPersonal } from '@/api/contrato';
+import { type CitaPersonal, mostrarCelular } from '@/api/contrato';
 import { MarcaClienteInsignia } from '@/componentes/marca-cliente';
 import { Button } from '@/componentes/ui/button';
 import { SheetDescription, SheetHeader, SheetTitle } from '@/componentes/ui/sheet';
@@ -112,13 +112,13 @@ export function ContenidoCita({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="flex items-center gap-2 cuerpo text-tinta">
           <Phone aria-hidden="true" strokeWidth={1.75} className="size-4" />
-          {telefono ?? t.sinTelefono}
+          {telefono ? mostrarCelular(telefono) : t.sinTelefono}
         </span>
         <div className="flex flex-wrap items-center gap-4">
           {telefono ? (
             <a
               href={hrefTelefono(telefono)}
-              aria-label={t.llamarA(telefono)}
+              aria-label={t.llamarA(mostrarCelular(telefono))}
               className="cuerpo-fuerte inline-flex min-h-11 items-center text-tinta underline underline-offset-2"
             >
               {t.llamar}

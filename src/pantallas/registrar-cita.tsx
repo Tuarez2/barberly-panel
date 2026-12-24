@@ -11,7 +11,12 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { useBuscarCliente, useRegistrarCita } from '@/api/citas';
 import { useBarberosBarberia, useDisponibilidad } from '@/api/citas-detalle';
 import { ErrorApi } from '@/api/cliente';
-import { MAXIMO_NOTAS_CITA, NOMBRE_MAXIMO } from '@/api/contrato';
+import {
+  limpiarCelular,
+  MAXIMO_NOTAS_CITA,
+  NOMBRE_MAXIMO,
+  normalizarTelefono,
+} from '@/api/contrato';
 import { useBarberiaGestion } from '@/api/gestion';
 import { useServiciosGestion } from '@/api/servicios';
 import { AvisoError } from '@/componentes/aviso-error';
@@ -30,12 +35,7 @@ import { textos } from '@/textos';
 import { cn } from '@/utilidades/cn';
 import { aFechaHoraLocal, hoyEnBarberia } from '@/utilidades/zona-horaria';
 
-import {
-  aCuerpoCita,
-  esquemaFormularioCita,
-  normalizarTelefonoEcuador,
-  type ValoresCita,
-} from './registrar-cita-esquema';
+import { aCuerpoCita, esquemaFormularioCita, type ValoresCita } from './registrar-cita-esquema';
 
 const t = textos.registrarCita;
 
@@ -178,7 +178,7 @@ function FormularioCita({ barberiaId, zona }: Props) {
   }, [disponibilidad.data]);
 
   // Cliente (D-66): teléfono primero; la coincidencia ofrece «Usar <nombre>».
-  const telefonoNormal = normalizarTelefonoEcuador(telefono);
+  const telefonoNormal = /^09\d{8}$/.test(telefono) ? normalizarTelefono(telefono) : null;
   const busqueda = useBuscarCliente(barberiaId, telefonoNormal);
   const coincidencia = busqueda.data?.[0];
   // Editar el teléfono descarta al cliente elegido con «Usar».
@@ -380,7 +380,7 @@ function FormularioCita({ barberiaId, zona }: Props) {
             inputMode="tel"
             autoComplete="off"
             ayuda={t.ayudaTelefono}
-            prefijo={t.prefijo}
+            limpiar={limpiarCelular}
           />
           {busqueda.isFetching ? (
             <p role="status" className={cn(tipografia.textoChico, 'text-texto-secundario')}>

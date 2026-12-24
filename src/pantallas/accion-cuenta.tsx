@@ -1,5 +1,5 @@
 // /accion-cuenta (AUT-01, AUT-02, AUT-07, D-40, D-81): pagina publica para enlaces de correo de
-// Firebase Authentication (verifyEmail y resetPassword). Usa siempre la configuracion fija del
+// Firebase Authentication (verifyEmail, resetPassword y, con D-139, verifyAndChangeEmail). Usa siempre la configuracion fija del
 // panel (ignora apiKey y continueUrl), no persiste ni registra oobCode y limpia la URL al procesar.
 import { Lock } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -43,13 +43,14 @@ const esquemaNuevaClave = z
 type EntradaNuevaClave = z.input<typeof esquemaNuevaClave>;
 type SalidaNuevaClave = z.output<typeof esquemaNuevaClave>;
 
-type ModoSoportado = 'verifyEmail' | 'resetPassword';
+type ModoSoportado = 'verifyEmail' | 'resetPassword' | 'verifyAndChangeEmail';
 
 type EstadoAccion =
   | { tipo: 'no-soportado' }
   | { tipo: 'sin-codigo'; modo: ModoSoportado }
   | { tipo: 'cargando'; modo: ModoSoportado }
   | { tipo: 'verificado' }
+  | { tipo: 'correo-cambiado' }
   | { tipo: 'formulario-clave' }
   | { tipo: 'clave-actualizada' }
   | { tipo: 'error'; modo: ModoSoportado; error: unknown; vencidoOUsado: boolean };
@@ -68,7 +69,7 @@ function ejecutarUnaVez<T>(clave: string, accion: () => Promise<T>): Promise<T> 
 }
 
 function esModoSoportado(valor: string | null): valor is ModoSoportado {
-  return valor === 'verifyEmail' || valor === 'resetPassword';
+  return valor === 'verifyEmail' || valor === 'resetPassword' || valor === 'verifyAndChangeEmail';
 }
 
 function esErrorEnlaceInvalido(error: unknown): boolean {
@@ -90,19 +91,39 @@ function DiagnosticoFirebase({ error }: { error: unknown }) {
   );
 }
 
+const TITULOS: Record<ModoSoportado, string> = {
+  verifyEmail: t.tituloVerificacion,
+  resetPassword: t.tituloRecuperacion,
+  verifyAndChangeEmail: t.tituloCambioCorreo,
+};
+
+const COMO_PEDIR: Record<ModoSoportado, string> = {
+  verifyEmail: t.comoPedirVerificacion,
+  resetPassword: t.comoPedirRecuperacion,
+  verifyAndChangeEmail: t.comoPedirCambioCorreo,
+};
+
+const EN_CURSO: Record<ModoSoportado, string> = {
+  verifyEmail: t.verificando,
+  resetPassword: t.comprobando,
+  verifyAndChangeEmail: t.cambiandoCorreo,
+};
+
 function tituloDe(estado: EstadoAccion): string {
   switch (estado.tipo) {
     case 'no-soportado':
       return t.tituloNoSoportada;
     case 'verificado':
       return t.tituloVerificacion;
+    case 'correo-cambiado':
+      return t.tituloCambioCorreo;
     case 'formulario-clave':
     case 'clave-actualizada':
       return t.tituloRecuperacion;
     case 'sin-codigo':
     case 'cargando':
     case 'error':
-      return estado.modo === 'verifyEmail' ? t.tituloVerificacion : t.tituloRecuperacion;
+      return TITULOS[estado.modo];
   }
 }
 
@@ -163,7 +184,7 @@ export function AccionCuenta() {
     return () => clearTimeout(temporizador);
   }, [establecerParametros, inicial.habiaQuery]);
 
-  // Ejecuta applyActionCode (verifyEmail) o verifyPasswordResetCode (resetPassword).
+  // Ejecuta applyActionCode (verifyEmail, verifyAndChangeEmail) o verifyPasswordResetCode.
   useEffect(() => {
     const modo = inicial.modo;
     if (!modo || !codigoActivo) return;
@@ -172,18 +193,18 @@ export function AccionCuenta() {
     let activo = true;
     const claveVuelo = `${modo}:${codigoActivo}:${intento}`;
     const tarea =
-      modo === 'verifyEmail'
-        ? ejecutarUnaVez(claveVuelo, () => aplicarVerificacionCorreo(codigoActivo))
-        : ejecutarUnaVez(claveVuelo, () => comprobarCodigoRecuperacion(codigoActivo));
+      modo === 'resetPassword'
+        ? ejecutarUnaVez(claveVuelo, () => comprobarCodigoRecuperacion(codigoActivo))
+        : ejecutarUnaVez(claveVuelo, () => aplicarVerificacionCorreo(codigoActivo));
 
     void tarea
       .then(() => {
         if (!activo) return;
-        if (modo === 'verifyEmail') {
-          setCodigoActivo(null);
-          setEstado({ tipo: 'verificado' });
-        } else {
+        if (modo === 'resetPassword') {
           setEstado({ tipo: 'formulario-clave' });
+        } else {
+          setCodigoActivo(null);
+          setEstado({ tipo: modo === 'verifyEmail' ? 'verificado' : 'correo-cambiado' });
         }
       })
       .catch((error: unknown) => {
@@ -206,7 +227,7 @@ export function AccionCuenta() {
           aria-live="polite"
           className={cn(tipografia.cuerpo, 'text-texto-secundario')}
         >
-          {estado.modo === 'verifyEmail' ? t.verificando : t.comprobando}
+          {EN_CURSO[estado.modo]}
         </p>
       ) : null}
 
@@ -228,7 +249,7 @@ export function AccionCuenta() {
         <div className="grid gap-4">
           <AvisoError mensaje={t.sinCodigo} />
           <p className={cn(tipografia.cuerpo, 'text-texto-secundario')}>
-            {estado.modo === 'verifyEmail' ? t.comoPedirVerificacion : t.comoPedirRecuperacion}
+            {COMO_PEDIR[estado.modo]}
           </p>
           <div className="grid gap-2 text-center">
             {estado.modo === 'resetPassword' ? (
@@ -259,6 +280,20 @@ export function AccionCuenta() {
         <div className="grid gap-4">
           <AvisoExito mensaje={t.verificado} />
           <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{t.verificadoPanel}</p>
+          <p className={cn(tipografia.textoChico, 'text-center')}>
+            <Link
+              to="/iniciar-sesion"
+              className="font-semibold text-tinta underline underline-offset-4"
+            >
+              {t.irIniciarSesion}
+            </Link>
+          </p>
+        </div>
+      ) : null}
+
+      {estado.tipo === 'correo-cambiado' ? (
+        <div className="grid gap-4">
+          <AvisoExito mensaje={t.correoCambiado} />
           <p className={cn(tipografia.textoChico, 'text-center')}>
             <Link
               to="/iniciar-sesion"
@@ -332,7 +367,7 @@ export function AccionCuenta() {
             <DiagnosticoFirebase error={estado.error} />
           </div>
           <p className={cn(tipografia.cuerpo, 'text-texto-secundario')}>
-            {estado.modo === 'verifyEmail' ? t.comoPedirVerificacion : t.comoPedirRecuperacion}
+            {COMO_PEDIR[estado.modo]}
           </p>
           {!estado.vencidoOUsado && codigoActivo ? (
             <Button

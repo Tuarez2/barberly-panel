@@ -70,7 +70,7 @@ describe('Editar perfil (AUT-05)', () => {
       nombre: 'Ana Pérez',
       telefono: '+593991234568',
     });
-    expect(screen.getByLabelText('Teléfono')).toHaveValue('+593991234568');
+    expect(screen.getByLabelText('Teléfono')).toHaveValue('0991234568');
     expect(api.solicitudes('GET /usuarios/yo')).toHaveLength(2);
   });
 
@@ -84,7 +84,9 @@ describe('Editar perfil (AUT-05)', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Guardar' })[0]!);
 
     expect(await screen.findByText('Usa entre 2 y 50 caracteres')).toBeInTheDocument();
-    expect(screen.getByText('El teléfono debe tener de 7 a 15 dígitos')).toBeInTheDocument();
+    expect(
+      screen.getByText('Escribe tu celular: 10 dígitos, empezando por 09'),
+    ).toBeInTheDocument();
     expect(api.solicitudes('PATCH /usuarios/yo')).toHaveLength(0);
   });
 
@@ -314,7 +316,9 @@ describe('Completa tu perfil (D-40, AUT-05)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
 
     expect(await screen.findByText('Usa entre 2 y 50 caracteres')).toBeInTheDocument();
-    expect(screen.getByText('El teléfono debe tener de 7 a 15 dígitos')).toBeInTheDocument();
+    expect(
+      screen.getByText('Escribe tu celular: 10 dígitos, empezando por 09'),
+    ).toBeInTheDocument();
     expect(api.solicitudes('PATCH /usuarios/yo')).toHaveLength(0);
   });
 
@@ -322,7 +326,7 @@ describe('Completa tu perfil (D-40, AUT-05)', () => {
     const api = conSesionGuardada(incompleto);
     api.responder('PATCH /usuarios/yo', () =>
       errorApi('DATOS_INVALIDOS', 422, [
-        { campo: 'telefono', mensaje: 'El teléfono debe tener de 7 a 15 dígitos' },
+        { campo: 'telefono', mensaje: 'Escribe tu celular: 10 dígitos, empezando por 09' },
       ]),
     );
     const { enrutador } = renderizarPanel('/completar-perfil');
@@ -374,5 +378,42 @@ describe('Completa tu perfil (D-40, AUT-05)', () => {
 
     await screen.findByRole('heading', { name: 'Hola de nuevo' });
     expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
+  });
+});
+
+describe('D-139: celular en el perfil', () => {
+  const incompleto = { ...propietario, telefono: null, perfilCompleto: false };
+  const VARIANTES = [
+    '0991234567',
+    '991234567',
+    '593991234567',
+    '+593991234567',
+    '5930991234567',
+    '+5930991234567',
+    '00593991234567',
+    '(099) 123-4567',
+    '+593 99 123 4567',
+  ];
+
+  it.each(VARIANTES)('Completa tu perfil: %s pegado queda 0991234567', async (variante) => {
+    conSesionGuardada(incompleto);
+    renderizarPanel('/completar-perfil');
+    await screen.findByRole('heading', { name: 'Completa tu perfil' });
+
+    escribir('Teléfono', variante);
+    expect(screen.getByLabelText('Teléfono')).toHaveValue('0991234567');
+    // Borrar un digito no lo vuelve a armar.
+    escribir('Teléfono', '099123456');
+    expect(screen.getByLabelText('Teléfono')).toHaveValue('099123456');
+  });
+
+  it('Editar perfil: se ve como 09 y limpia lo pegado', async () => {
+    conSesionGuardada({ ...propietario, telefono: '+593981111222' });
+    renderizarPanel('/perfil');
+
+    const campo = await screen.findByLabelText('Teléfono');
+    expect(campo).toHaveValue('0981111222');
+    escribir('Teléfono', '+593 99 123 4567');
+    expect(campo).toHaveValue('0991234567');
   });
 });
