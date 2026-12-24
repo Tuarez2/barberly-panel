@@ -16,6 +16,8 @@ export default defineConfig({
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   test: {
+    // Memoria acotada: dos procesos fuera del CI.
+    ...(process.env.CI ? {} : { maxWorkers: 2 }),
     environment: 'jsdom',
     include: ['src/**/*.prueba.{ts,tsx}'],
     setupFiles: ['./src/pruebas/configurar-pruebas.ts'],
