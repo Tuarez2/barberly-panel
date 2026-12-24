@@ -212,7 +212,35 @@ describe('Acciones de cuenta Firebase en /accion-cuenta (AUT-01, AUT-07, D-40, D
     );
   });
 
-  it.each(['recoverEmail', 'verifyAndChangeEmail', 'modoDesconocido'])(
+  it('D-139 verifyAndChangeEmail: aplica el código sin sesión y dice que vuelva a la app', async () => {
+    crearApiFalsa();
+    renderizarPanel('/accion-cuenta?mode=verifyAndChangeEmail&oobCode=OOB-CAMBIO-1');
+
+    expect(
+      await screen.findByText('Tu correo quedó cambiado. Vuelve a la app y toca «Ya lo confirmé».'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Confirma tu correo nuevo' })).toBeInTheDocument();
+    expect(applyActionCode).toHaveBeenCalledTimes(1);
+    expect(applyActionCode).toHaveBeenCalledWith(firebaseFalso.auth, 'OOB-CAMBIO-1');
+  });
+
+  it.each(['auth/expired-action-code', 'auth/invalid-action-code'])(
+    'D-139 enlace de cambio vencido o usado dos veces (%s): explica cómo pedir otro',
+    async (codigo) => {
+      crearApiFalsa();
+      applyActionCode.mockRejectedValueOnce(Object.assign(new Error(codigo), { code: codigo }));
+      renderizarPanel('/accion-cuenta?mode=verifyAndChangeEmail&oobCode=OOB-CAMBIO-2');
+
+      expect(
+        await screen.findByText(
+          'Para pedir otro, en la app abre Editar perfil y toca «Cambiar» junto a tu correo.',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
+    },
+  );
+
+  it.each(['recoverEmail', 'modoDesconocido'])(
     'mode=%s: muestra "Este enlace no se puede usar aquí" con enlace a iniciar sesión y sin llamar a Firebase',
     async (modo) => {
       crearApiFalsa();

@@ -21,6 +21,7 @@ import { cn } from '@/utilidades/cn';
 import { InsigniaEstado } from './agenda-estado';
 import { horaLocal } from './agenda-utilidades';
 import { hrefTelefono } from './cita-utilidades';
+import { mostrarCelular } from '@/api/contrato';
 
 const t = textos.fichaCliente;
 const MESES = [
@@ -119,13 +120,13 @@ export function FichaCliente() {
                 strokeWidth={1.75}
                 className="size-4 text-texto-secundario"
               />
-              {ficha.telefono ?? t.sinTelefono}
+              {ficha.telefono ? mostrarCelular(ficha.telefono) : t.sinTelefono}
             </span>
           </div>
           {ficha.telefono ? (
             <a
               href={hrefTelefono(ficha.telefono)}
-              aria-label={t.llamarA(ficha.telefono)}
+              aria-label={t.llamarA(mostrarCelular(ficha.telefono))}
               className="cuerpo-fuerte inline-flex min-h-11 items-center text-tinta underline underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-ring"
             >
               {t.llamar}

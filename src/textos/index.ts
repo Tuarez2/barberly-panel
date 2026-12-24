@@ -1,5 +1,6 @@
 // Textos del panel (identidad-visual.md §7): tuteo, frases cortas y tono cercano.
 export const textos = {
+  errorCelular: 'Escribe tu celular: 10 dígitos, empezando por 09',
   campos: {
     mostrarClave: (campo: string) => `Mostrar: ${campo}`,
     ocultarClave: (campo: string) => `Ocultar: ${campo}`,
@@ -94,6 +95,11 @@ export const textos = {
     tituloVerificacion: 'Verificación de correo',
     tituloRecuperacion: 'Crea tu nueva contraseña',
     tituloNoSoportada: 'Enlace no disponible',
+    tituloCambioCorreo: 'Confirma tu correo nuevo',
+    cambiandoCorreo: 'Cambiando tu correo…',
+    correoCambiado: 'Tu correo quedó cambiado. Vuelve a la app y toca «Ya lo confirmé».',
+    comoPedirCambioCorreo:
+      'Para pedir otro, en la app abre Editar perfil y toca «Cambiar» junto a tu correo.',
     comprobando: 'Comprobando el enlace…',
     verificando: 'Verificando tu correo…',
     verificado: "Tu correo quedó verificado. Vuelve a la app y toca 'Ya verifiqué'.",
@@ -150,7 +156,7 @@ export const textos = {
     nombre: 'Nombre',
     telefono: 'Teléfono',
     correo: 'Correo',
-    ayudaCorreo: 'Tu correo de acceso no se puede cambiar desde aquí.',
+    ayudaCorreo: 'Cámbialo desde la app.',
     guardar: 'Guardar cambios',
     guardando: 'Guardando…',
     guardado: 'Tus datos se actualizaron.',
@@ -504,9 +510,8 @@ export const textos = {
       `La hora ${hora} ya no está disponible. Elige otro horario.`,
     cliente: 'Cliente',
     telefono: 'Teléfono del cliente',
-    prefijo: '+593',
-    ayudaTelefono: '9 dígitos, por ejemplo 991234567.',
-    telefonoInvalido: 'Escribe un teléfono de Ecuador de 9 dígitos (+593)',
+    ayudaTelefono: '10 dígitos, por ejemplo 0991234567.',
+    telefonoInvalido: 'Escribe el celular del cliente: 10 dígitos, empezando por 09',
     buscandoCliente: 'Buscando al cliente…',
     errorBuscar: 'No pudimos buscar al cliente. Escribe su nombre para continuar.',
     usar: (nombre: string) => `Usar ${nombre}`,

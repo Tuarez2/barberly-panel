@@ -27,6 +27,8 @@ type Props<T extends FieldValues, S extends FieldValues> = {
   info?: string;
   icono?: LucideIcon;
   prefijo?: string;
+  // Limpia lo escrito o pegado antes de guardarlo en el formulario (D-139).
+  limpiar?: (valor: string) => string;
 } & Omit<ComponentProps<'input'>, 'name' | 'value' | 'onChange' | 'onBlur' | 'ref'>;
 
 export function CampoTexto<T extends FieldValues, S extends FieldValues = T>({
@@ -37,6 +39,7 @@ export function CampoTexto<T extends FieldValues, S extends FieldValues = T>({
   info,
   icono: Icono,
   prefijo,
+  limpiar,
   type,
   className,
   ...propiedades
@@ -71,6 +74,9 @@ export function CampoTexto<T extends FieldValues, S extends FieldValues = T>({
               <Input
                 {...propiedades}
                 {...field}
+                onChange={(evento) =>
+                  field.onChange(limpiar ? limpiar(evento.target.value) : evento)
+                }
                 type={clave && visible ? 'text' : type}
                 className={cn(Icono && 'pl-9', prefijo && 'pl-16', clave && 'pr-12', className)}
                 value={(field.value as string | undefined) ?? ''}

@@ -11,7 +11,8 @@ import { z } from 'zod';
 
 import {
   esquemaNombre,
-  esquemaTelefono,
+  limpiarCelular,
+  mostrarCelular,
   NOMBRE_MAXIMO,
   VERSION_TERMINOS_VIGENTE,
 } from '@/api/contrato';
@@ -27,6 +28,7 @@ import { useSesion } from '@/sesion/proveedor-sesion';
 import { textos } from '@/textos';
 import { erroresPorCampo, mensajeDeError } from '@/textos/errores';
 import { nombreInicialPerfil } from '@/utilidades/nombre-perfil';
+import { esquemaCelular } from '@/utilidades/telefono';
 
 // Los dos obligatorios, con las reglas de PATCH /usuarios/yo (§11.4).
 const esquemaFormulario = z.object({
@@ -34,7 +36,7 @@ const esquemaFormulario = z.object({
     .string()
     .refine((valor) => valor.trim() !== '', textos.completarPerfil.nombreObligatorio)
     .pipe(esquemaNombre),
-  telefono: esquemaTelefono,
+  telefono: esquemaCelular(textos.errorCelular),
 });
 type Entrada = z.input<typeof esquemaFormulario>;
 type Salida = z.output<typeof esquemaFormulario>;
@@ -51,7 +53,7 @@ export function CompletarPerfil() {
     resolver: zodResolver(esquemaFormulario),
     defaultValues: {
       nombre: nombreInicialPerfil(perfil?.nombre),
-      telefono: perfil?.telefono ?? '',
+      telefono: mostrarCelular(perfil?.telefono ?? ''),
     },
   });
 
@@ -104,6 +106,7 @@ export function CompletarPerfil() {
             etiqueta={t.telefono}
             type="tel"
             autoComplete="tel"
+            limpiar={limpiarCelular}
             placeholder={t.ejemploTelefono}
           />
           {requiereTerminos ? (
