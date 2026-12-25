@@ -135,14 +135,17 @@ describe('Sesion del panel (D-12, AUT-04)', () => {
     expect(localStorage.getItem(CLAVE_RENOVACION)).toBe(RENOVACION_NUEVA);
   });
 
-  it('guarda el metodo de acceso por usuario y lo borra al limpiar la sesion', () => {
+  it('guarda el metodo de acceso por usuario, permite leer usuarioGuardadoId y lo borra al limpiar la sesion', () => {
+    expect(almacenSesion.usuarioGuardadoId()).toBeNull();
     almacenSesion.guardarMetodoAcceso('u1', 'google');
 
+    expect(almacenSesion.usuarioGuardadoId()).toBe('u1');
     expect(almacenSesion.metodoAcceso('u1')).toBe('google');
     expect(almacenSesion.metodoAcceso('u2')).toBeNull();
     expect(localStorage.getItem(CLAVE_METODO_ACCESO)).not.toBeNull();
 
     almacenSesion.limpiar();
+    expect(almacenSesion.usuarioGuardadoId()).toBeNull();
     expect(almacenSesion.metodoAcceso('u1')).toBeNull();
     expect(localStorage.getItem(CLAVE_METODO_ACCESO)).toBeNull();
   });

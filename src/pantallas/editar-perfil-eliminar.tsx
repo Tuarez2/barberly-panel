@@ -43,7 +43,7 @@ interface Props {
 export function SeccionEliminarCuenta({ correo, metodoAcceso }: Props) {
   const idConfirmacion = useId();
   const idClave = useId();
-  const { salir } = useSesion();
+  const { salir, marcarCierreManual } = useSesion();
   const navegar = useNavigate();
 
   const [abierto, setAbierto] = useState(false);
@@ -89,6 +89,8 @@ export function SeccionEliminarCuenta({ correo, metodoAcceso }: Props) {
         confirmacion: CONFIRMACION_ELIMINAR_CUENTA,
         idToken: sesionFirebase.idToken,
       });
+      // D-147 (T10.330): cuenta eliminada, desde aqui es salida manual aunque llegue un 401.
+      marcarCierreManual();
       // Si la API ya anonimizó la cuenta (204), un error en deleteUser no impide cerrar la sesión.
       await sesionFirebase.eliminarEnFirebase().catch(() => undefined);
       setAbierto(false);

@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   canjeCorrecto,
@@ -364,24 +364,122 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
     expect(rutaActual(enrutador)).toBe('/registro');
   });
 
-  it('T8.62: muestra el wordmark Barlis con corte, logo de Google y diseño dividido con foto de portada', async () => {
+  it('T8.62, D-147 (T10.327-T10.328): diseño dividido, orden de elementos, cursiva y frase editorial', async () => {
     crearApiFalsa();
     const { container } = renderizarPanel('/iniciar-sesion');
-    await screen.findByRole('heading', { name: 'Hola de nuevo' });
+    const titulo = await screen.findByRole('heading', { name: 'Hola de nuevo' });
+    expect(titulo.querySelector('span.italic')).toHaveTextContent('nuevo');
 
     expect(screen.getByRole('img', { name: 'Barlis' })).toBeInTheDocument();
+    expect(screen.getAllByRole('img', { name: 'Barlis' })).toHaveLength(1);
     expect(screen.getByTestId('logo-google')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continuar con Google' }).className).toContain(
+      'border-borde-secundario',
+    );
     const portada = container.querySelector('img[src="/foto-portada.webp"]');
     expect(portada).toBeInTheDocument();
     expect(portada).toHaveAttribute('alt', '');
+    expect(portada).toHaveAttribute('aria-hidden', 'true');
     expect(portada?.parentElement).toHaveClass('portada-acceso');
+    expect(portada?.parentElement).not.toHaveAttribute('aria-hidden');
+    expect(
+      screen.getByText('Tu agenda, tus barberos y tus anticipos en un solo lugar'),
+    ).toBeInTheDocument();
     expect(screen.getByText('Panel para barberías')).toBeInTheDocument();
+    expect(screen.queryByText(/recordarme/i)).not.toBeInTheDocument();
+
+    const correo = screen.getByLabelText('Correo');
     const clave = screen.getByLabelText('Contraseña');
+    const olvide = screen.getByRole('link', { name: '¿Olvidaste tu contraseña?' });
+    const botonEntrar = screen.getByRole('button', { name: 'Iniciar sesión' });
+    const botonGoogle = screen.getByRole('button', { name: 'Continuar con Google' });
+    const enlaceCrear = screen.getByRole('link', { name: 'Crear cuenta' });
+
+    expect(correo).toHaveAttribute('placeholder', 'tucorreo@ejemplo.com');
+    expect(clave).toHaveAttribute('placeholder', 'Tu contraseña');
+
+    // Orden exacto en el DOM: Correo → Contraseña → Olvidaste → Entrar → Google → Crear cuenta.
+    const ordenados = [correo, clave, olvide, botonEntrar, botonGoogle, enlaceCrear];
+    for (let i = 0; i < ordenados.length - 1; i++) {
+      const actual = ordenados[i]!;
+      const siguiente = ordenados[i + 1]!;
+      expect(actual.compareDocumentPosition(siguiente) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    }
+
     expect(clave).toHaveAttribute('type', 'password');
     fireEvent.click(screen.getByRole('button', { name: 'Mostrar: Contraseña' }));
     expect(clave).toHaveAttribute('type', 'text');
     fireEvent.click(screen.getByRole('button', { name: 'Ocultar: Contraseña' }));
     expect(clave).toHaveAttribute('type', 'password');
     expect(container.querySelector('header .bg-acento')).not.toBeInTheDocument();
+  });
+
+  it('D-147 (T10.328): enfoca Correo al abrir solo con puntero fino', async () => {
+    crearApiFalsa();
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((consulta: string) => ({ matches: consulta === '(pointer: fine)' })),
+    );
+    renderizarPanel('/iniciar-sesion');
+    expect(await screen.findByLabelText('Correo')).toHaveFocus();
+  });
+
+  it('D-147 (T10.328): no enfoca Correo con puntero grueso (teléfono)', async () => {
+    crearApiFalsa();
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: false })),
+    );
+    renderizarPanel('/iniciar-sesion');
+    expect(await screen.findByLabelText('Correo')).not.toHaveFocus();
+  });
+
+  it('D-147 (T10.328, D-117): con credenciales incorrectas vacía y enfoca Contraseña sin error de vacío, y limpia el aviso al escribir', async () => {
+    crearApiFalsa();
+    firebaseFalso.fallar('iniciar', 'auth/invalid-credential');
+    renderizarPanel('/iniciar-sesion');
+
+    await iniciar('Ana@Correo.com', 'mala1234');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Correo o contraseña incorrectos.');
+    expect(screen.getByLabelText('Correo')).toHaveValue('Ana@Correo.com');
+    const clave = screen.getByLabelText('Contraseña');
+    expect(clave).toHaveValue('');
+    expect(clave).toHaveFocus();
+    expect(screen.queryByText('Escribe tu contraseña')).not.toBeInTheDocument();
+
+    fireEvent.change(clave, { target: { value: 'n' } });
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  });
+
+  it.each(['auth/network-request-failed', 'auth/too-many-requests'])(
+    'D-147 (T10.328): con %s conserva la contraseña escrita',
+    async (codigo) => {
+      crearApiFalsa();
+      firebaseFalso.fallar('iniciar', codigo);
+      renderizarPanel('/iniciar-sesion');
+
+      await iniciar('Ana@Correo.com', 'clave1234');
+
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(screen.getByLabelText('Correo')).toHaveValue('Ana@Correo.com');
+      expect(screen.getByLabelText('Contraseña')).toHaveValue('clave1234');
+    },
+  );
+
+  it('D-147 (T10.328, D-140): en espera muestra indicador y «Entrando…» sin cambiar tamaño', async () => {
+    crearApiFalsa();
+    signInWithEmailAndPassword.mockImplementationOnce(() => new Promise(() => {}));
+    renderizarPanel('/iniciar-sesion');
+
+    await iniciar();
+
+    const boton = await screen.findByRole('button', { name: 'Entrando…' });
+    expect(boton).toBeDisabled();
+    expect(boton).toHaveAttribute('aria-busy', 'true');
+    expect(boton.className).toContain('h-12');
+    expect(boton.querySelector('.indicador-espera')).not.toBeNull();
   });
 });

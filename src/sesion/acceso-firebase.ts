@@ -193,10 +193,16 @@ export function useAccesoFirebase() {
       ? errorGoogle
       : null;
 
+  const limpiarErrorCorreo = useCallback(() => {
+    mutacionCorreo.reset();
+  }, [mutacionCorreo]);
+
   return {
     correoPendiente: mutacionCorreo.isPending,
     googleOcupado,
+    errorCorreoVisible,
     errorVisible: errorCorreoVisible ?? errorGoogleVisible,
+    limpiarErrorCorreo,
     entrarConCorreo: (solicitud: SolicitudAccesoFirebase) => mutacionCorreo.mutate(solicitud),
     entrarConGoogle: iniciarConGoogle,
   };

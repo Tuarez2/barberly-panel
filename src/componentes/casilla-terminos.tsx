@@ -36,6 +36,7 @@ export function CasillaTerminos({ marcado, alCambiar, error, deshabilitado }: Pr
           aria-describedby={error ? idError : undefined}
           onChange={(evento) => alCambiar(evento.target.checked)}
           className="mt-0.5"
+          claseEntrada="border-texto-secundario checked:border-tinta aria-invalid:border-error"
         />
         <span>
           {t.prefijo}

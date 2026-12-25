@@ -20,6 +20,19 @@ function leer(): string | null {
   }
 }
 
+function leerUsuarioGuardadoId(): string | null {
+  try {
+    const crudo = localStorage.getItem(CLAVE_METODO_ACCESO);
+    if (!crudo) return null;
+    const datos = JSON.parse(crudo) as { usuarioId?: unknown };
+    return typeof datos.usuarioId === 'string' && datos.usuarioId.length > 0
+      ? datos.usuarioId
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 function leerMetodoAcceso(usuarioId: string): MetodoAcceso | null {
   try {
     const crudo = localStorage.getItem(CLAVE_METODO_ACCESO);
@@ -44,6 +57,7 @@ function borrarMetodoAcceso(): void {
 export const almacenSesion = {
   tokenAcceso: (): string | null => tokenAcceso,
   tokenRenovacion: leer,
+  usuarioGuardadoId: leerUsuarioGuardadoId,
   metodoAcceso: leerMetodoAcceso,
   guardar(tokens: { tokenAcceso: string; tokenRenovacion: string }): void {
     tokenAcceso = tokens.tokenAcceso;

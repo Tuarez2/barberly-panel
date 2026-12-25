@@ -7,6 +7,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
@@ -26,6 +27,10 @@ export type EntradaSesion = DatosRenovacion & {
   metodoAcceso?: MetodoAcceso | null;
 };
 
+export interface SesionPerdida {
+  usuarioId: string | null;
+}
+
 export interface Sesion {
   estado: EstadoSesion;
   errorInicio: unknown;
@@ -33,6 +38,12 @@ export interface Sesion {
   errorPerfil: unknown;
   // HU-AUT-02: solo una membresia PROPIETARIO (ACTIVO, D-18) entra a la administracion.
   esPropietario: boolean;
+  // D-147 (T10.330): id del usuario de la sesion activa (del canje o del perfil) y aviso de
+  // sesion perdida automaticamente (nunca por cierre manual, primera visita ni error de red).
+  usuarioSesionId: string | null;
+  sesionPerdida: SesionPerdida | null;
+  consumirSesionPerdida: () => void;
+  marcarCierreManual: () => void;
   // D-40: recibe los tokens del canje de Firebase.
   entrar: (datos: EntradaSesion) => void;
   salir: () => Promise<void>;
@@ -76,6 +87,11 @@ export function ProveedorSesion({
   const [errorInicio, setErrorInicio] = useState<unknown>(null);
   const [intento, setIntento] = useState(0);
   const [membresiaGuardadaId, setMembresiaGuardadaId] = useState(almacenBarberiaActiva.leer);
+  const [usuarioSesionId, setUsuarioSesionId] = useState<string | null>(null);
+  const [sesionPerdida, setSesionPerdida] = useState<SesionPerdida | null>(null);
+  const usuarioActivoIdRef = useRef<string | null>(null);
+  const cerrandoManualmenteRef = useRef(false);
+  const perdidaRegistradaRef = useRef(false);
 
   // AUT-09: la barberia activa guardada es de quien tenia la sesion; otro usuario no la hereda.
   const olvidarBarberia = useCallback(() => {
@@ -83,14 +99,41 @@ export function ProveedorSesion({
     setMembresiaGuardadaId(null);
   }, []);
 
-  // D-12, AUT-09: borra la sesion local (memoria y localStorage), la barberia activa guardada y lo
-  // que se consulto con ella.
-  const olvidar = useCallback(() => {
+  const limpiarEstadoLocal = useCallback(() => {
     almacenSesion.limpiar();
     olvidarBarberia();
     clienteConsultas.clear();
+    usuarioActivoIdRef.current = null;
+    setUsuarioSesionId(null);
     setEstado('sin-sesion');
   }, [clienteConsultas, olvidarBarberia]);
+
+  // D-147 (T10.330): cierre manual o eliminacion de cuenta siempre gana frente a un 401 en vuelo.
+  const marcarCierreManual = useCallback(() => {
+    cerrandoManualmenteRef.current = true;
+    setSesionPerdida(null);
+  }, []);
+
+  const olvidarPorCierreManual = useCallback(() => {
+    cerrandoManualmenteRef.current = true;
+    setSesionPerdida(null);
+    limpiarEstadoLocal();
+  }, [limpiarEstadoLocal]);
+
+  // D-12, D-147 (T10.330): perdida automatica de sesion (401 AUTENTICACION_REQUERIDA o renovacion
+  // rechazada). Solo cuenta la primera perdida para que consultas concurrentes no pisen el usuarioId
+  // con null tras limpiar; nunca pisa un cierre manual.
+  const perderSesion = useCallback(() => {
+    if (cerrandoManualmenteRef.current || perdidaRegistradaRef.current) return;
+    perdidaRegistradaRef.current = true;
+    const usuarioId = usuarioActivoIdRef.current ?? almacenSesion.usuarioGuardadoId();
+    limpiarEstadoLocal();
+    setSesionPerdida({ usuarioId });
+  }, [limpiarEstadoLocal]);
+
+  const consumirSesionPerdida = useCallback(() => {
+    setSesionPerdida(null);
+  }, []);
 
   // D-53, RN-CTA-A: marca terminosVigentes=false al instante para que las guardias lleven a
   // /aceptar-terminos sin mostrar el error, e invalida el perfil para traer la version vigente.
@@ -106,23 +149,33 @@ export function ProveedorSesion({
     configurarCliente({
       obtenerTokenAcceso: almacenSesion.tokenAcceso,
       renovarSesion: renovarTokens,
-      alSesionInvalida: olvidar,
+      alSesionInvalida: perderSesion,
       alTerminosPendientes: marcarTerminosPendientes,
     });
     return () => configurarCliente({});
-  }, [olvidar, marcarTerminosPendientes]);
+  }, [perderSesion, marcarTerminosPendientes]);
 
-  // HU-AUT-02: con un token de renovacion guardado, al abrir el panel se renueva y sigue dentro.
+  // HU-AUT-02, D-147: con un token de renovacion guardado, al abrir el panel se renueva y sigue
+  // dentro. Solo si habia token y fue rechazado se marca sesionPerdida (sin token no hay aviso).
   // Comparte la promesa del cliente: en StrictMode o con solicitudes en curso hay una sola.
   useEffect(() => {
     if (omitirRestauracion) return;
+    const habiaToken = almacenSesion.tokenRenovacion() !== null;
+    const usuarioPrevioId = habiaToken ? almacenSesion.usuarioGuardadoId() : null;
     let activo = true;
     renovarSesion().then(
       (renovada) => {
         if (!activo) return;
-        // Sin sesion que recuperar (rechazada o sin token): tampoco queda su barberia activa.
-        if (!renovada) olvidarBarberia();
-        setEstado(renovada ? 'con-sesion' : 'sin-sesion');
+        if (!renovada) {
+          olvidarBarberia();
+          if (habiaToken && !cerrandoManualmenteRef.current && !perdidaRegistradaRef.current) {
+            perdidaRegistradaRef.current = true;
+            setSesionPerdida({ usuarioId: usuarioPrevioId });
+          }
+          setEstado('sin-sesion');
+          return;
+        }
+        setEstado('con-sesion');
       },
       (error: unknown) => {
         if (!activo) return;
@@ -144,14 +197,23 @@ export function ProveedorSesion({
   const { refetch: volverAConsultarPerfil } = consultaPerfil;
   const perfil = estado === 'con-sesion' ? consultaPerfil.data : undefined;
 
+  useEffect(() => {
+    if (perfil?.id) usuarioActivoIdRef.current = perfil.id;
+  }, [perfil?.id]);
+
   const entrar = useCallback(
     (datos: EntradaSesion) => {
+      cerrandoManualmenteRef.current = false;
+      perdidaRegistradaRef.current = false;
+      setSesionPerdida(null);
       almacenSesion.guardar(datos);
       if (datos.usuario?.id && datos.metodoAcceso) {
         almacenSesion.guardarMetodoAcceso(datos.usuario.id, datos.metodoAcceso);
       } else {
         almacenSesion.limpiarMetodoAcceso();
       }
+      usuarioActivoIdRef.current = datos.usuario?.id ?? null;
+      setUsuarioSesionId(datos.usuario?.id ?? null);
       olvidarBarberia();
       clienteConsultas.removeQueries({ queryKey: CLAVE_PERFIL });
       setErrorInicio(null);
@@ -160,9 +222,11 @@ export function ProveedorSesion({
     [clienteConsultas, olvidarBarberia],
   );
 
-  // AUT-03: revoca esta sesion en el servidor y la borra aqui aunque falle la red o la API no
-  // responda dentro del plazo.
+  // AUT-03, D-147: revoca esta sesion en el servidor y la borra aqui aunque falle la red o la API
+  // no responda dentro del plazo. Marca cierre manual antes de cualquier red para que un 401
+  // concurrente nunca muestre "Tu sesion se cerro".
   const salir = useCallback(async () => {
+    marcarCierreManual();
     const controlador = new AbortController();
     const temporizador = setTimeout(() => controlador.abort(), PLAZO_CIERRE_MS);
     const vencido = new Promise<void>((resolver) =>
@@ -182,8 +246,8 @@ export function ProveedorSesion({
     await Promise.race([cerrar(), vencido]);
     clearTimeout(temporizador);
     controlador.abort();
-    olvidar();
-  }, [olvidar]);
+    olvidarPorCierreManual();
+  }, [marcarCierreManual, olvidarPorCierreManual]);
 
   const guardarMembresia = useCallback((id: string) => {
     almacenBarberiaActiva.guardar(id);
@@ -213,6 +277,7 @@ export function ProveedorSesion({
 
   const esPropietario = perfil?.membresias.some((m) => m.rol === 'PROPIETARIO') ?? false;
   const errorPerfil = estado === 'con-sesion' ? consultaPerfil.error : null;
+  const usuarioIdActual = usuarioSesionId ?? perfil?.id ?? null;
 
   const valor = useMemo<Sesion>(
     () => ({
@@ -221,6 +286,10 @@ export function ProveedorSesion({
       perfil,
       errorPerfil,
       esPropietario,
+      usuarioSesionId: usuarioIdActual,
+      sesionPerdida,
+      consumirSesionPerdida,
+      marcarCierreManual,
       entrar,
       salir,
       reintentar,
@@ -234,6 +303,10 @@ export function ProveedorSesion({
       perfil,
       errorPerfil,
       esPropietario,
+      usuarioIdActual,
+      sesionPerdida,
+      consumirSesionPerdida,
+      marcarCierreManual,
       entrar,
       salir,
       reintentar,

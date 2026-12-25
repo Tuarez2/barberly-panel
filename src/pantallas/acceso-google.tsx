@@ -42,15 +42,21 @@ function LogoGoogle() {
 export function AccesoGoogle({ texto, separador, ocupado, alPulsar }: Props) {
   return (
     <>
-      <Button type="button" variant="outline" disabled={ocupado} onClick={alPulsar}>
-        <LogoGoogle />
-        {texto}
-      </Button>
       <div className="flex items-center gap-3" aria-hidden="true">
         <span className="h-px flex-1 bg-borde" />
         <span className={cn(tipografia.textoChico, 'text-texto-secundario')}>{separador}</span>
         <span className="h-px flex-1 bg-borde" />
       </div>
+      <Button
+        type="button"
+        variant="outline"
+        className="w-full border-borde-secundario"
+        disabled={ocupado}
+        onClick={alPulsar}
+      >
+        <LogoGoogle />
+        {texto}
+      </Button>
     </>
   );
 }

@@ -1,13 +1,14 @@
-// Proteccion de rutas del panel (HU-AUT-02, AUT-08, D-10, D-40): sin sesion → /iniciar-sesion; con
-// el perfil incompleto (sin telefono) → /completar-perfil; sin membresia PROPIETARIO → /sin-acceso;
-// con PROPIETARIO → la administracion.
+// Proteccion de rutas del panel (HU-AUT-02, AUT-08, D-10, D-40, D-147): sin sesion → /iniciar-sesion
+// (con estado interno si la sesion se perdio sola); con el perfil incompleto (sin telefono) →
+// /completar-perfil; sin membresia PROPIETARIO → /sin-acceso; con PROPIETARIO → la administracion.
 import { useEffect } from 'react';
-import { Navigate, Outlet } from 'react-router';
+import { Navigate, Outlet, useLocation } from 'react-router';
 
 import { EstadoCarga } from '@/pantallas/estado-carga';
 import { EstadoError } from '@/pantallas/estado-error';
 
 import { useBarberiaActiva } from './barberia-activa';
+import { crearEstadoSesionCerrada, leerEstadoAcceso } from './estado-acceso';
 import { useSesion } from './proveedor-sesion';
 
 type Acceso =
@@ -37,12 +38,21 @@ function useAcceso(): { acceso: Acceso; error: unknown; reintentar: () => void }
   return { acceso: esPropietario ? 'propietario' : 'sin-propietario', error: null, reintentar };
 }
 
+function RedireccionSinSesion() {
+  const { sesionPerdida } = useSesion();
+  const ubicacion = useLocation();
+  const estado = sesionPerdida
+    ? crearEstadoSesionCerrada(ubicacion, sesionPerdida.usuarioId)
+    : undefined;
+  return <Navigate to="/iniciar-sesion" replace state={estado} />;
+}
+
 // Rutas de administracion: solo propietarios.
 export function SoloPropietario() {
   const { acceso, error, reintentar } = useAcceso();
   if (acceso === 'cargando') return <EstadoCarga />;
   if (acceso === 'error') return <EstadoError error={error} alReintentar={reintentar} />;
-  if (acceso === 'sin-sesion') return <Navigate to="/iniciar-sesion" replace />;
+  if (acceso === 'sin-sesion') return <RedireccionSinSesion />;
   if (acceso === 'perfil-incompleto') return <Navigate to={RUTA_COMPLETAR_PERFIL} replace />;
   if (acceso === 'terminos-pendientes') return <Navigate to={RUTA_ACEPTAR_TERMINOS} replace />;
   if (acceso === 'sin-propietario') return <Navigate to="/sin-acceso" replace />;
@@ -69,7 +79,7 @@ export function ConSesion() {
   const { acceso, error, reintentar } = useAcceso();
   if (acceso === 'cargando') return <EstadoCarga />;
   if (acceso === 'error') return <EstadoError error={error} alReintentar={reintentar} />;
-  if (acceso === 'sin-sesion') return <Navigate to="/iniciar-sesion" replace />;
+  if (acceso === 'sin-sesion') return <RedireccionSinSesion />;
   if (acceso === 'perfil-incompleto') return <Navigate to={RUTA_COMPLETAR_PERFIL} replace />;
   if (acceso === 'terminos-pendientes') return <Navigate to={RUTA_ACEPTAR_TERMINOS} replace />;
   return <Outlet />;
@@ -80,7 +90,7 @@ export function SoloSinPropietario() {
   const { acceso, error, reintentar } = useAcceso();
   if (acceso === 'cargando') return <EstadoCarga />;
   if (acceso === 'error') return <EstadoError error={error} alReintentar={reintentar} />;
-  if (acceso === 'sin-sesion') return <Navigate to="/iniciar-sesion" replace />;
+  if (acceso === 'sin-sesion') return <RedireccionSinSesion />;
   if (acceso === 'perfil-incompleto') return <Navigate to={RUTA_COMPLETAR_PERFIL} replace />;
   if (acceso === 'terminos-pendientes') return <Navigate to={RUTA_ACEPTAR_TERMINOS} replace />;
   if (acceso === 'propietario') return <Navigate to="/" replace />;
@@ -92,7 +102,7 @@ export function SoloPerfilIncompleto() {
   const { acceso, error, reintentar } = useAcceso();
   if (acceso === 'cargando') return <EstadoCarga />;
   if (acceso === 'error') return <EstadoError error={error} alReintentar={reintentar} />;
-  if (acceso === 'sin-sesion') return <Navigate to="/iniciar-sesion" replace />;
+  if (acceso === 'sin-sesion') return <RedireccionSinSesion />;
   if (acceso !== 'perfil-incompleto') return <Navigate to="/" replace />;
   return <Outlet />;
 }
@@ -102,16 +112,31 @@ export function SoloTerminosPendientes() {
   const { acceso, error, reintentar } = useAcceso();
   if (acceso === 'cargando') return <EstadoCarga />;
   if (acceso === 'error') return <EstadoError error={error} alReintentar={reintentar} />;
-  if (acceso === 'sin-sesion') return <Navigate to="/iniciar-sesion" replace />;
+  if (acceso === 'sin-sesion') return <RedireccionSinSesion />;
   if (acceso !== 'terminos-pendientes') return <Navigate to="/" replace />;
   return <Outlet />;
 }
 
-// /iniciar-sesion, /registro, /recuperar-clave y /verificar-correo: con la sesion abierta se entra; si la renovacion fallo por red, se
-// puede iniciar sesion de nuevo.
+// /iniciar-sesion, /registro, /recuperar-clave y /verificar-correo: con la sesion abierta se entra;
+// si la renovacion fallo por red, se puede iniciar sesion de nuevo. D-147 (T10.330): si la sesion
+// anterior se perdio y vuelve la misma persona (comparando con el id del canje), regresa al destino
+// guardado en el estado interno del router; las guardias de destino siguen priorizando perfil
+// incompleto, terminos pendientes y eleccion de barberia.
 export function SoloSinSesion() {
-  const { estado } = useSesion();
+  const { estado, usuarioSesionId } = useSesion();
+  const ubicacion = useLocation();
   if (estado === 'cargando') return <EstadoCarga />;
-  if (estado === 'con-sesion') return <Navigate to="/" replace />;
+  if (estado === 'con-sesion') {
+    const estadoAcceso = leerEstadoAcceso(ubicacion.state);
+    const destino =
+      estadoAcceso?.sesionCerrada &&
+      estadoAcceso.desde &&
+      estadoAcceso.usuarioId &&
+      usuarioSesionId &&
+      estadoAcceso.usuarioId === usuarioSesionId
+        ? estadoAcceso.desde
+        : '/';
+    return <Navigate to={destino} replace />;
+  }
   return <Outlet />;
 }

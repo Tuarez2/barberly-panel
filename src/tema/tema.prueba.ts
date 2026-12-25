@@ -21,12 +21,15 @@ describe('Tema (D-26, identidad-visual.md §2)', () => {
     },
   );
 
-  it('estilos.css declara duraciones, curvaSalida, sombraHoja y prefers-reduced-motion (§4, §6.1)', () => {
+  it('estilos.css declara duraciones, curvaSalida, sombraHoja, prefers-reduced-motion y portada fija (§4, §6.1, D-147)', () => {
     expect(estilos).toContain(`--duracion-rapida: ${movimiento.duracionRapida}ms;`);
     expect(estilos).toContain(`--duracion-base: ${movimiento.duracionBase}ms;`);
     expect(estilos).toContain(`--duracion-lenta: ${movimiento.duracionLenta}ms;`);
     expect(estilos).toContain(`--curva-salida: ${movimiento.curvaSalida};`);
     expect(estilos).toContain(`--sombra-hoja: ${sombras.sombraHoja};`);
     expect(estilos).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(estilos).toContain('position: sticky;');
+    expect(estilos).toContain('align-self: start;');
+    expect(estilos).toContain('height: 100dvh;');
   });
 });
