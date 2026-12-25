@@ -10,20 +10,50 @@ import { Button } from './ui/button';
 import { WordmarkBarlis } from './wordmark-barlis';
 
 describe('Contraste en modo oscuro y tokens (E4B.S, T8.77)', () => {
-  it('MarcoAcceso dividido usa bg-velo y degradado from-velo (no tinta)', () => {
+  it('MarcoAcceso dividido usa bg-velo y degradado from-velo (no tinta) y oculta solo imagen y velo', () => {
     const { container } = render(
       <MemoryRouter>
-        <MarcoAcceso titulo="Hola de nuevo" subtitulo="Entra" dividido>
+        <MarcoAcceso
+          titulo="Hola de nuevo"
+          subtitulo="Entra"
+          dividido
+          contenidoPortada={<p>Texto editorial</p>}
+        >
           <p>Formulario</p>
         </MarcoAcceso>
       </MemoryRouter>,
     );
-    const portada = container.querySelector('[aria-hidden="true"]');
+    const portada = container.querySelector('.portada-acceso');
+    expect(portada).not.toBeNull();
+    expect(portada).not.toHaveAttribute('aria-hidden');
     expect(portada?.className).toContain('bg-velo');
     expect(portada?.className).not.toContain('bg-tinta');
+    expect(portada?.className).toContain('acceso-entrada-foto');
+    const imagen = portada?.querySelector('img');
+    expect(imagen).toHaveAttribute('aria-hidden', 'true');
     const velo = portada?.querySelector('.bg-gradient-to-t');
-    expect(velo?.className).toContain('from-velo/75');
+    expect(velo).toHaveAttribute('aria-hidden', 'true');
+    expect(velo?.className).toContain('from-velo/90');
     expect(velo?.className).not.toContain('from-tinta');
+    expect(screen.getByText('Texto editorial')).toBeInTheDocument();
+    const tarjeta = container.querySelector('[data-slot="card"]');
+    expect(tarjeta?.className).toContain('border-borde-secundario');
+    expect(tarjeta?.className).toContain('acceso-entrada-tarjeta');
+  });
+
+  it('MarcoAcceso simple conserva border-borde sin animacion ni franja de foto (D-147, T10.327)', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <MarcoAcceso titulo="Recupera tu contraseña" subtitulo="Te enviamos un enlace">
+          <p>Formulario</p>
+        </MarcoAcceso>
+      </MemoryRouter>,
+    );
+    expect(container.querySelector('.portada-acceso')).toBeNull();
+    const tarjeta = container.querySelector('[data-slot="card"]');
+    expect(tarjeta?.className).toContain('border-borde');
+    expect(tarjeta?.className).not.toContain('border-borde-secundario');
+    expect(tarjeta?.className).not.toContain('acceso-entrada-tarjeta');
   });
 
   it('Button variant="destructive" usa bg-error y text-sobre-error (contraste AA en oscuro)', () => {

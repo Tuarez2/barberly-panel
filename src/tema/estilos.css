@@ -12,6 +12,7 @@
   --color-tinta: #1b1a17;
   --color-texto-secundario: #5c574e;
   --color-borde: #ddd5c6;
+  --color-borde-secundario: #a89f8e;
   --color-primario: #9e2a2b;
   --color-primario-presionado: #7f1f20;
   --color-sobre-primario: #f4efe6;
@@ -56,6 +57,7 @@
     --color-tinta: #f4efe6;
     --color-texto-secundario: #b5ae9f;
     --color-borde: #34312b;
+    --color-borde-secundario: #5c574e;
     --color-primario: #b3262e;
     --color-primario-presionado: #8f1f25;
     --color-sobre-primario: #f4efe6;
@@ -87,6 +89,7 @@
   --color-tinta: #f4efe6;
   --color-texto-secundario: #b5ae9f;
   --color-borde: #34312b;
+  --color-borde-secundario: #5c574e;
   --color-primario: #b3262e;
   --color-primario-presionado: #8f1f25;
   --color-sobre-primario: #f4efe6;
@@ -227,19 +230,92 @@
   }
 }
 
+/* E4D.BN (D-147, T10.327, D-140): entrada del acceso dividido e indicador de botón en espera. */
+@keyframes acceso-subir {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes acceso-fundir {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes giro-indicador {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.acceso-entrada-tarjeta {
+  animation: acceso-subir var(--duracion-lenta) var(--curva-salida) both;
+}
+
+.acceso-entrada-foto {
+  animation: acceso-fundir var(--duracion-lenta) var(--curva-salida) both;
+}
+
+.indicador-espera {
+  animation: giro-indicador 900ms linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .acceso-entrada-tarjeta {
+    animation-name: acceso-fundir;
+    animation-duration: var(--duracion-rapida);
+  }
+
+  .acceso-entrada-foto {
+    animation-duration: var(--duracion-rapida);
+  }
+
+  .indicador-espera {
+    animation: none !important;
+  }
+}
+
 .portada-acceso {
+  display: block;
+  height: 8.5rem;
+}
+
+.portada-acceso-texto {
   display: none;
+}
+
+.acceso-bajo-formulario {
+  display: block;
 }
 
 @media (min-width: 64rem) {
   .portada-acceso {
-    display: grid;
-    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    height: auto;
     min-height: 100dvh;
   }
 
   .portada-acceso > img {
     position: absolute;
     inset: 0;
+  }
+
+  .portada-acceso-texto {
+    display: block;
+  }
+
+  .acceso-bajo-formulario {
+    display: none;
   }
 }

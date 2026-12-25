@@ -228,6 +228,7 @@ describe('Eliminar cuenta en /perfil (D-56, RNF-22)', () => {
 
     await screen.findByRole('heading', { name: 'Hola de nuevo' });
     expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
+    expect(screen.queryByText('Tu sesión se cerró. Entra de nuevo.')).not.toBeInTheDocument();
     expect(api.solicitudes('DELETE /usuarios/yo')[0]?.cuerpo).toEqual({
       confirmacion: 'ELIMINAR',
       idToken: 'id-token-firebase',
@@ -236,6 +237,31 @@ describe('Eliminar cuenta en /perfil (D-56, RNF-22)', () => {
     expect(signOut).toHaveBeenCalled();
     expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
     expect(localStorage.getItem(CLAVE_METODO_ACCESO)).toBeNull();
+  });
+
+  it('D-147 (T10.330): al eliminar la cuenta, un 401 en cerrar-sesion no muestra mensaje de sesión cerrada', async () => {
+    const api = conSesionGuardada(propietario);
+    almacenSesion.guardarMetodoAcceso(propietario.id, 'correo');
+    api.responder('DELETE /usuarios/yo', () => new Response(null, { status: 204 }));
+    api.responder('POST /autenticacion/cerrar-sesion', () =>
+      errorApi('AUTENTICACION_REQUERIDA', 401),
+    );
+    const { enrutador } = renderizarPanel('/perfil');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Eliminar mi cuenta' }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Eliminar cuenta' });
+
+    fireEvent.change(within(dialogo).getByLabelText('Escribe ELIMINAR para confirmar'), {
+      target: { value: 'ELIMINAR' },
+    });
+    fireEvent.change(within(dialogo).getByLabelText('Confirma con tu contraseña'), {
+      target: { value: 'MiClave123' },
+    });
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Eliminar mi cuenta' }));
+
+    await screen.findByRole('heading', { name: 'Hola de nuevo' });
+    expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
+    expect(screen.queryByText('Tu sesión se cerró. Entra de nuevo.')).not.toBeInTheDocument();
   });
 
   it('PROPIETARIO_CON_BARBERIA_ACTIVA muestra el motivo en español y no cierra la sesión', async () => {

@@ -210,4 +210,92 @@ describe('Registro con Firebase (HU-AUT-01, AUT-01, D-40)', () => {
     await screen.findByRole('heading', { name: 'Hola de nuevo' });
     expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
   });
+
+  it('D-147 (T10.329): usa marco dividido, orden de campos, nota de Google y pasos informativos', async () => {
+    crearApiFalsa();
+    const { container } = renderizarPanel('/registro');
+    const titulo = await screen.findByRole('heading', { name: 'Crea tu cuenta' });
+    expect(titulo.querySelector('span.italic')).toHaveTextContent('cuenta');
+    expect(screen.getByText('Configura tu barbería en unos minutos.')).toBeInTheDocument();
+
+    const nombre = screen.getByLabelText('Nombre');
+    const correo = screen.getByLabelText('Correo');
+    const clave = screen.getByLabelText('Contraseña');
+    const requisitos = screen.getByTestId('requisitos-clave');
+    const terminos = screen.getByRole('checkbox');
+    const botonCrear = screen.getByRole('button', { name: 'Crear cuenta' });
+    const botonGoogle = screen.getByRole('button', { name: 'Continuar con Google' });
+    const notaGoogle = screen.getByText('Con Google aceptarás los términos en el siguiente paso.');
+    const enlaceIniciar = screen.getByRole('link', { name: 'Iniciar sesión' });
+
+    expect(nombre).toHaveAttribute('placeholder', 'Tu nombre');
+    expect(correo).toHaveAttribute('placeholder', 'tucorreo@ejemplo.com');
+    expect(clave).toHaveAttribute('placeholder', 'Crea una contraseña');
+    expect(botonGoogle.className).toContain('border-borde-secundario');
+
+    const ordenados = [
+      nombre,
+      correo,
+      clave,
+      requisitos,
+      terminos,
+      botonCrear,
+      botonGoogle,
+      notaGoogle,
+      enlaceIniciar,
+    ];
+    for (let i = 0; i < ordenados.length - 1; i++) {
+      const actual = ordenados[i]!;
+      const siguiente = ordenados[i + 1]!;
+      expect(actual.compareDocumentPosition(siguiente) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    }
+
+    // Portada y bloque bajo el formulario (el CSS alterna con display: none en 1024 px).
+    const portada = container.querySelector('.portada-acceso');
+    expect(portada).not.toBeNull();
+    expect(portada).not.toHaveAttribute('aria-hidden');
+    const bloquePortada = container.querySelector('.portada-acceso-texto');
+    const bloqueMovil = container.querySelector('.acceso-bajo-formulario');
+    expect(bloquePortada).not.toBeNull();
+    expect(bloqueMovil).not.toBeNull();
+    for (const bloque of [bloquePortada, bloqueMovil]) {
+      expect(bloque?.textContent).toContain('En unos minutos tu barbería queda lista');
+      expect(bloque?.querySelectorAll('ol li')).toHaveLength(4);
+      expect(bloque?.textContent).toContain('30 días de Pro gratis, sin tarjeta');
+    }
+  });
+
+  it('D-147 (T10.329): muestra requisitos visibles desde el inicio y los marca con icono y texto al escribir', async () => {
+    crearApiFalsa();
+    renderizarPanel('/registro');
+    await screen.findByRole('heading', { name: 'Crea tu cuenta' });
+
+    const minimo = screen.getByTestId('requisito-clave-minimo');
+    const letra = screen.getByTestId('requisito-clave-letra');
+    const numero = screen.getByTestId('requisito-clave-numero');
+
+    expect(minimo).toHaveAttribute('data-cumplido', 'false');
+    expect(minimo).toHaveTextContent('Pendiente: 8 caracteres o más');
+    expect(letra).toHaveAttribute('data-cumplido', 'false');
+    expect(letra).toHaveTextContent('Pendiente: Una letra');
+    expect(numero).toHaveAttribute('data-cumplido', 'false');
+    expect(numero).toHaveTextContent('Pendiente: Un número');
+
+    const clave = screen.getByLabelText('Contraseña');
+    fireEvent.change(clave, { target: { value: 'abc' } });
+    expect(letra).toHaveAttribute('data-cumplido', 'true');
+    expect(letra).toHaveTextContent('Cumplido: Una letra');
+    expect(letra.querySelector('svg')).not.toBeNull();
+    expect(minimo).toHaveAttribute('data-cumplido', 'false');
+    expect(numero).toHaveAttribute('data-cumplido', 'false');
+
+    fireEvent.change(clave, { target: { value: 'abc12345' } });
+    expect(minimo).toHaveAttribute('data-cumplido', 'true');
+    expect(minimo).toHaveTextContent('Cumplido: 8 caracteres o más');
+    expect(letra).toHaveAttribute('data-cumplido', 'true');
+    expect(numero).toHaveAttribute('data-cumplido', 'true');
+    expect(numero).toHaveTextContent('Cumplido: Un número');
+  });
 });
