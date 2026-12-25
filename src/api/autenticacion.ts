@@ -48,6 +48,7 @@ export async function cerrarSesion(senal?: AbortSignal): Promise<void> {
   await pedir<void>('/autenticacion/panel/cerrar-sesion', {
     metodo: 'POST',
     conCredenciales: true,
+    esperar204: true,
     senal,
   });
 }

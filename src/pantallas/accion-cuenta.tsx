@@ -436,7 +436,13 @@ export function AccionCuenta() {
       {estado.tipo === 'clave-cierre-fallido' ? (
         <div className="grid gap-4">
           <AvisoError
-            mensaje={estado.tokenVencido ? t.cierreTokenVencido : t.claveActualizadaSinCierre}
+            mensaje={
+              estado.tokenVencido
+                ? t.cierreTokenVencido
+                : estado.idToken
+                  ? t.claveActualizadaSinCierre
+                  : t.claveActualizadaSinReintento
+            }
           />
           {estado.idToken ? (
             <Button

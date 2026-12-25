@@ -252,9 +252,30 @@ describe('Cambiar contraseña en /perfil (D-56)', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Reintentar' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Tu contraseña se actualizó, pero tu confirmación venció antes de cerrar las demás sesiones.',
+      'Tu contraseña se actualizó, pero tu confirmación venció antes de cerrar las demás sesiones. Para cerrarlas, cambia tu contraseña otra vez.',
     );
     expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
+  });
+
+  it('D-149 (retoque): si la contraseña cambió pero no hay idToken para reintentar, indica cambiarla otra vez', async () => {
+    const api = conSesionGuardada(propietario);
+    almacenSesion.guardarMetodoAcceso(propietario.id, 'correo');
+    const usuarioFb = crearUsuarioFalso();
+    usuarioFb.getIdToken.mockRejectedValueOnce(new Error('network-error'));
+    firebaseFalso.entregar(usuarioFb);
+    renderizarPanel('/perfil');
+
+    await screen.findByRole('heading', { name: 'Cambiar contraseña' });
+    escribir('Contraseña actual', 'ClaveVieja1');
+    escribir('Nueva contraseña', 'ClaveNueva2');
+    escribir('Confirmar nueva contraseña', 'ClaveNueva2');
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar contraseña' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Tu contraseña se actualizó, pero no pudimos cerrar tu sesión en los demás dispositivos. Para cerrarlas, cambia tu contraseña otra vez.',
+    );
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
+    expect(api.solicitudes('POST /usuarios/yo/sesiones/cerrar-otras')).toHaveLength(0);
   });
 
   it('tipo desconocido (sesión previa): muestra la sección y da mensaje claro si la cuenta es de Google', async () => {

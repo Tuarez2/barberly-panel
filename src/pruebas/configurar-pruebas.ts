@@ -28,6 +28,7 @@ afterEach(() => {
   toast.dismiss();
   // La sesion vive en memoria del modulo y en localStorage: cada prueba empieza sin ella.
   almacenSesion.limpiar();
+  almacenSesion.limpiarCierrePendiente();
   reiniciarEstadoInactividad();
   localStorage.clear();
   sessionStorage.clear();

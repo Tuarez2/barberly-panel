@@ -177,7 +177,13 @@ export function SeccionCambiarClave({ correo, metodoAcceso }: Props) {
         {estadoCierre.tipo === 'fallido' ? (
           <div className="grid gap-2">
             <AvisoError
-              mensaje={estadoCierre.tokenVencido ? t.cierreTokenVencido : t.cierreFallido}
+              mensaje={
+                estadoCierre.tokenVencido
+                  ? t.cierreTokenVencido
+                  : estadoCierre.idToken
+                    ? t.cierreFallido
+                    : t.cierreSinReintento
+              }
             />
             {estadoCierre.idToken ? (
               <div>

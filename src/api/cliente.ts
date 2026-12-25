@@ -46,6 +46,8 @@ export interface OpcionesPedido {
   autenticado?: boolean;
   // D-149: true unicamente en las tres rutas /autenticacion/panel/* para enviar la cookie HttpOnly.
   conCredenciales?: boolean;
+  // D-149: exige HTTP 204 exacto (cualquier otra respuesta se trata como error).
+  esperar204?: boolean;
   senal?: AbortSignal;
   // 'archivo': la respuesta correcta se devuelve como Blob (bytes intactos, p. ej. el BOM de un CSV)
   // con el nombre de Content-Disposition; los errores siguen llegando como JSON.
@@ -132,6 +134,14 @@ async function enviar<T>(ruta: string, opciones: OpcionesPedido): Promise<Respue
     throw new ErrorApi('SIN_CONEXION', 0, 'Sin conexión');
   }
   if (respuesta.status === 204) return { datos: undefined as T };
+  if (opciones.esperar204) {
+    const cuerpo: unknown = await respuesta.json().catch(() => null);
+    if (esSobreError(cuerpo)) {
+      const { codigo, mensaje, detalles } = cuerpo.error;
+      throw new ErrorApi(codigo, respuesta.status, mensaje, detalles);
+    }
+    throw new ErrorApi('INTERNO', respuesta.status, '');
+  }
   if (opciones.formato === 'archivo' && respuesta.ok) {
     const archivo: ArchivoDescargado = {
       contenido: await respuesta.blob(),

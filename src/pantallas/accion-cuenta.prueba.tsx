@@ -229,6 +229,52 @@ describe('Acciones de cuenta Firebase en /accion-cuenta (AUT-01, AUT-07, D-40, D
     expect(api.solicitudes('POST /autenticacion/cerrar-sesiones')).toHaveLength(2);
   });
 
+  it('D-149 (retoque): si tras restablecer no se obtiene idToken para reintentar, indica cambiarla otra vez', async () => {
+    const api = crearApiFalsa();
+    firebaseFalso.fallar('iniciar', 'auth/network-request-failed');
+
+    renderizarPanel('/accion-cuenta?mode=resetPassword&oobCode=OOB-RESET-SIN-TOKEN');
+    fireEvent.change(await screen.findByLabelText('Nueva contraseña'), {
+      target: { value: 'Barlis2026' },
+    });
+    fireEvent.change(screen.getByLabelText('Confirmar contraseña'), {
+      target: { value: 'Barlis2026' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar nueva contraseña' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Tu contraseña quedó actualizada, pero no pudimos cerrar tu sesión en los demás dispositivos. Para cerrarlas, cambia tu contraseña otra vez.',
+    );
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
+    expect(api.solicitudes('POST /autenticacion/cerrar-sesiones')).toHaveLength(0);
+  });
+
+  it('D-149 (retoque): si al reintentar cerrar-sesiones llega REAUTENTICACION_REQUERIDA, indica cambiarla otra vez', async () => {
+    const api = crearApiFalsa();
+    api.responder(
+      'POST /autenticacion/cerrar-sesiones',
+      () => errorApi('INTERNO', 500),
+      () => errorApi('REAUTENTICACION_REQUERIDA', 401),
+    );
+    const usuarioFb = crearUsuarioFalso({ tokens: ['id-token-vencido'] });
+    firebaseFalso.entregar(usuarioFb);
+
+    renderizarPanel('/accion-cuenta?mode=resetPassword&oobCode=OOB-RESET-VENCIDO-REAUTH');
+    fireEvent.change(await screen.findByLabelText('Nueva contraseña'), {
+      target: { value: 'Barlis2026' },
+    });
+    fireEvent.change(screen.getByLabelText('Confirmar contraseña'), {
+      target: { value: 'Barlis2026' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar nueva contraseña' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Tu contraseña quedó actualizada, pero pasó demasiado tiempo para cerrar las demás sesiones desde aquí. Para cerrarlas, cambia tu contraseña otra vez.',
+    );
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
+  });
+
   it('resetPassword con código vencido o usado: muestra mensaje claro y enlace para pedir otro', async () => {
     crearApiFalsa();
     firebaseFalso.fallar('verifyPasswordResetCode', 'auth/expired-action-code');

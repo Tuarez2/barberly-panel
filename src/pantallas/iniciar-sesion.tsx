@@ -46,7 +46,7 @@ const ENLACE = 'font-semibold text-tinta underline underline-offset-4';
 
 export function IniciarSesion() {
   const acceso = useAccesoFirebase();
-  const { sesionPerdida, consumirSesionPerdida } = useSesion();
+  const { sesionPerdida, cierrePendiente, consumirSesionPerdida } = useSesion();
   const ubicacion = useLocation();
   const estadoAcceso = leerEstadoAcceso(ubicacion.state);
   const [sesionCerradaDirecta] = useState(() => sesionPerdida !== null);
@@ -117,6 +117,12 @@ export function IniciarSesion() {
             <Alert role="status">
               <Info aria-hidden="true" strokeWidth={1.75} />
               <AlertDescription>{t.sesionCerrada}</AlertDescription>
+            </Alert>
+          ) : null}
+          {cierrePendiente ? (
+            <Alert role="status">
+              <Info aria-hidden="true" strokeWidth={1.75} />
+              <AlertDescription>{t.cierrePendiente}</AlertDescription>
             </Alert>
           ) : null}
           <CampoTexto

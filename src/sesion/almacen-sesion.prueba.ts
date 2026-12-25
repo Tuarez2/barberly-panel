@@ -5,9 +5,14 @@ import { crearApiFalsa, errorApi, json, sinRed } from '@/pruebas/api-falsa';
 
 import {
   almacenSesion,
+  canjearPanelSeguro,
+  cerrarSesionServidor,
+  CLAVE_CIERRE_PENDIENTE,
   CLAVE_METODO_ACCESO,
   CLAVE_RENOVACION_HEREDADA,
+  intentarCerrarPendiente,
   limpiarTokenRenovacionHeredado,
+  NOMBRE_BLOQUEO_SESION,
   renovarTokens,
 } from './almacen-sesion';
 import {
@@ -172,20 +177,178 @@ describe('Sesion del panel con cookie HttpOnly (D-12, AUT-04, D-149)', () => {
     expect(localStorage.getItem(CLAVE_ACTIVIDAD)).toBe(String(t0 + 60_000));
   });
 
-  it('D-149: usa navigator.locks para serializar renovaciones entre pestañas cuando esta disponible', async () => {
+  it('D-149: usa el mismo navigator.locks para serializar renovar, cerrar y canjear entre pestañas', async () => {
     const api = crearApiFalsa();
     almacenSesion.guardarMetodoAcceso('u1', 'correo');
     api.responder('POST /autenticacion/panel/renovar', () =>
       json({ datos: { tokenAcceso: 'acceso-con-lock' } }),
     );
-    const requestLock = vi.fn(async (_nombre: string, fn: () => Promise<boolean>) => fn());
+    api.responder(
+      'POST /autenticacion/panel/cerrar-sesion',
+      () => new Response(null, { status: 204 }),
+    );
+    api.responder('POST /autenticacion/panel/firebase', () =>
+      json({
+        datos: {
+          tokenAcceso: 'acceso-canje',
+          usuario: {
+            id: 'u1',
+            nombre: 'Ana',
+            correo: 'ana@correo.com',
+            telefono: null,
+            urlFoto: null,
+            perfilCompleto: true,
+            terminosVigentes: true,
+            versionTerminosVigente: '2026-12',
+          },
+        },
+      }),
+    );
+    const requestLock = vi.fn(async <R>(_nombre: string, fn: () => Promise<R>) => fn());
     Object.defineProperty(navigator, 'locks', {
       value: { request: requestLock },
       configurable: true,
     });
+    try {
+      await expect(renovarTokens()).resolves.toBe(true);
+      await expect(cerrarSesionServidor()).resolves.toBe(true);
+      await expect(
+        canjearPanelSeguro({ idToken: 'id-token', dispositivo: 'panel web' }),
+      ).resolves.toMatchObject({ tokenAcceso: 'acceso-canje' });
+      expect(requestLock).toHaveBeenCalledTimes(3);
+      for (const llamada of requestLock.mock.calls) {
+        expect(llamada[0]).toBe(NOMBRE_BLOQUEO_SESION);
+      }
+    } finally {
+      Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true });
+    }
+  });
 
-    await expect(renovarTokens()).resolves.toBe(true);
-    expect(requestLock).toHaveBeenCalledWith('barlis.renovacion.panel', expect.any(Function));
+  it('D-149 (retoque): guarda barberly.cierrePendiente antes de llamar y solo lo borra con HTTP 204; usa memoria sin localStorage', async () => {
+    const api = crearApiFalsa();
+    let marcadoAntesDeLlamar = false;
+    api.responder(
+      'POST /autenticacion/panel/cerrar-sesion',
+      () => {
+        marcadoAntesDeLlamar = localStorage.getItem(CLAVE_CIERRE_PENDIENTE) === '1';
+        return sinRed();
+      },
+      // Un 200 sin 204 tampoco limpia el cierre pendiente.
+      () => json({ datos: null }),
+      () => new Response(null, { status: 204 }),
+    );
+
+    await expect(cerrarSesionServidor()).resolves.toBe(false);
+    expect(marcadoAntesDeLlamar).toBe(true);
+    expect(localStorage.getItem(CLAVE_CIERRE_PENDIENTE)).toBe('1');
+    expect(almacenSesion.tieneCierrePendiente()).toBe(true);
+
+    // Con 200 (no 204) sigue pendiente.
+    await expect(intentarCerrarPendiente()).resolves.toBe(false);
+    expect(localStorage.getItem(CLAVE_CIERRE_PENDIENTE)).toBe('1');
+
+    // Solo con 204 se limpia.
+    await expect(intentarCerrarPendiente()).resolves.toBe(true);
+    expect(localStorage.getItem(CLAVE_CIERRE_PENDIENTE)).toBeNull();
+    expect(almacenSesion.tieneCierrePendiente()).toBe(false);
+
+    // Respaldo en memoria cuando localStorage falla.
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('sin almacenamiento');
+    });
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('sin almacenamiento');
+    });
+    api.responder(
+      'POST /autenticacion/panel/cerrar-sesion',
+      sinRed,
+      () => new Response(null, { status: 204 }),
+    );
+    await expect(cerrarSesionServidor()).resolves.toBe(false);
+    expect(almacenSesion.tieneCierrePendiente()).toBe(true);
+    await expect(intentarCerrarPendiente()).resolves.toBe(true);
+    expect(almacenSesion.tieneCierrePendiente()).toBe(false);
+  });
+
+  it('D-149 (retoque): con cierrePendiente activo, renovarTokens nunca renueva aunque haya indicio e intenta cerrar primero', async () => {
+    const api = crearApiFalsa();
+    almacenSesion.guardarMetodoAcceso('u1', 'correo');
+    almacenSesion.marcarCierrePendiente();
+    api.responder('POST /autenticacion/panel/renovar', () =>
+      json({ datos: { tokenAcceso: 'no-debe-usarse' } }),
+    );
+    api.responder(
+      'POST /autenticacion/panel/cerrar-sesion',
+      sinRed,
+      () => new Response(null, { status: 204 }),
+    );
+
+    // Primer intento falla el cierre: no renueva, limpia el indicio pero conserva cierrePendiente.
+    await expect(renovarTokens()).resolves.toBe(false);
+    expect(api.solicitudes('POST /autenticacion/panel/renovar')).toHaveLength(0);
+    expect(api.solicitudes('POST /autenticacion/panel/cerrar-sesion')).toHaveLength(1);
+    expect(almacenSesion.tieneCierrePendiente()).toBe(true);
+    expect(localStorage.getItem(CLAVE_METODO_ACCESO)).toBeNull();
+
+    // Segundo intento recibe 204: tampoco renueva y limpia cierrePendiente.
+    almacenSesion.guardarMetodoAcceso('u1', 'correo');
+    await expect(renovarTokens()).resolves.toBe(false);
+    expect(api.solicitudes('POST /autenticacion/panel/renovar')).toHaveLength(0);
+    expect(api.solicitudes('POST /autenticacion/panel/cerrar-sesion')).toHaveLength(2);
+    expect(almacenSesion.tieneCierrePendiente()).toBe(false);
+  });
+
+  it('D-149 (retoque): canjearPanelSeguro cierra antes del canje y un reintento atrasado concurrente nunca cierra la sesion nueva', async () => {
+    const api = crearApiFalsa();
+    const orden: string[] = [];
+    let resolverCanje!: (respuesta: Response) => void;
+    almacenSesion.marcarCierrePendiente();
+
+    api.responder('POST /autenticacion/panel/cerrar-sesion', () => {
+      orden.push('cerrar');
+      // Simula que el cierre falla por 500 antes del canje para probar el peor caso:
+      // el canje igual logra abrir sesion nueva y debe cancelar cualquier reintento atrasado.
+      return errorApi('INTERNO', 500);
+    });
+    api.responder('POST /autenticacion/panel/firebase', () => {
+      orden.push('canjear');
+      return new Promise<Response>((resolver) => {
+        resolverCanje = resolver;
+      });
+    });
+
+    const promesaCanje = canjearPanelSeguro({ idToken: 'id-nuevo', dispositivo: 'panel web' });
+    // Espera hasta que el canje ya este en vuelo dentro del bloqueo.
+    await vi.waitFor(() => expect(orden).toEqual(['cerrar', 'canjear']));
+
+    // Un reintento atrasado llega mientras el canje tiene el bloqueo.
+    const promesaReintento = intentarCerrarPendiente();
+
+    resolverCanje(
+      json({
+        datos: {
+          tokenAcceso: 'acceso-sesion-nueva',
+          usuario: {
+            id: 'u1',
+            nombre: 'Ana',
+            correo: 'ana@correo.com',
+            telefono: null,
+            urlFoto: null,
+            perfilCompleto: true,
+            terminosVigentes: true,
+            versionTerminosVigente: '2026-12',
+          },
+        },
+      }),
+    );
+
+    const [datos, reintentoConfirmado] = await Promise.all([promesaCanje, promesaReintento]);
+    expect(datos.tokenAcceso).toBe('acceso-sesion-nueva');
+    expect(reintentoConfirmado).toBe(false);
+    expect(almacenSesion.tieneCierrePendiente()).toBe(false);
+    // El reintento atrasado nunca volvio a llamar a cerrar-sesion despues del canje.
+    expect(orden).toEqual(['cerrar', 'canjear']);
+    expect(api.solicitudes('POST /autenticacion/panel/cerrar-sesion')).toHaveLength(1);
   });
 
   it('guarda el metodo de acceso por usuario, permite leer usuarioGuardadoId y lo borra al limpiar la sesion', () => {

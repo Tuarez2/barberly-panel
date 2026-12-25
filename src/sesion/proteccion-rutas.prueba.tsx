@@ -12,7 +12,13 @@ import {
 } from '@/pruebas/api-falsa';
 import { renderizarPanel, rutaActual } from '@/pruebas/renderizar';
 
-import { almacenSesion, CLAVE_METODO_ACCESO, CLAVE_RENOVACION_HEREDADA } from './almacen-sesion';
+import { almacenBarberiaActiva } from './almacen-barberia-activa';
+import {
+  almacenSesion,
+  CLAVE_CIERRE_PENDIENTE,
+  CLAVE_METODO_ACCESO,
+  CLAVE_RENOVACION_HEREDADA,
+} from './almacen-sesion';
 import { CLAVE_ACTIVIDAD, LIMITE_INACTIVIDAD_MS } from './inactividad';
 import { PLAZO_CIERRE_MS } from './proveedor-sesion';
 
@@ -548,5 +554,211 @@ describe('Sesión terminada y regreso (D-147, T10.330)', () => {
     await entrarConCorreoEnPantalla();
     expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
     expect(rutaActual(enrutador)).toBe('/resumen');
+  });
+});
+
+describe('Cierre pendiente y cambio de persona entre pestañas (D-149, retoque)', () => {
+  const BARBERIA_ID = '6f1c2a40-0000-4000-8000-000000000200';
+  const AVISO_CIERRE_PENDIENTE =
+    'Sin conexión. Terminaremos de cerrar tu sesión cuando vuelva internet.';
+
+  function entrarConCorreoEnPantalla() {
+    fireEvent.change(screen.getByLabelText('Correo'), { target: { value: 'ana@correo.com' } });
+    fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'clave1234' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
+  }
+
+  it('cierre sin red deja cierrePendiente con aviso en /iniciar-sesion y reintenta al volver internet (online)', async () => {
+    const api = conSesionGuardada(['PROPIETARIO']);
+    api.responder(
+      'POST /autenticacion/panel/cerrar-sesion',
+      sinRed,
+      () => new Response(null, { status: 204 }),
+    );
+    const { enrutador } = renderizarPanel('/');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
+
+    await screen.findByRole('heading', { name: 'Hola de nuevo' });
+    expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
+    expect(localStorage.getItem(CLAVE_CIERRE_PENDIENTE)).toBe('1');
+    expect(screen.getByText(AVISO_CIERRE_PENDIENTE)).toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+
+    await waitFor(() => expect(localStorage.getItem(CLAVE_CIERRE_PENDIENTE)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(AVISO_CIERRE_PENDIENTE)).not.toBeInTheDocument());
+    expect(api.solicitudes('POST /autenticacion/panel/cerrar-sesion')).toHaveLength(2);
+  });
+
+  it('recarga con cierre pendiente nunca renueva aunque exista barberly.metodoAcceso y reintenta al volver a la pestaña', async () => {
+    const api = crearApiFalsa();
+    almacenSesion.guardarMetodoAcceso(usuario.id, 'correo');
+    almacenSesion.marcarCierrePendiente();
+    api.responder('POST /autenticacion/panel/renovar', () =>
+      json({ datos: { tokenAcceso: 'no-debe-pedirse' } }),
+    );
+    api.responder(
+      'POST /autenticacion/panel/cerrar-sesion',
+      sinRed,
+      () => new Response(null, { status: 204 }),
+    );
+    const { enrutador } = renderizarPanel('/');
+
+    await screen.findByRole('heading', { name: 'Hola de nuevo' });
+    expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
+    expect(api.solicitudes('POST /autenticacion/panel/renovar')).toHaveLength(0);
+    expect(api.solicitudes('POST /autenticacion/panel/cerrar-sesion')).toHaveLength(1);
+    expect(localStorage.getItem(CLAVE_METODO_ACCESO)).toBeNull();
+    expect(localStorage.getItem(CLAVE_CIERRE_PENDIENTE)).toBe('1');
+    expect(screen.getByText(AVISO_CIERRE_PENDIENTE)).toBeInTheDocument();
+    expect(screen.queryByText('Tu sesión se cerró. Entra de nuevo.')).not.toBeInTheDocument();
+
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    await waitFor(() => expect(localStorage.getItem(CLAVE_CIERRE_PENDIENTE)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(AVISO_CIERRE_PENDIENTE)).not.toBeInTheDocument());
+    expect(api.solicitudes('POST /autenticacion/panel/renovar')).toHaveLength(0);
+    expect(api.solicitudes('POST /autenticacion/panel/cerrar-sesion')).toHaveLength(2);
+  });
+
+  it('entrar con un cierre pendiente intenta cerrar antes del canje y un reintento atrasado no cierra la sesión nueva', async () => {
+    const api = crearApiFalsa();
+    const orden: string[] = [];
+    let resolverCanje!: (respuesta: Response) => void;
+    almacenSesion.marcarCierrePendiente();
+
+    api.responder(
+      'POST /autenticacion/panel/cerrar-sesion',
+      // Primer intento al abrir /iniciar-sesion falla (sin red).
+      sinRed,
+      // Segundo intento dentro del bloqueo justo antes del canje responde 204.
+      () => {
+        orden.push('cerrar-antes-canje');
+        return new Response(null, { status: 204 });
+      },
+      // Si ocurriera un tercer intento despues del canje, quedaria registrado.
+      () => {
+        orden.push('cerrar-tardio-prohibido');
+        return new Response(null, { status: 204 });
+      },
+    );
+    api.responder('POST /autenticacion/panel/firebase', () => {
+      orden.push('canje');
+      return new Promise<Response>((resolver) => {
+        resolverCanje = resolver;
+      });
+    });
+    api.responder('GET /usuarios/yo', () => json({ datos: perfil(['PROPIETARIO']) }));
+
+    const { enrutador } = renderizarPanel('/iniciar-sesion');
+    await screen.findByText(AVISO_CIERRE_PENDIENTE);
+
+    entrarConCorreoEnPantalla();
+    await waitFor(() => expect(orden).toEqual(['cerrar-antes-canje', 'canje']));
+
+    // Reintento atrasado disparado mientras el canje esta en vuelo.
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+      window.dispatchEvent(new Event('focus'));
+    });
+
+    resolverCanje(canjeCorrecto()());
+
+    expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
+    expect(rutaActual(enrutador)).toBe('/resumen');
+    expect(localStorage.getItem(CLAVE_CIERRE_PENDIENTE)).toBeNull();
+    expect(orden).toEqual(['cerrar-antes-canje', 'canje']);
+  });
+
+  it('inactividad de 12 h sin red guarda cierrePendiente, avisa en /iniciar-sesion y reintenta al volver internet', async () => {
+    const api = conSesionGuardada(['PROPIETARIO']);
+    api.responder(
+      'POST /autenticacion/panel/cerrar-sesion',
+      sinRed,
+      () => new Response(null, { status: 204 }),
+    );
+    const { enrutador } = renderizarPanel('/');
+    await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
+
+    const futuro = Date.now() + LIMITE_INACTIVIDAD_MS + 1_000;
+    const espiaAhora = vi.spyOn(Date, 'now').mockReturnValue(futuro);
+    try {
+      act(() => {
+        window.dispatchEvent(new Event('focus'));
+      });
+      await screen.findByRole('heading', { name: 'Hola de nuevo' });
+      expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
+      expect(screen.getByText('Tu sesión se cerró. Entra de nuevo.')).toBeInTheDocument();
+      expect(screen.getByText(AVISO_CIERRE_PENDIENTE)).toBeInTheDocument();
+      expect(localStorage.getItem(CLAVE_CIERRE_PENDIENTE)).toBe('1');
+
+      act(() => {
+        window.dispatchEvent(new Event('online'));
+      });
+
+      await waitFor(() => expect(localStorage.getItem(CLAVE_CIERRE_PENDIENTE)).toBeNull());
+      await waitFor(() =>
+        expect(screen.queryByText(AVISO_CIERRE_PENDIENTE)).not.toBeInTheDocument(),
+      );
+      expect(api.solicitudes('POST /autenticacion/panel/cerrar-sesion')).toHaveLength(2);
+    } finally {
+      espiaAhora.mockRestore();
+    }
+  });
+
+  it('si barberly.metodoAcceso cambia a otro usuarioId en otra pestaña, descarta token, caché y barbería activa, y recarga en /', async () => {
+    const api = conSesionGuardada(['PROPIETARIO']);
+    api.responder(`GET /barberias/${BARBERIA_ID}/servicios`, () => json({ datos: [] }));
+    almacenBarberiaActiva.guardar('6f1c2a40-0000-4000-8000-000000000100');
+    const recargarEnInicio = vi.fn();
+
+    const { clienteConsultas } = renderizarPanel('/servicios', { recargarEnInicio });
+    await waitFor(() =>
+      expect(api.solicitudes(`GET /barberias/${BARBERIA_ID}/servicios`)).toHaveLength(1),
+    );
+    expect(almacenSesion.tokenAcceso()).toBe('acceso-nuevo');
+    expect(clienteConsultas.getQueryData(['perfil'])).toBeDefined();
+    const limpiarCache = vi.spyOn(clienteConsultas, 'clear');
+
+    // Si cambia pero sigue siendo la misma persona, no recarga.
+    const mismoUsuario = JSON.stringify({ usuarioId: usuario.id, metodo: 'google' });
+    localStorage.setItem(CLAVE_METODO_ACCESO, mismoUsuario);
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: CLAVE_METODO_ACCESO, newValue: mismoUsuario }),
+      );
+    });
+    expect(recargarEnInicio).not.toHaveBeenCalled();
+
+    // Si entra otra persona en otra pestaña, descarta todo lo de esta y recarga en "/".
+    const otraPersona = JSON.stringify({
+      usuarioId: '6f1c2a40-0000-4000-8000-000000000099',
+      metodo: 'correo',
+    });
+    localStorage.setItem(CLAVE_METODO_ACCESO, otraPersona);
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: CLAVE_METODO_ACCESO, newValue: otraPersona }),
+      );
+    });
+
+    expect(recargarEnInicio).toHaveBeenCalledTimes(1);
+    expect(limpiarCache).toHaveBeenCalledTimes(1);
+    expect(almacenSesion.tokenAcceso()).toBeNull();
+    expect(almacenBarberiaActiva.leer()).toBeNull();
+    expect(clienteConsultas.getQueryData(['perfil'])).toBeUndefined();
+    expect(
+      clienteConsultas
+        .getQueryCache()
+        .getAll()
+        .every((consulta) => consulta.state.data === undefined),
+    ).toBe(true);
+    // Conserva el indicio de la nueva persona en localStorage para que "/" cargue su sesion.
+    expect(localStorage.getItem(CLAVE_METODO_ACCESO)).toBe(otraPersona);
   });
 });
