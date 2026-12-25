@@ -11,8 +11,7 @@ import { useForm } from 'react-hook-form';
 import { Link, useLocation, useParams } from 'react-router';
 import { z } from 'zod';
 
-import { invalidarPanel } from '@/api/panel';
-import { claveBarberia, portadaValida } from '@/api/barberias';
+import { portadaValida } from '@/api/barberias';
 import { ErrorApi, urlArchivo } from '@/api/cliente';
 import {
   type ElementoPersonal,
@@ -22,15 +21,17 @@ import {
   type ServicioGestion,
 } from '@/api/contrato';
 import { useBarberiaGestion } from '@/api/gestion';
-import { clavePersonalHorarios, useHorarios } from '@/api/horarios';
+import { useHorarios } from '@/api/horarios';
 import {
   clavePersonal,
   editarPersonal,
+  invalidarTrasCambioPersonal,
   quitarFotoBarbero,
   subirFotoBarbero,
   usePersonal,
 } from '@/api/personal';
 import { useServiciosGestion } from '@/api/servicios';
+import { useSuscripcion } from '@/api/suscripcion';
 import { AvisoError } from '@/componentes/aviso-error';
 import { avisarExito } from '@/componentes/avisos';
 import { AyudaInfo } from '@/componentes/ayuda-info';
@@ -65,9 +66,10 @@ import {
 } from '@/componentes/ui/form';
 import { DIAS, resumenDia } from '@/pantallas/gestion-horario-esquema';
 import { CargaHorarios, ErrorHorarios } from '@/pantallas/horarios-estados';
-import { CargaPersonal, ErrorPersonal } from '@/pantallas/gestion-personal';
+import { AvisoErrorPersonal, CargaPersonal, ErrorPersonal } from '@/pantallas/gestion-personal';
 import { TrabajosBarbero } from '@/pantallas/gestion-personal-trabajos';
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
+import { useSesion } from '@/sesion/proveedor-sesion';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import {
@@ -269,12 +271,7 @@ function FormularioPerfilBarbero({
           serviciosIds: actualizado.barbero.servicios,
         });
       }
-      await Promise.all([
-        clienteConsultas.invalidateQueries({ queryKey: clavePersonal(barberiaId) }),
-        clienteConsultas.invalidateQueries({ queryKey: clavePersonalHorarios(barberiaId) }),
-        clienteConsultas.invalidateQueries({ queryKey: claveBarberia(barberiaId), exact: true }),
-        invalidarPanel(clienteConsultas, barberiaId),
-      ]);
+      await invalidarTrasCambioPersonal(clienteConsultas, barberiaId);
       avisarExito(t.guardado);
     },
     onError: (error) => {
@@ -289,11 +286,13 @@ function FormularioPerfilBarbero({
     },
   });
 
+  const esBarbero = elemento.rol === 'BARBERO';
+
   const enviar = (datos: SalidaPerfil) => {
     setAviso(null);
     mutacion.mutate({
       nombreVisible: datos.nombreVisible,
-      puedeEditarHorario: datos.puedeEditarHorario,
+      ...(esBarbero ? { puedeEditarHorario: datos.puedeEditarHorario } : {}),
       serviciosIds: datos.serviciosIds,
     });
   };
@@ -318,21 +317,23 @@ function FormularioPerfilBarbero({
               etiqueta={t.nombreVisible}
               info={t.ayudaNombreVisible}
             />
-            <FormField
-              control={formulario.control}
-              name="puedeEditarHorario"
-              render={({ field: { value, onChange, ...campo } }) => (
-                <FormItem className="flex flex-row items-center gap-3">
-                  <FormControl>
-                    <Switch {...campo} checked={value} onCheckedChange={onChange} />
-                  </FormControl>
-                  <FormLabel className="cursor-pointer">{t.puedeEditarHorario}</FormLabel>
-                  <AyudaInfo aria-label={textos.ayuda(t.puedeEditarHorario)}>
-                    {t.ayudaPuedeEditarHorario}
-                  </AyudaInfo>
-                </FormItem>
-              )}
-            />
+            {esBarbero ? (
+              <FormField
+                control={formulario.control}
+                name="puedeEditarHorario"
+                render={({ field: { value, onChange, ...campo } }) => (
+                  <FormItem className="flex flex-row items-center gap-3">
+                    <FormControl>
+                      <Switch {...campo} checked={value} onCheckedChange={onChange} />
+                    </FormControl>
+                    <FormLabel className="cursor-pointer">{t.puedeEditarHorario}</FormLabel>
+                    <AyudaInfo aria-label={textos.ayuda(t.puedeEditarHorario)}>
+                      {t.ayudaPuedeEditarHorario}
+                    </AyudaInfo>
+                  </FormItem>
+                )}
+              />
+            ) : null}
             <FormField
               control={formulario.control}
               name="serviciosIds"
@@ -454,6 +455,136 @@ function HorarioPropio({
   );
 }
 
+function TarjetaAtencionPropietario({
+  barberiaId,
+  elemento,
+}: {
+  barberiaId: string;
+  elemento: ElementoPersonal;
+}) {
+  const clienteConsultas = useQueryClient();
+  const { recargarPerfil } = useSesion();
+  const zonaHoraria = useBarberiaGestion().data?.zonaHoraria;
+  const suscripcion = useSuscripcion(barberiaId);
+  const [errorAtencion, setErrorAtencion] = useState<unknown>(null);
+  const [conflictos, setConflictos] = useState<CitaConflictoPersonal[]>([]);
+  const [confirmar, setConfirmar] = useState(false);
+
+  const mutacion = useMutation({
+    mutationFn: (atiende: boolean) => editarPersonal(barberiaId, elemento.membresiaId, { atiende }),
+    onSuccess: async (_actualizado, atiende) => {
+      setErrorAtencion(null);
+      setConflictos([]);
+      await invalidarTrasCambioPersonal(clienteConsultas, barberiaId);
+      await recargarPerfil().catch(() => null);
+      avisarExito(atiende ? tPersonal.atencionActivada : t.dejoDeAtender);
+    },
+    onError: (error) => {
+      setConflictos(citasEnConflictoPersonal(error));
+      setErrorAtencion(error);
+      if (error instanceof ErrorApi && error.codigo === 'LIMITE_BARBEROS') {
+        void suscripcion.refetch();
+      }
+    },
+  });
+
+  const cambiarAtencion = (atiende: boolean) => {
+    setErrorAtencion(null);
+    setConflictos([]);
+    mutacion.mutate(atiende);
+  };
+
+  const atiende = elemento.barbero !== null;
+
+  return (
+    <Card role="region" aria-labelledby="titulo-atencion-propietario">
+      <CardContent className="grid gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="titulo-atencion-propietario" className={cn(tipografia.subtitulo, 'text-tinta')}>
+            {t.atencionTitulo}
+          </h2>
+          <Badge variant={atiende ? 'exito' : 'neutra'}>
+            {atiende ? tPersonal.propietarioAtiende : tPersonal.roles.PROPIETARIO}
+          </Badge>
+        </div>
+        <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
+          {atiende ? t.atencionActivaMensaje : t.atencionInactivaMensaje}
+        </p>
+        {errorAtencion ? (
+          <AvisoErrorPersonal error={errorAtencion} estadoSuscripcion={suscripcion.data?.estado} />
+        ) : null}
+        {conflictos.length > 0 ? (
+          <div className="grid gap-2 rounded-chico border border-aviso bg-fondo p-4">
+            <p className={cn(tipografia.textoChico, 'font-semibold text-aviso')}>
+              {t.citasConflictoDejarDeAtender}
+            </p>
+            {zonaHoraria ? (
+              <ul className="grid gap-1">
+                {conflictos.map((cita) => (
+                  <li
+                    key={cita.id}
+                    className={cn(tipografia.textoChico, 'cifra text-tinta first-letter:uppercase')}
+                  >
+                    {formatearCita(cita.iniciaEn, zonaHoraria)}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className={cn(tipografia.textoChico, 'text-texto-secundario')} role="status">
+                {textos.horarios.afectadasCargando}
+              </p>
+            )}
+          </div>
+        ) : null}
+        <div>
+          {atiende ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={mutacion.isPending}
+              aria-busy={mutacion.isPending}
+              onClick={() => {
+                setErrorAtencion(null);
+                setConflictos([]);
+                setConfirmar(true);
+              }}
+            >
+              {mutacion.isPending ? t.dejandoDeAtender : t.dejarDeAtender}
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={mutacion.isPending}
+              aria-busy={mutacion.isPending}
+              onClick={() => cambiarAtencion(true)}
+            >
+              {mutacion.isPending ? tPersonal.activandoAtencion : tPersonal.yoTambienAtiendo}
+            </Button>
+          )}
+        </div>
+      </CardContent>
+      <AlertDialog open={confirmar} onOpenChange={setConfirmar}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t.dejarDeAtenderTitulo}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t.dejarDeAtenderDescripcion}
+              {elemento.citasFuturas > 0 ? ` ${t.desactivarCitas(elemento.citasFuturas)}` : ''}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{textos.guardado.cancelar}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => cambiarAtencion(false)}>
+              {t.dejarDeAtenderConfirmar}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </Card>
+  );
+}
+
 function EstadoMembresia({
   barberiaId,
   elemento,
@@ -463,7 +594,8 @@ function EstadoMembresia({
 }) {
   const clienteConsultas = useQueryClient();
   const zonaHoraria = useBarberiaGestion().data?.zonaHoraria;
-  const [aviso, setAviso] = useState<Aviso>(null);
+  const suscripcion = useSuscripcion(barberiaId);
+  const [errorEstado, setErrorEstado] = useState<unknown>(null);
   const [conflictos, setConflictos] = useState<CitaConflictoPersonal[]>([]);
   const [confirmar, setConfirmar] = useState(false);
 
@@ -472,12 +604,8 @@ function EstadoMembresia({
       editarPersonal(barberiaId, elemento.membresiaId, { estado }),
     onSuccess: async (_actualizado, estado) => {
       setConflictos([]);
-      await Promise.all([
-        clienteConsultas.invalidateQueries({ queryKey: clavePersonal(barberiaId) }),
-        clienteConsultas.invalidateQueries({ queryKey: clavePersonalHorarios(barberiaId) }),
-        clienteConsultas.invalidateQueries({ queryKey: claveBarberia(barberiaId), exact: true }),
-        invalidarPanel(clienteConsultas, barberiaId),
-      ]);
+      setErrorEstado(null);
+      await invalidarTrasCambioPersonal(clienteConsultas, barberiaId);
       const mensaje =
         estado === 'ACTIVO'
           ? t.reactivado
@@ -488,12 +616,15 @@ function EstadoMembresia({
     },
     onError: (error) => {
       setConflictos(citasEnConflictoPersonal(error));
-      setAviso({ tipo: 'error', mensaje: mensajeDeError(error) });
+      setErrorEstado(error);
+      if (error instanceof ErrorApi && error.codigo === 'LIMITE_BARBEROS') {
+        void suscripcion.refetch();
+      }
     },
   });
 
   const cambiarEstado = (estado: 'ACTIVO' | 'INACTIVO') => {
-    setAviso(null);
+    setErrorEstado(null);
     setConflictos([]);
     mutacion.mutate(estado);
   };
@@ -523,7 +654,9 @@ function EstadoMembresia({
         {mensajeActual ? (
           <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{mensajeActual}</p>
         ) : null}
-        {aviso ? <AvisoError mensaje={aviso.mensaje} /> : null}
+        {errorEstado ? (
+          <AvisoErrorPersonal error={errorEstado} estadoSuscripcion={suscripcion.data?.estado} />
+        ) : null}
         {conflictos.length > 0 ? (
           <div className="grid gap-2 rounded-chico border border-aviso bg-fondo p-4">
             <p className={cn(tipografia.textoChico, 'font-semibold text-aviso')}>
@@ -555,7 +688,7 @@ function EstadoMembresia({
               disabled={mutacion.isPending}
               aria-busy={mutacion.isPending}
               onClick={() => {
-                setAviso(null);
+                setErrorEstado(null);
                 setConflictos([]);
                 setConfirmar(true);
               }}
@@ -618,13 +751,20 @@ function EstadoMembresia({
 export function GestionPersonalDetalle() {
   const { membresiaId } = useParams();
   const { state } = useLocation();
-  const { barberiaId } = useBarberiaActiva();
+  const { barberiaId, membresia } = useBarberiaActiva();
   const consultaPersonal = usePersonal(paginaInicial(state));
   const consultaServicios = useServiciosGestion();
   const consultaHorarios = useHorarios();
 
   const elemento = consultaPersonal.data?.datos.find((item) => item.membresiaId === membresiaId);
   const titulo = elemento ? (elemento.barbero?.nombreVisible ?? elemento.usuario.nombre) : t.titulo;
+  const esPropioPropietario =
+    elemento !== undefined &&
+    elemento.rol === 'PROPIETARIO' &&
+    elemento.estado === 'ACTIVO' &&
+    elemento.membresiaId === membresia?.id;
+  const conCitasFuturas =
+    elemento !== undefined && elemento.barbero !== null && elemento.estado !== 'INVITADO';
 
   return (
     <Pagina
@@ -644,7 +784,7 @@ export function GestionPersonalDetalle() {
       {consultaPersonal.data && !elemento ? <AvisoError mensaje={t.noEncontrado} /> : null}
       {elemento && barberiaId ? (
         <div className="grid gap-6">
-          {elemento.rol === 'BARBERO' && elemento.estado !== 'INVITADO' ? (
+          {conCitasFuturas ? (
             <div className="flex flex-wrap items-center gap-3">
               <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
                 {t.citasFuturas(elemento.citasFuturas)}
@@ -698,6 +838,9 @@ export function GestionPersonalDetalle() {
                 {consultaHorarios.data ? (
                   <HorarioPropio barberoId={elemento.barbero.id} horarios={consultaHorarios.data} />
                 ) : null}
+                {esPropioPropietario ? (
+                  <TarjetaAtencionPropietario barberiaId={barberiaId} elemento={elemento} />
+                ) : null}
                 <EstadoMembresia barberiaId={barberiaId} elemento={elemento} />
               </TabsContent>
               <TabsContent value="trabajos">
@@ -705,7 +848,12 @@ export function GestionPersonalDetalle() {
               </TabsContent>
             </Tabs>
           ) : (
-            <EstadoMembresia barberiaId={barberiaId} elemento={elemento} />
+            <>
+              {esPropioPropietario ? (
+                <TarjetaAtencionPropietario barberiaId={barberiaId} elemento={elemento} />
+              ) : null}
+              <EstadoMembresia barberiaId={barberiaId} elemento={elemento} />
+            </>
           )}
         </div>
       ) : null}

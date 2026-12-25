@@ -6,7 +6,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router';
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import { registrarBarberia } from '@/api/barberias';
 import { esquemaRegistroBarberia } from '@/api/contrato';
@@ -15,24 +15,34 @@ import { CampoAreaTexto } from '@/componentes/campo-area-texto';
 import { CampoTexto } from '@/componentes/campo-texto';
 import { MarcoAcceso } from '@/componentes/marco-acceso';
 import { Button } from '@/componentes/ui/button';
-import { Form } from '@/componentes/ui/form';
+import { Form, FormField, FormItem, FormMessage } from '@/componentes/ui/form';
 import { useSesion } from '@/sesion/proveedor-sesion';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { erroresPorCampo, mensajeDeError } from '@/textos/errores';
 import { cn } from '@/utilidades/cn';
 
-type Entrada = z.input<typeof esquemaRegistroBarberia>;
-type Salida = z.output<typeof esquemaRegistroBarberia>;
+const esquemaFormularioRegistroBarberia = esquemaRegistroBarberia.extend({
+  tambienAtiende: z.boolean({ error: textos.registrarBarberia.tambienAtiendeRequerido }),
+});
 
-const CAMPOS = ['nombre', 'direccion', 'telefono', 'descripcion'] as const;
+type Entrada = z.input<typeof esquemaFormularioRegistroBarberia>;
+type Salida = z.output<typeof esquemaFormularioRegistroBarberia>;
+
+const CAMPOS = ['nombre', 'direccion', 'telefono', 'descripcion', 'tambienAtiende'] as const;
 
 export function RegistrarBarberia() {
   const { guardarMembresia, recargarPerfil } = useSesion();
   const navegar = useNavigate();
   const formulario = useForm<Entrada, unknown, Salida>({
-    resolver: zodResolver(esquemaRegistroBarberia),
-    defaultValues: { nombre: '', direccion: '', telefono: '', descripcion: '' },
+    resolver: zodResolver(esquemaFormularioRegistroBarberia),
+    defaultValues: {
+      nombre: '',
+      direccion: '',
+      telefono: '',
+      descripcion: '',
+      tambienAtiende: undefined as unknown as boolean,
+    },
   });
 
   // Membresia nueva ya creada que aun no aparece en GET /usuarios/yo: no se vuelve a enviar el
@@ -119,6 +129,56 @@ export function RegistrarBarberia() {
             nombre="descripcion"
             etiqueta={t.descripcion}
             ayuda={t.ayudaDescripcion}
+          />
+          <FormField
+            control={formulario.control}
+            name="tambienAtiende"
+            render={({ field }) => (
+              <FormItem>
+                <fieldset className="grid gap-2">
+                  <legend className={cn(tipografia.textoChico, 'font-semibold text-tinta')}>
+                    {t.tambienAtiende}
+                  </legend>
+                  <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
+                    {t.tambienAtiendeAyuda}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    {(
+                      [
+                        { valor: true, etiqueta: t.tambienAtiendeSi },
+                        { valor: false, etiqueta: t.tambienAtiendeNo },
+                      ] as const
+                    ).map(({ valor, etiqueta }) => {
+                      const seleccionada = field.value === valor;
+                      return (
+                        <label
+                          key={etiqueta}
+                          className={cn(
+                            tipografia.textoChico,
+                            'flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-chico border px-3 py-2 font-medium transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50',
+                            seleccionada
+                              ? 'border-tinta bg-tinta text-fondo'
+                              : 'border-borde bg-fondo text-tinta hover:bg-superficie',
+                          )}
+                        >
+                          <input
+                            type="radio"
+                            name={field.name}
+                            value={valor ? 'si' : 'no'}
+                            checked={seleccionada}
+                            onChange={() => field.onChange(valor)}
+                            onBlur={field.onBlur}
+                            className="sr-only"
+                          />
+                          <span>{etiqueta}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+                <FormMessage />
+              </FormItem>
+            )}
           />
           <Button type="submit" disabled={mutacion.isPending} aria-busy={mutacion.isPending}>
             {mutacion.isPending ? t.registrando : t.registrar}

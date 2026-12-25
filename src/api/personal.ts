@@ -1,9 +1,12 @@
 // Personal e invitaciones en Gestion (ADM-03, ADM-04, ADM-12, RN-23, RN-25, D-06, D-08, D-45): rol P.
-import { useQuery } from '@tanstack/react-query';
+import { type QueryClient, useQuery } from '@tanstack/react-query';
 
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
 
+import { claveBarberia } from './barberias';
 import { pedir } from './cliente';
+import { clavePersonalHorarios } from './horarios';
+import { invalidarPanel } from './panel';
 import type {
   ElementoPersonal,
   EntradaEdicionPersonal,
@@ -101,4 +104,18 @@ export function usePersonal(pagina = 1) {
     queryFn: ({ signal }) => listarPersonal(id, pagina, signal),
     enabled: barberiaId !== null,
   });
+}
+
+export async function invalidarTrasCambioPersonal(
+  clienteConsultas: QueryClient,
+  barberiaId: string,
+): Promise<void> {
+  await Promise.all([
+    clienteConsultas.invalidateQueries({ queryKey: clavePersonal(barberiaId) }),
+    clienteConsultas.invalidateQueries({ queryKey: clavePersonalHorarios(barberiaId) }),
+    clienteConsultas.invalidateQueries({ queryKey: claveBarberia(barberiaId), exact: true }),
+    clienteConsultas.invalidateQueries({ queryKey: ['barberias', barberiaId, 'barberos'] }),
+    clienteConsultas.invalidateQueries({ queryKey: ['suscripcion', barberiaId] }),
+    invalidarPanel(clienteConsultas, barberiaId),
+  ]);
 }
