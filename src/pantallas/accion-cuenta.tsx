@@ -1,6 +1,8 @@
-// /accion-cuenta (AUT-01, AUT-02, AUT-07, D-40, D-81): pagina publica para enlaces de correo de
-// Firebase Authentication (verifyEmail, resetPassword y, con D-139, verifyAndChangeEmail). Usa siempre la configuracion fija del
-// panel (ignora apiKey y continueUrl), no persiste ni registra oobCode y limpia la URL al procesar.
+// /accion-cuenta (AUT-01, AUT-02, AUT-07, D-40, D-81, D-139, D-149): pagina publica para enlaces
+// de correo de Firebase Authentication (verifyEmail, resetPassword y verifyAndChangeEmail). Usa
+// siempre la configuracion fija del panel (ignora apiKey y continueUrl), no persiste ni registra
+// oobCode y limpia la URL al procesar. Al restablecer la contraseña, obtiene un idToken reciente,
+// llama a POST /autenticacion/cerrar-sesiones y cierra Firebase sin guardar la contraseña.
 import { Lock } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
@@ -9,6 +11,8 @@ import { useForm } from 'react-hook-form';
 import { Link, useSearchParams } from 'react-router';
 import { z } from 'zod';
 
+import { cerrarTodasSesiones } from '@/api/autenticacion';
+import { ErrorApi } from '@/api/cliente';
 import { esquemaClave } from '@/api/contrato';
 import { AvisoError } from '@/componentes/aviso-error';
 import { AvisoExito } from '@/componentes/aviso-exito';
@@ -20,6 +24,7 @@ import {
   aplicarVerificacionCorreo,
   comprobarCodigoRecuperacion,
   confirmarNuevaClave,
+  obtenerIdTokenTrasRestablecer,
 } from '@/firebase/acceso';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
@@ -51,8 +56,9 @@ type EstadoAccion =
   | { tipo: 'cargando'; modo: ModoSoportado }
   | { tipo: 'verificado' }
   | { tipo: 'correo-cambiado' }
-  | { tipo: 'formulario-clave' }
+  | { tipo: 'formulario-clave'; correo: string }
   | { tipo: 'clave-actualizada' }
+  | { tipo: 'clave-cierre-fallido'; idToken: string | null; tokenVencido: boolean }
   | { tipo: 'error'; modo: ModoSoportado; error: unknown; vencidoOUsado: boolean };
 
 // Deduplica la llamada en vuelo ante doble montaje de React StrictMode sin persistir oobCode.
@@ -75,6 +81,10 @@ function esModoSoportado(valor: string | null): valor is ModoSoportado {
 function esErrorEnlaceInvalido(error: unknown): boolean {
   const codigo = codigoFirebase(error);
   return codigo !== null && CODIGOS_ENLACE_INVALIDO.has(codigo);
+}
+
+function esReautenticacionVencida(error: unknown): boolean {
+  return error instanceof ErrorApi && error.codigo === 'REAUTENTICACION_REQUERIDA';
 }
 
 function DiagnosticoFirebase({ error }: { error: unknown }) {
@@ -119,6 +129,7 @@ function tituloDe(estado: EstadoAccion): string {
       return t.tituloCambioCorreo;
     case 'formulario-clave':
     case 'clave-actualizada':
+    case 'clave-cierre-fallido':
       return t.tituloRecuperacion;
     case 'sin-codigo':
     case 'cargando':
@@ -156,20 +167,79 @@ export function AccionCuenta() {
     defaultValues: { clave: '', confirmarClave: '' },
   });
 
-  const guardarClave = useMutation({
-    mutationFn: async ({ clave }: SalidaNuevaClave) => {
-      if (!codigoActivo)
-        throw Object.assign(new Error('invalid'), { code: 'auth/invalid-action-code' });
-      await confirmarNuevaClave(codigoActivo, clave);
-    },
+  const [errorGuardarClave, setErrorGuardarClave] = useState<unknown>(null);
+
+  const reintentarCierre = useMutation({
+    mutationFn: (idToken: string) => cerrarTodasSesiones(idToken),
+    gcTime: 0,
     onSuccess: () => {
-      setCodigoActivo(null);
+      reintentarCierre.reset();
       setEstado({ tipo: 'clave-actualizada' });
     },
+    onError: (error, idToken) => {
+      reintentarCierre.reset();
+      const tokenVencido = esReautenticacionVencida(error);
+      setEstado({
+        tipo: 'clave-cierre-fallido',
+        idToken: tokenVencido ? null : idToken,
+        tokenVencido,
+      });
+    },
+  });
+
+  const guardarClave = useMutation({
+    mutationFn: async ({ clave }: SalidaNuevaClave) => {
+      if (!codigoActivo) {
+        throw Object.assign(new Error('invalid'), { code: 'auth/invalid-action-code' });
+      }
+      const correo = estado.tipo === 'formulario-clave' ? estado.correo : '';
+      await confirmarNuevaClave(codigoActivo, clave);
+
+      // D-149 (T10.334): una vez cambiada la contraseña, entra en Firebase solo para obtener el
+      // idToken reciente, revoca todas las sesiones y cierra Firebase. Nunca guarda la contraseña.
+      let idToken: string;
+      try {
+        idToken = await obtenerIdTokenTrasRestablecer({ correo, claveNueva: clave });
+      } catch {
+        return { cerradas: false as const, idToken: null, tokenVencido: false };
+      }
+
+      try {
+        await cerrarTodasSesiones(idToken);
+        return { cerradas: true as const };
+      } catch (error) {
+        const tokenVencido = esReautenticacionVencida(error);
+        return {
+          cerradas: false as const,
+          idToken: tokenVencido ? null : idToken,
+          tokenVencido,
+        };
+      }
+    },
+    gcTime: 0,
+    onSuccess: (resultado) => {
+      guardarClave.reset();
+      setErrorGuardarClave(null);
+      setCodigoActivo(null);
+      formulario.reset({ clave: '', confirmarClave: '' });
+      if (resultado.cerradas) {
+        setEstado({ tipo: 'clave-actualizada' });
+      } else {
+        setEstado({
+          tipo: 'clave-cierre-fallido',
+          idToken: resultado.idToken,
+          tokenVencido: resultado.tokenVencido,
+        });
+      }
+    },
     onError: (error) => {
+      guardarClave.reset();
       if (esErrorEnlaceInvalido(error)) {
+        setErrorGuardarClave(null);
         setCodigoActivo(null);
         setEstado({ tipo: 'error', modo: 'resetPassword', error, vencidoOUsado: true });
+      } else {
+        setErrorGuardarClave(error);
       }
     },
   });
@@ -198,10 +268,13 @@ export function AccionCuenta() {
         : ejecutarUnaVez(claveVuelo, () => aplicarVerificacionCorreo(codigoActivo));
 
     void tarea
-      .then(() => {
+      .then((resultado) => {
         if (!activo) return;
         if (modo === 'resetPassword') {
-          setEstado({ tipo: 'formulario-clave' });
+          setEstado({
+            tipo: 'formulario-clave',
+            correo: typeof resultado === 'string' ? resultado : '',
+          });
         } else {
           setCodigoActivo(null);
           setEstado({ tipo: modo === 'verifyEmail' ? 'verificado' : 'correo-cambiado' });
@@ -312,10 +385,10 @@ export function AccionCuenta() {
             className="grid gap-4"
             onSubmit={formulario.handleSubmit((datos) => guardarClave.mutate(datos))}
           >
-            {guardarClave.isError ? (
+            {errorGuardarClave !== null ? (
               <div className="grid gap-1.5">
-                <AvisoError mensaje={mensajeDeError(guardarClave.error)} />
-                <DiagnosticoFirebase error={guardarClave.error} />
+                <AvisoError mensaje={mensajeDeError(errorGuardarClave)} />
+                <DiagnosticoFirebase error={errorGuardarClave} />
               </div>
             ) : null}
             <CampoTexto
@@ -349,6 +422,32 @@ export function AccionCuenta() {
       {estado.tipo === 'clave-actualizada' ? (
         <div className="grid gap-4">
           <AvisoExito mensaje={t.claveActualizada} />
+          <p className={cn(tipografia.textoChico, 'text-center')}>
+            <Link
+              to="/iniciar-sesion"
+              className="font-semibold text-tinta underline underline-offset-4"
+            >
+              {t.irIniciarSesion}
+            </Link>
+          </p>
+        </div>
+      ) : null}
+
+      {estado.tipo === 'clave-cierre-fallido' ? (
+        <div className="grid gap-4">
+          <AvisoError
+            mensaje={estado.tokenVencido ? t.cierreTokenVencido : t.claveActualizadaSinCierre}
+          />
+          {estado.idToken ? (
+            <Button
+              type="button"
+              disabled={reintentarCierre.isPending}
+              aria-busy={reintentarCierre.isPending}
+              onClick={() => reintentarCierre.mutate(estado.idToken!)}
+            >
+              {reintentarCierre.isPending ? t.reintentandoCierre : t.reintentar}
+            </Button>
+          ) : null}
           <p className={cn(tipografia.textoChico, 'text-center')}>
             <Link
               to="/iniciar-sesion"

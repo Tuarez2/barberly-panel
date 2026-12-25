@@ -1,49 +1,56 @@
-// Tokens de la sesion del panel (D-12, AUT-04). El de acceso dura 15 minutos y vive solo en memoria:
-// nunca en localStorage, sessionStorage ni cookies. El de renovacion vive en localStorage.
+// Estado de tokens del panel (D-12, AUT-04, D-149).
+// El token de acceso dura 15 min y vive solo en memoria. El token de renovacion vive solo en la
+// cookie HttpOnly gestionada por la API (nunca en localStorage). En localStorage solo se conserva
+// `barberly.metodoAcceso` como indicio ligero de sesion (y metodo correo/google para /perfil).
+import { cerrarSesion, renovar } from '@/api/autenticacion';
 import { ErrorApi } from '@/api/cliente';
-import { renovar } from '@/api/autenticacion';
-import { esquemaTokenSesion } from '@/api/contrato';
 
-export const CLAVE_RENOVACION = 'barberly.tokenRenovacion';
+import { estaInactiva, limpiarActividad } from './inactividad';
+
+export const CLAVE_RENOVACION_HEREDADA = 'barberly.tokenRenovacion';
 export const CLAVE_METODO_ACCESO = 'barberly.metodoAcceso';
+const NOMBRE_BLOQUEO_RENOVACION = 'barlis.renovacion.panel';
 
 export type MetodoAcceso = 'correo' | 'google';
 
 let tokenAcceso: string | null = null;
+// Respaldo en memoria cuando localStorage no esta disponible (navegacion privada estricta).
+let indicioEnMemoria = false;
 
-// localStorage puede no estar disponible (navegacion privada estricta): se trata como vacio.
-function leer(): string | null {
+export function limpiarTokenRenovacionHeredado(): void {
   try {
-    return localStorage.getItem(CLAVE_RENOVACION);
+    localStorage.removeItem(CLAVE_RENOVACION_HEREDADA);
+  } catch {
+    // Sin localStorage no hay clave heredada que limpiar.
+  }
+}
+
+// D-149: elimina cualquier token heredado al cargar el panel y nunca vuelve a escribirlo.
+limpiarTokenRenovacionHeredado();
+
+function leerRegistroAcceso(): { usuarioId: string | null; metodo: MetodoAcceso | null } | null {
+  try {
+    const crudo = localStorage.getItem(CLAVE_METODO_ACCESO);
+    if (!crudo) return null;
+    const datos = JSON.parse(crudo) as { usuarioId?: unknown; metodo?: unknown };
+    const usuarioId =
+      typeof datos.usuarioId === 'string' && datos.usuarioId.length > 0 ? datos.usuarioId : null;
+    const metodo: MetodoAcceso | null =
+      datos.metodo === 'correo' || datos.metodo === 'google' ? datos.metodo : null;
+    return { usuarioId, metodo };
   } catch {
     return null;
   }
 }
 
 function leerUsuarioGuardadoId(): string | null {
-  try {
-    const crudo = localStorage.getItem(CLAVE_METODO_ACCESO);
-    if (!crudo) return null;
-    const datos = JSON.parse(crudo) as { usuarioId?: unknown };
-    return typeof datos.usuarioId === 'string' && datos.usuarioId.length > 0
-      ? datos.usuarioId
-      : null;
-  } catch {
-    return null;
-  }
+  return leerRegistroAcceso()?.usuarioId ?? null;
 }
 
 function leerMetodoAcceso(usuarioId: string): MetodoAcceso | null {
-  try {
-    const crudo = localStorage.getItem(CLAVE_METODO_ACCESO);
-    if (!crudo) return null;
-    const datos = JSON.parse(crudo) as { usuarioId?: unknown; metodo?: unknown };
-    if (datos.usuarioId !== usuarioId) return null;
-    if (datos.metodo === 'correo' || datos.metodo === 'google') return datos.metodo;
-    return null;
-  } catch {
-    return null;
-  }
+  const registro = leerRegistroAcceso();
+  if (!registro || registro.usuarioId !== usuarioId) return null;
+  return registro.metodo;
 }
 
 function borrarMetodoAcceso(): void {
@@ -54,69 +61,77 @@ function borrarMetodoAcceso(): void {
   }
 }
 
+// D-149: una renovacion a la vez entre pestañas usando Web Locks si existe.
+async function conBloqueoRenovacion<T>(tarea: () => Promise<T>): Promise<T> {
+  const locks =
+    typeof navigator !== 'undefined'
+      ? (
+          navigator as Navigator & {
+            locks?: { request: <R>(nombre: string, fn: () => Promise<R>) => Promise<R> };
+          }
+        ).locks
+      : undefined;
+  if (locks?.request) {
+    return locks.request(NOMBRE_BLOQUEO_RENOVACION, tarea);
+  }
+  return tarea();
+}
+
 export const almacenSesion = {
   tokenAcceso: (): string | null => tokenAcceso,
-  tokenRenovacion: leer,
+  tieneIndicioSesion: (): boolean => indicioEnMemoria || leerRegistroAcceso() !== null,
   usuarioGuardadoId: leerUsuarioGuardadoId,
   metodoAcceso: leerMetodoAcceso,
-  guardar(tokens: { tokenAcceso: string; tokenRenovacion: string }): void {
-    tokenAcceso = tokens.tokenAcceso;
-    try {
-      localStorage.setItem(CLAVE_RENOVACION, tokens.tokenRenovacion);
-    } catch {
-      // Sin localStorage la sesion dura lo que la pestana.
-    }
+  guardarTokenAcceso(nuevoToken: string): void {
+    tokenAcceso = nuevoToken;
+    indicioEnMemoria = true;
+    limpiarTokenRenovacionHeredado();
   },
-  guardarMetodoAcceso(usuarioId: string, metodo: MetodoAcceso): void {
+  guardarIndicioSesion(usuarioId: string | null, metodo: MetodoAcceso | null): void {
+    indicioEnMemoria = true;
+    limpiarTokenRenovacionHeredado();
     try {
       localStorage.setItem(CLAVE_METODO_ACCESO, JSON.stringify({ usuarioId, metodo }));
     } catch {
-      // Sin localStorage no se recuerda el metodo tras recargar.
+      // Sin localStorage la sesion dura lo que la pestaña.
     }
+  },
+  guardarMetodoAcceso(usuarioId: string, metodo: MetodoAcceso): void {
+    this.guardarIndicioSesion(usuarioId, metodo);
   },
   limpiarMetodoAcceso: borrarMetodoAcceso,
   limpiar(): void {
     tokenAcceso = null;
-    try {
-      localStorage.removeItem(CLAVE_RENOVACION);
-    } catch {
-      // Nada que borrar.
-    }
+    indicioEnMemoria = false;
+    limpiarTokenRenovacionHeredado();
     borrarMetodoAcceso();
+    limpiarActividad();
   },
 };
 
-// AUT-04, D-02, D-17: true si hay tokens nuevos; false si no hay sesion o la API la rechazo
-// (AUTENTICACION_REQUERIDA), y entonces se borra la local. Ante un error de red o un 500 rechaza
-// sin borrar nada: la sesion sigue guardada para reintentar.
+// AUT-04, D-02, D-17, D-149: true si obtuvo un token de acceso nuevo; false si no habia indicio,
+// si la sesion supero las 12 h de inactividad o si la API la rechazo (AUTENTICACION_REQUERIDA),
+// limpiando entonces el estado local. Ante un error de red o 500 rechaza sin borrar nada (D-12).
 export function renovarTokens(): Promise<boolean> {
-  return renovarCon(almacenSesion.tokenRenovacion(), true);
-}
-
-async function renovarCon(
-  tokenRenovacion: string | null,
-  puedeReintentar: boolean,
-): Promise<boolean> {
-  if (!tokenRenovacion) return false;
-  // Un valor que no puede ser un token (editado a mano) no se envia: no hay sesion que recuperar.
-  if (!esquemaTokenSesion.safeParse({ tokenRenovacion }).success) {
-    almacenSesion.limpiar();
-    return false;
-  }
-  try {
-    almacenSesion.guardar(await renovar(tokenRenovacion));
-    return true;
-  } catch (error) {
-    if (error instanceof ErrorApi && error.codigo === 'AUTENTICACION_REQUERIDA') {
-      // Otra pestana pudo renovar a la vez y rotar el token (D-17): si localStorage ya tiene otro,
-      // no se borra el de la ganadora y se reintenta una vez con ese.
-      const actual = almacenSesion.tokenRenovacion();
-      if (actual && actual !== tokenRenovacion && puedeReintentar) {
-        return renovarCon(actual, false);
-      }
+  if (!almacenSesion.tieneIndicioSesion()) return Promise.resolve(false);
+  return conBloqueoRenovacion(async () => {
+    if (!almacenSesion.tieneIndicioSesion()) return false;
+    // Ajuste 5 (D-149): comprobar inactividad antes de cada renovacion.
+    if (estaInactiva()) {
+      void cerrarSesion().catch(() => undefined);
       almacenSesion.limpiar();
       return false;
     }
-    throw error;
-  }
+    try {
+      const { tokenAcceso: nuevo } = await renovar();
+      almacenSesion.guardarTokenAcceso(nuevo);
+      return true;
+    } catch (error) {
+      if (error instanceof ErrorApi && error.codigo === 'AUTENTICACION_REQUERIDA') {
+        almacenSesion.limpiar();
+        return false;
+      }
+      throw error;
+    }
+  });
 }

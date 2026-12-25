@@ -78,13 +78,20 @@ export async function cerrarFirebase(): Promise<void> {
   await signOut(autenticacionFirebase()).catch(() => undefined);
 }
 
-// D-56: cambia la contraseña en Firebase tras reautenticar con la contraseña actual y vuelve a
-// cerrar la sesión de Firebase (como tras el canje). Nunca guarda contraseñas.
+export interface ResultadoCambioClave {
+  idToken: string | null;
+  errorToken?: unknown;
+}
+
+// D-56, D-149 (ajuste 6): cambia la contraseña en Firebase tras reautenticar con la actual, pide un
+// idToken renovado (forzado) despues de updatePassword y antes de cerrar Firebase. Si updatePassword
+// ya tuvo exito y falla solo getIdToken(true), devuelve idToken: null para avisar que la contraseña
+// si cambio pero no se pudieron cerrar las demas sesiones. Nunca guarda contraseñas.
 export async function cambiarClaveConCorreo(entrada: {
   correo: string;
   claveActual: string;
   claveNueva: string;
-}): Promise<void> {
+}): Promise<ResultadoCambioClave> {
   const instancia = autenticacionFirebase();
   try {
     const usuario = instancia.currentUser
@@ -103,6 +110,31 @@ export async function cambiarClaveConCorreo(entrada: {
       throw Object.assign(new Error('auth/solo-google'), { code: 'auth/solo-google' });
     }
     await updatePassword(usuario, entrada.claveNueva);
+    try {
+      const idToken = await usuario.getIdToken(true);
+      return { idToken };
+    } catch (errorToken) {
+      return { idToken: null, errorToken };
+    }
+  } finally {
+    await cerrarFirebase();
+  }
+}
+
+// D-149 (T10.334): en /accion-cuenta, tras confirmPasswordReset, inicia sesion en Firebase solo
+// para obtener un idToken reciente y cierra Firebase enseguida sin guardar la contraseña.
+export async function obtenerIdTokenTrasRestablecer(entrada: {
+  correo: string;
+  claveNueva: string;
+}): Promise<string> {
+  const instancia = autenticacionFirebase();
+  try {
+    const { user } = await signInWithEmailAndPassword(
+      instancia,
+      entrada.correo,
+      entrada.claveNueva,
+    );
+    return await user.getIdToken(true);
   } finally {
     await cerrarFirebase();
   }

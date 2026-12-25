@@ -10,7 +10,7 @@ import { useNavigate } from 'react-router';
 
 import { canjearFirebase } from '@/api/autenticacion';
 import { ErrorApi } from '@/api/cliente';
-import type { DatosSesionFirebase } from '@/api/contrato';
+import type { DatosSesionPanel } from '@/api/contrato';
 import { cerrarFirebase, enviarVerificacion } from '@/firebase/acceso';
 import { codigoFirebase } from '@/textos/errores';
 
@@ -44,7 +44,7 @@ export function metodoDeUsuarioFirebase(usuario: Pick<User, 'providerData'>): Me
   return null;
 }
 
-export type ResultadoCanjeFirebase = DatosSesionFirebase & {
+export type ResultadoCanjeFirebase = DatosSesionPanel & {
   metodoAcceso: MetodoAcceso | null;
 };
 

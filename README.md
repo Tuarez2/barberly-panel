@@ -21,7 +21,7 @@ cp .env.example .env
 
 Todas las variables están documentadas en `.env.example`:
 
-- `VITE_URL_API`: URL base de la API sin `/api/v1` (por ejemplo `http://localhost:3000`).
+- `VITE_URL_API`: URL base de la API sin `/api/v1` (por ejemplo `http://localhost:3000`). **Importante (D-149):** en desarrollo local, el panel y la API deben abrirse con el **mismo nombre de host** (`localhost` con `localhost`); si usas una IP en uno y `localhost` en el otro, la cookie de sesión del panel (`HttpOnly; SameSite=Strict`) no viajará. En producción, panel y API deben vivir bajo el mismo dominio principal con HTTPS (por ejemplo `panel.midominio` y `api.midominio`).
 - `VITE_CORREO_PRIVACIDAD`: correo opcional para solicitudes de eliminación de cuenta en `/eliminar-cuenta`.
 
 ## Abrir el panel

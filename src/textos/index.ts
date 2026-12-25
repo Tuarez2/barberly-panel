@@ -148,7 +148,12 @@ export const textos = {
     guardarClave: 'Guardar nueva contraseña',
     guardandoClave: 'Guardando…',
     claveActualizada:
-      'Tu contraseña quedó actualizada. Ya puedes iniciar sesión con tu nueva contraseña.',
+      'Tu contraseña quedó actualizada y cerramos tu sesión en los demás dispositivos. Ya puedes iniciar sesión con tu nueva contraseña.',
+    claveActualizadaSinCierre:
+      'Tu contraseña quedó actualizada, pero no pudimos cerrar tu sesión en los demás dispositivos.',
+    reintentandoCierre: 'Cerrando sesiones…',
+    cierreTokenVencido:
+      'Tu contraseña quedó actualizada, pero pasó demasiado tiempo para cerrar las demás sesiones desde aquí. Inicia sesión y cámbiala de nuevo si necesitas cerrarlas.',
     diagnosticoDev: (codigo: string) => `Código de Firebase (solo desarrollo): ${codigo}`,
   },
   sinAcceso: {
@@ -210,7 +215,13 @@ export const textos = {
       confirmar: 'Confirmar nueva contraseña',
       guardar: 'Actualizar contraseña',
       guardando: 'Actualizando…',
-      actualizada: 'Listo. Tu contraseña se actualizó.',
+      actualizada: 'Contraseña actualizada. Cerramos tu sesión en los demás dispositivos.',
+      cierreFallido:
+        'Tu contraseña se actualizó, pero no pudimos cerrar tu sesión en los demás dispositivos.',
+      cierreTokenVencido:
+        'Tu contraseña se actualizó, pero tu confirmación venció antes de cerrar las demás sesiones. Vuelve a iniciar sesión o cambia tu contraseña si necesitas cerrarlas.',
+      reintentarCierre: 'Reintentar',
+      reintentandoCierre: 'Cerrando sesiones…',
       olvide: '¿Olvidaste tu contraseña?',
       enviandoEnlace: 'Enviando enlace…',
       enlaceEnviado: 'Si esa cuenta usa correo y contraseña, te enviamos un enlace a tu correo.',

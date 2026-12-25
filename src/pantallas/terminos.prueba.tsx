@@ -14,7 +14,7 @@ import {
   usuario,
 } from '@/pruebas/api-falsa';
 import { renderizarPanel, rutaActual } from '@/pruebas/renderizar';
-import { CLAVE_RENOVACION } from '@/sesion/almacen-sesion';
+import { almacenSesion } from '@/sesion/almacen-sesion';
 
 const propietario = perfilCon([membresia('PROPIETARIO', 'Corte Fino', 1)]);
 
@@ -157,7 +157,7 @@ describe('Aceptar terminos vigentes y guardia de rutas (D-53, RN-CTA-A)', () => 
     ).toBeInTheDocument();
     expect(rutaActual(enrutador)).toBe('/aceptar-terminos');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(localStorage.getItem(CLAVE_RENOVACION)).not.toBeNull();
+    expect(almacenSesion.tieneIndicioSesion()).toBe(true);
   });
 });
 

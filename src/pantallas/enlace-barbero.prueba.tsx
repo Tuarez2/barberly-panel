@@ -45,7 +45,7 @@ describe('T10.114 (D-109): página pública /b/:barberiaId/barbero/:perfilId', (
       'https://play.google.com/store/apps/details?id=app.barlis',
     );
     expect(googlePlay).toHaveAttribute('rel', 'noopener noreferrer');
-    expect(localStorage.getItem('barberly.tokenRenovacion')).not.toBeNull();
+    expect(localStorage.getItem('barberly.metodoAcceso')).not.toBeNull();
     expect(api.fetch).not.toHaveBeenCalled();
   });
 

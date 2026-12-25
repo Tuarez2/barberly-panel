@@ -1,15 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  canjeCorrecto,
-  crearApiFalsa,
-  errorApi,
-  json,
-  perfil,
-  RENOVACION_NUEVA,
-  sinRed,
-} from '@/pruebas/api-falsa';
+import { canjeCorrecto, crearApiFalsa, errorApi, json, perfil, sinRed } from '@/pruebas/api-falsa';
 import {
   crearUsuarioFalso,
   ErrorFirebaseFalso,
@@ -21,7 +13,7 @@ import {
   signOut,
 } from '@/pruebas/firebase-falso';
 import { renderizarPanel, rutaActual } from '@/pruebas/renderizar';
-import { CLAVE_RENOVACION } from '@/sesion/almacen-sesion';
+import { CLAVE_METODO_ACCESO, CLAVE_RENOVACION_HEREDADA } from '@/sesion/almacen-sesion';
 
 function escribir(etiqueta: string, valor: string) {
   fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: valor } });
@@ -40,7 +32,7 @@ async function conGoogle() {
 
 function apiPropietario() {
   const api = crearApiFalsa();
-  api.responder('POST /autenticacion/firebase', canjeCorrecto());
+  api.responder('POST /autenticacion/panel/firebase', canjeCorrecto());
   api.responder('GET /usuarios/yo', () => json({ datos: perfil(['PROPIETARIO']) }));
   return api;
 }
@@ -71,7 +63,7 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
       'ana@correo.com',
       'clave1234',
     );
-    expect(api.solicitudes('POST /autenticacion/firebase')[0]?.cuerpo).toEqual({
+    expect(api.solicitudes('POST /autenticacion/panel/firebase')[0]?.cuerpo).toEqual({
       idToken: 'id-token-firebase',
       dispositivo: 'panel web',
     });
@@ -91,18 +83,20 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
     const proveedor = signInWithPopup.mock.calls[0]?.[1] as GoogleAuthProvider;
     expect(proveedor).toBeInstanceOf(GoogleAuthProvider);
     expect(proveedor.parametros).toEqual({ prompt: 'select_account' });
-    expect(api.solicitudes('POST /autenticacion/firebase')).toHaveLength(1);
+    expect(api.solicitudes('POST /autenticacion/panel/firebase')).toHaveLength(1);
     expect(signOut).toHaveBeenCalled();
   });
 
-  it('D-12: el token de acceso nunca aparece en localStorage, sessionStorage ni cookies', async () => {
-    apiPropietario();
+  it('D-12, D-149: ni el token de acceso ni el de renovacion aparecen en localStorage, sessionStorage ni cookies', async () => {
+    const api = apiPropietario();
     renderizarPanel('/iniciar-sesion');
 
     await iniciar();
     await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
 
-    expect(localStorage.getItem(CLAVE_RENOVACION)).toBe(RENOVACION_NUEVA);
+    expect(localStorage.getItem(CLAVE_RENOVACION_HEREDADA)).toBeNull();
+    expect(localStorage.getItem(CLAVE_METODO_ACCESO)).not.toBeNull();
+    expect(api.solicitudes('POST /autenticacion/panel/firebase')[0]?.credenciales).toBe('include');
     const guardado = [
       ...Object.keys(localStorage).map((clave) => `${clave}=${localStorage.getItem(clave)}`),
       ...Object.keys(sessionStorage).map((clave) => `${clave}=${sessionStorage.getItem(clave)}`),
@@ -114,7 +108,7 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
 
   it('HU-AUT-02: un usuario sin membresia PROPIETARIO llega a /sin-acceso', async () => {
     const api = crearApiFalsa();
-    api.responder('POST /autenticacion/firebase', canjeCorrecto());
+    api.responder('POST /autenticacion/panel/firebase', canjeCorrecto());
     api.responder('GET /usuarios/yo', () => json({ datos: perfil([]) }));
     const { enrutador } = renderizarPanel('/iniciar-sesion');
 
@@ -128,7 +122,7 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
 
   it('D-40: con perfilCompleto falso pasa a "Completa tu perfil"', async () => {
     const api = crearApiFalsa();
-    api.responder('POST /autenticacion/firebase', canjeCorrecto(false));
+    api.responder('POST /autenticacion/panel/firebase', canjeCorrecto(false));
     api.responder('GET /usuarios/yo', () =>
       json({ datos: { ...perfil(['PROPIETARIO']), telefono: null, perfilCompleto: false } }),
     );
@@ -142,7 +136,9 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
 
   it('CORREO_NO_VERIFICADO: solicita el correo a la API, conserva Firebase y pasa a "Verifica tu correo"', async () => {
     const api = crearApiFalsa();
-    api.responder('POST /autenticacion/firebase', () => errorApi('CORREO_NO_VERIFICADO', 403));
+    api.responder('POST /autenticacion/panel/firebase', () =>
+      errorApi('CORREO_NO_VERIFICADO', 403),
+    );
     api.responder(
       'POST /autenticacion/correo-verificacion',
       () => new Response(null, { status: 204 }),
@@ -160,7 +156,7 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
     });
     expect(sendEmailVerification).not.toHaveBeenCalled();
     expect(signOut).not.toHaveBeenCalled();
-    expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
+    expect(localStorage.getItem(CLAVE_RENOVACION_HEREDADA)).toBeNull();
   });
 
   it.each([
@@ -178,7 +174,7 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
     expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
     expect(screen.getByLabelText('Correo')).toHaveValue('Ana@Correo.com');
     expect(api.fetch).not.toHaveBeenCalled();
-    expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
+    expect(localStorage.getItem(CLAVE_RENOVACION_HEREDADA)).toBeNull();
   });
 
   it.each(['auth/popup-closed-by-user', 'auth/cancelled-popup-request'])(
@@ -256,7 +252,7 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
 
       expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
       expect(rutaActual(enrutador)).toBe('/resumen');
-      expect(api.solicitudes('POST /autenticacion/firebase')).toHaveLength(1);
+      expect(api.solicitudes('POST /autenticacion/panel/firebase')).toHaveLength(1);
     });
 
     it('al volver el foco a la pestaña el botón de Google queda disponible enseguida', async () => {
@@ -308,13 +304,15 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
 
       expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
       expect(rutaActual(enrutador)).toBe('/resumen');
-      expect(api.solicitudes('POST /autenticacion/firebase')).toHaveLength(1);
+      expect(api.solicitudes('POST /autenticacion/panel/firebase')).toHaveLength(1);
     });
   });
 
   it('DEMASIADAS_SOLICITUDES en el canje: pide esperar y cierra Firebase', async () => {
     const api = crearApiFalsa();
-    api.responder('POST /autenticacion/firebase', () => errorApi('DEMASIADAS_SOLICITUDES', 429));
+    api.responder('POST /autenticacion/panel/firebase', () =>
+      errorApi('DEMASIADAS_SOLICITUDES', 429),
+    );
     renderizarPanel('/iniciar-sesion');
 
     await iniciar();
@@ -323,12 +321,12 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
       'Demasiados intentos. Espera unos minutos e intenta de nuevo.',
     );
     expect(signOut).toHaveBeenCalled();
-    expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
+    expect(localStorage.getItem(CLAVE_RENOVACION_HEREDADA)).toBeNull();
   });
 
   it('CORREO_REGISTRADO en el canje: pide entrar con el metodo de la primera vez', async () => {
     const api = crearApiFalsa();
-    api.responder('POST /autenticacion/firebase', () => errorApi('CORREO_REGISTRADO', 409));
+    api.responder('POST /autenticacion/panel/firebase', () => errorApi('CORREO_REGISTRADO', 409));
     renderizarPanel('/iniciar-sesion');
 
     await conGoogle();
@@ -340,7 +338,7 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
 
   it('sin conexion con la API: lo dice, conserva el formulario y la sesion de Firebase', async () => {
     const api = crearApiFalsa();
-    api.responder('POST /autenticacion/firebase', sinRed);
+    api.responder('POST /autenticacion/panel/firebase', sinRed);
     renderizarPanel('/iniciar-sesion');
 
     await iniciar();

@@ -44,6 +44,8 @@ export interface OpcionesPedido {
   metodo?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   cuerpo?: unknown;
   autenticado?: boolean;
+  // D-149: true unicamente en las tres rutas /autenticacion/panel/* para enviar la cookie HttpOnly.
+  conCredenciales?: boolean;
   senal?: AbortSignal;
   // 'archivo': la respuesta correcta se devuelve como Blob (bytes intactos, p. ej. el BOM de un CSV)
   // con el nombre de Content-Disposition; los errores siguen llegando como JSON.
@@ -116,6 +118,7 @@ async function enviar<T>(ruta: string, opciones: OpcionesPedido): Promise<Respue
     respuesta = await fetch(`${base}${PREFIJO_API}${ruta}`, {
       method: opciones.metodo ?? 'GET',
       headers: cabeceras,
+      ...(opciones.conCredenciales ? { credentials: 'include' as const } : {}),
       body: multipart
         ? (opciones.cuerpo as FormData)
         : opciones.cuerpo === undefined
