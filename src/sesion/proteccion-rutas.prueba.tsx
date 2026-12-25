@@ -304,6 +304,77 @@ describe('Sesión terminada y regreso (D-147, T10.330)', () => {
     await waitFor(() => expect(rutaActual(enrutador)).toBe('/servicios'));
   });
 
+  it('en /servicios, si todas las consultas fallan a la vez con TOKEN_VENCIDO y renovación rechazada, vuelve a /servicios', async () => {
+    const api = conSesionGuardada(['PROPIETARIO']);
+    api.responder(
+      'POST /autenticacion/renovar',
+      () => json({ datos: { tokenAcceso: 'acceso-nuevo', tokenRenovacion: RENOVACION_NUEVA } }),
+      () => errorApi('AUTENTICACION_REQUERIDA', 401),
+    );
+    const consultasServicios: [string, unknown][] = [
+      [`GET /barberias/${BARBERIA_ID}/servicios`, { datos: [] }],
+      [`GET /barberias/${BARBERIA_ID}/configuracion`, { datos: { pasos: [], publicada: true } }],
+      [`GET /barberias/${BARBERIA_ID}/bloqueos`, { datos: [], meta: { total: 0 } }],
+      [`GET /barberias/${BARBERIA_ID}/notificaciones`, { datos: [], meta: { noLeidas: 0 } }],
+      [`GET /barberias/${BARBERIA_ID}/suscripcion`, { datos: null }],
+    ];
+    for (const [ruta, exito] of consultasServicios) {
+      api.responder(
+        ruta,
+        () => errorApi('TOKEN_VENCIDO', 401),
+        () => json(exito),
+      );
+    }
+    api.responder('POST /autenticacion/firebase', canjeCorrecto());
+    const { enrutador } = renderizarPanel('/servicios');
+
+    await screen.findByRole('heading', { name: 'Hola de nuevo' });
+    expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
+    expect(screen.getByText('Tu sesión se cerró. Entra de nuevo.')).toBeInTheDocument();
+    const totalConFallo = consultasServicios.reduce(
+      (suma, [ruta]) => suma + api.solicitudes(ruta).length,
+      0,
+    );
+    expect(totalConFallo).toBeGreaterThanOrEqual(2);
+
+    await entrarConCorreoEnPantalla();
+
+    await waitFor(() => expect(rutaActual(enrutador)).toBe('/servicios'));
+  });
+
+  it('en /servicios, si todas las consultas fallan a la vez con AUTENTICACION_REQUERIDA, vuelve a /servicios', async () => {
+    const api = conSesionGuardada(['PROPIETARIO']);
+    const consultasServicios: [string, unknown][] = [
+      [`GET /barberias/${BARBERIA_ID}/servicios`, { datos: [] }],
+      [`GET /barberias/${BARBERIA_ID}/configuracion`, { datos: { pasos: [], publicada: true } }],
+      [`GET /barberias/${BARBERIA_ID}/bloqueos`, { datos: [], meta: { total: 0 } }],
+      [`GET /barberias/${BARBERIA_ID}/notificaciones`, { datos: [], meta: { noLeidas: 0 } }],
+      [`GET /barberias/${BARBERIA_ID}/suscripcion`, { datos: null }],
+    ];
+    for (const [ruta, exito] of consultasServicios) {
+      api.responder(
+        ruta,
+        () => errorApi('AUTENTICACION_REQUERIDA', 401),
+        () => json(exito),
+      );
+    }
+    api.responder('POST /autenticacion/firebase', canjeCorrecto());
+    const { enrutador } = renderizarPanel('/servicios');
+
+    await screen.findByRole('heading', { name: 'Hola de nuevo' });
+    expect(rutaActual(enrutador)).toBe('/iniciar-sesion');
+    expect(screen.getByText('Tu sesión se cerró. Entra de nuevo.')).toBeInTheDocument();
+    const totalConFallo = consultasServicios.reduce(
+      (suma, [ruta]) => suma + api.solicitudes(ruta).length,
+      0,
+    );
+    expect(totalConFallo).toBeGreaterThanOrEqual(2);
+
+    await entrarConCorreoEnPantalla();
+
+    await waitFor(() => expect(rutaActual(enrutador)).toBe('/servicios'));
+  });
+
   it('si entra otra persona tras perder la sesión, va a / y no a la página anterior', async () => {
     const api = crearApiFalsa();
     localStorage.setItem(CLAVE_RENOVACION, RENOVACION_GUARDADA);

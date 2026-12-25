@@ -61,7 +61,7 @@ export function MarcoAcceso({
         <div className="order-2 flex min-w-0 items-center justify-center px-4 py-8 sm:px-8 lg:order-1 lg:py-10">
           {formulario}
         </div>
-        <div className="portada-acceso acceso-entrada-foto relative order-1 overflow-hidden bg-velo lg:order-2">
+        <div className="portada-acceso acceso-entrada-foto order-1 overflow-hidden bg-velo lg:order-2">
           <img
             src={`${import.meta.env.BASE_URL}foto-portada.webp`}
             fetchPriority="high"

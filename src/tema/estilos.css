@@ -285,6 +285,7 @@
 }
 
 .portada-acceso {
+  position: relative;
   display: block;
   height: 8.5rem;
 }
@@ -299,11 +300,13 @@
 
 @media (min-width: 64rem) {
   .portada-acceso {
+    position: sticky;
+    top: 0;
+    align-self: start;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    height: auto;
-    min-height: 100dvh;
+    height: 100dvh;
   }
 
   .portada-acceso > img {

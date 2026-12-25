@@ -3,13 +3,20 @@ import type { ComponentProps } from 'react';
 
 import { cn } from '@/utilidades/cn';
 
-export function Casilla({ className, ...props }: Omit<ComponentProps<'input'>, 'type'>) {
+interface Props extends Omit<ComponentProps<'input'>, 'type'> {
+  claseEntrada?: string;
+}
+
+export function Casilla({ className, claseEntrada, ...props }: Props) {
   return (
     <span className={cn('relative inline-grid size-5 shrink-0 place-items-center', className)}>
       <input
         {...props}
         type="checkbox"
-        className="peer size-full cursor-pointer appearance-none rounded border border-borde bg-superficie checked:border-tinta checked:bg-tinta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta disabled:cursor-not-allowed disabled:opacity-50"
+        className={cn(
+          'peer size-full cursor-pointer appearance-none rounded border border-borde bg-superficie checked:border-tinta checked:bg-tinta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta disabled:cursor-not-allowed disabled:opacity-50',
+          claseEntrada,
+        )}
       />
       <Check
         aria-hidden="true"

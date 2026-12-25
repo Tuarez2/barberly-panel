@@ -7,6 +7,7 @@ import { CasillaTerminos } from './casilla-terminos';
 import { MarcoAcceso } from './marco-acceso';
 import { SelectorFecha } from './selector-fecha';
 import { Button } from './ui/button';
+import { Casilla } from './ui/casilla';
 import { WordmarkBarlis } from './wordmark-barlis';
 
 describe('Contraste en modo oscuro y tokens (E4B.S, T8.77)', () => {
@@ -71,10 +72,11 @@ describe('Contraste en modo oscuro y tokens (E4B.S, T8.77)', () => {
     expect(boton).not.toHaveClass('text-texto-primario');
   });
 
-  it('CasillaTerminos pinta los enlaces legales en text-tinta subrayada sobre tarjeta', () => {
+  it('CasillaTerminos pinta los enlaces legales en text-tinta subrayada y usa borde colorTextoSecundario sin marcar (D-147)', () => {
     render(
       <MemoryRouter>
-        <CasillaTerminos marcado={false} alCambiar={vi.fn()} />
+        <CasillaTerminos marcado={false} alCambiar={vi.fn()} error="Obligatorio" />
+        <Casilla aria-label="Otra casilla" />
       </MemoryRouter>,
     );
     const enlaces = screen.getAllByRole('link');
@@ -84,6 +86,14 @@ describe('Contraste en modo oscuro y tokens (E4B.S, T8.77)', () => {
       expect(enlace.className).toContain('underline');
       expect(enlace.className).not.toContain('text-texto-primario');
     }
+    const [casillaTerminos, otraCasilla] = screen.getAllByRole('checkbox');
+    expect(casillaTerminos?.className).toContain('border-texto-secundario');
+    expect(casillaTerminos?.className).toContain('aria-invalid:border-error');
+    expect(casillaTerminos?.className).toContain('checked:border-tinta');
+    expect(casillaTerminos?.className).toContain('focus-visible:outline-tinta');
+    expect(casillaTerminos).toHaveAttribute('aria-invalid', 'true');
+    expect(otraCasilla?.className).toContain('border-borde');
+    expect(otraCasilla?.className).not.toContain('border-texto-secundario');
   });
 
   it('SelectorFecha usa text-sobre-primario y bg-sobre-primario en el día seleccionado (sin primario-texto)', () => {

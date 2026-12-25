@@ -91,6 +91,7 @@ export function ProveedorSesion({
   const [sesionPerdida, setSesionPerdida] = useState<SesionPerdida | null>(null);
   const usuarioActivoIdRef = useRef<string | null>(null);
   const cerrandoManualmenteRef = useRef(false);
+  const perdidaRegistradaRef = useRef(false);
 
   // AUT-09: la barberia activa guardada es de quien tenia la sesion; otro usuario no la hereda.
   const olvidarBarberia = useCallback(() => {
@@ -120,9 +121,11 @@ export function ProveedorSesion({
   }, [limpiarEstadoLocal]);
 
   // D-12, D-147 (T10.330): perdida automatica de sesion (401 AUTENTICACION_REQUERIDA o renovacion
-  // rechazada). Lee el usuario guardado antes de limpiar localStorage; nunca pisa un cierre manual.
+  // rechazada). Solo cuenta la primera perdida para que consultas concurrentes no pisen el usuarioId
+  // con null tras limpiar; nunca pisa un cierre manual.
   const perderSesion = useCallback(() => {
-    if (cerrandoManualmenteRef.current) return;
+    if (cerrandoManualmenteRef.current || perdidaRegistradaRef.current) return;
+    perdidaRegistradaRef.current = true;
     const usuarioId = usuarioActivoIdRef.current ?? almacenSesion.usuarioGuardadoId();
     limpiarEstadoLocal();
     setSesionPerdida({ usuarioId });
@@ -165,7 +168,8 @@ export function ProveedorSesion({
         if (!activo) return;
         if (!renovada) {
           olvidarBarberia();
-          if (habiaToken && !cerrandoManualmenteRef.current) {
+          if (habiaToken && !cerrandoManualmenteRef.current && !perdidaRegistradaRef.current) {
+            perdidaRegistradaRef.current = true;
             setSesionPerdida({ usuarioId: usuarioPrevioId });
           }
           setEstado('sin-sesion');
@@ -200,6 +204,7 @@ export function ProveedorSesion({
   const entrar = useCallback(
     (datos: EntradaSesion) => {
       cerrandoManualmenteRef.current = false;
+      perdidaRegistradaRef.current = false;
       setSesionPerdida(null);
       almacenSesion.guardar(datos);
       if (datos.usuario?.id && datos.metodoAcceso) {
