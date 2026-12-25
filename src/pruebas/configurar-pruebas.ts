@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 
 import { firebaseFalso } from '@/pruebas/firebase-falso';
 import { almacenSesion } from '@/sesion/almacen-sesion';
+import { reiniciarEstadoInactividad } from '@/sesion/inactividad';
 
 // D-40: ninguna prueba habla con Firebase; todas usan el falso.
 vi.mock('firebase/app', () => import('@/pruebas/firebase-falso'));
@@ -27,6 +28,8 @@ afterEach(() => {
   toast.dismiss();
   // La sesion vive en memoria del modulo y en localStorage: cada prueba empieza sin ella.
   almacenSesion.limpiar();
+  almacenSesion.limpiarCierrePendiente();
+  reiniciarEstadoInactividad();
   localStorage.clear();
   sessionStorage.clear();
   firebaseFalso.reiniciar();

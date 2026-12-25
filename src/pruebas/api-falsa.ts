@@ -7,6 +7,7 @@ export interface Solicitud {
   cuerpo: unknown;
   autorizacion: string | undefined;
   contentType: string | undefined;
+  credenciales: RequestCredentials | undefined;
 }
 
 type Manejador = (solicitud: Solicitud) => Response | Promise<Response>;
@@ -51,6 +52,7 @@ export function crearApiFalsa() {
             : undefined,
       autorizacion: cabeceras.Authorization,
       contentType: cabeceras['Content-Type'],
+      credenciales: init?.credentials,
     };
     orden.push(clave);
     solicitudes.set(clave, [...(solicitudes.get(clave) ?? []), solicitud]);
@@ -101,7 +103,7 @@ export function perfil(roles: ('PROPIETARIO' | 'BARBERO')[]) {
 export const RENOVACION_GUARDADA = 'r'.repeat(43);
 export const RENOVACION_NUEVA = 'n'.repeat(43);
 
-// D-40, D-53: respuesta de POST /autenticacion/firebase.
+// D-40, D-53, D-149: respuesta de POST /autenticacion/panel/firebase (sin tokenRenovacion en el cuerpo).
 export function canjeCorrecto(
   perfilCompleto = true,
   tokenAcceso = 'acceso-secreto',
@@ -118,7 +120,6 @@ export function canjeCorrecto(
           versionTerminosVigente: '2026-12',
         },
         tokenAcceso,
-        tokenRenovacion: RENOVACION_NUEVA,
       },
     });
 }
@@ -146,13 +147,16 @@ export function perfilCon(membresias: ReturnType<typeof membresia>[]) {
   };
 }
 
-// Sesion guardada que la API renueva; GET /usuarios/yo responde con los perfiles en orden (el ultimo
-// se repite).
+// Sesion guardada que la API renueva con cookie HttpOnly (D-149); GET /usuarios/yo responde con los
+// perfiles en orden (el ultimo se repite).
 export function conSesionGuardada(...perfiles: unknown[]) {
   const api = crearApiFalsa();
-  localStorage.setItem('barberly.tokenRenovacion', RENOVACION_GUARDADA);
-  api.responder('POST /autenticacion/renovar', () =>
-    json({ datos: { tokenAcceso: 'acceso-nuevo', tokenRenovacion: RENOVACION_NUEVA } }),
+  localStorage.setItem(
+    'barberly.metodoAcceso',
+    JSON.stringify({ usuarioId: usuario.id, metodo: null }),
+  );
+  api.responder('POST /autenticacion/panel/renovar', () =>
+    json({ datos: { tokenAcceso: 'acceso-nuevo' } }),
   );
   api.responder('GET /usuarios/yo', ...perfiles.map((datos) => () => json({ datos })));
   return api;

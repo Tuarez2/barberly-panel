@@ -11,7 +11,7 @@ import {
   updateProfile,
 } from '@/pruebas/firebase-falso';
 import { renderizarPanel, rutaActual } from '@/pruebas/renderizar';
-import { CLAVE_RENOVACION } from '@/sesion/almacen-sesion';
+import { CLAVE_RENOVACION_HEREDADA } from '@/sesion/almacen-sesion';
 
 const validos = {
   Nombre: 'Ana Pérez',
@@ -59,7 +59,9 @@ describe('Registro con Firebase (HU-AUT-01, AUT-01, D-40)', () => {
 
   it('D-75: rechaza números o palabras > 20 y normaliza espacios repetidos en el nombre', async () => {
     const api = crearApiFalsa();
-    api.responder('POST /autenticacion/firebase', () => errorApi('CORREO_NO_VERIFICADO', 403));
+    api.responder('POST /autenticacion/panel/firebase', () =>
+      errorApi('CORREO_NO_VERIFICADO', 403),
+    );
     renderizarPanel('/registro');
 
     await registrar({ Nombre: 'Ana 99' });
@@ -84,7 +86,9 @@ describe('Registro con Firebase (HU-AUT-01, AUT-01, D-40)', () => {
 
   it('HU-AUT-01: crea la cuenta en Firebase con el nombre y, sin verificar, pasa a "Verifica tu correo"', async () => {
     const api = crearApiFalsa();
-    api.responder('POST /autenticacion/firebase', () => errorApi('CORREO_NO_VERIFICADO', 403));
+    api.responder('POST /autenticacion/panel/firebase', () =>
+      errorApi('CORREO_NO_VERIFICADO', 403),
+    );
     api.responder(
       'POST /autenticacion/correo-verificacion',
       () => new Response(null, { status: 204 }),
@@ -101,7 +105,7 @@ describe('Registro con Firebase (HU-AUT-01, AUT-01, D-40)', () => {
       'clave1234',
     );
     expect(updateProfile).toHaveBeenCalledWith(expect.anything(), { displayName: 'Ana Pérez' });
-    expect(api.solicitudes('POST /autenticacion/firebase')[0]?.cuerpo).toEqual({
+    expect(api.solicitudes('POST /autenticacion/panel/firebase')[0]?.cuerpo).toEqual({
       idToken: 'id-token-firebase',
       dispositivo: 'panel web',
       aceptarTerminos: true,
@@ -109,12 +113,14 @@ describe('Registro con Firebase (HU-AUT-01, AUT-01, D-40)', () => {
     expect(api.solicitudes('POST /autenticacion/correo-verificacion')).toHaveLength(1);
     expect(sendEmailVerification).not.toHaveBeenCalled();
     expect(signOut).not.toHaveBeenCalled();
-    expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
+    expect(localStorage.getItem(CLAVE_RENOVACION_HEREDADA)).toBeNull();
   });
 
   it('AUT-01: si updateProfile falla tras crear la cuenta, lo ignora y sigue con el canje', async () => {
     const api = crearApiFalsa();
-    api.responder('POST /autenticacion/firebase', () => errorApi('CORREO_NO_VERIFICADO', 403));
+    api.responder('POST /autenticacion/panel/firebase', () =>
+      errorApi('CORREO_NO_VERIFICADO', 403),
+    );
     firebaseFalso.fallar('updateProfile', 'auth/network-request-failed');
     const { enrutador } = renderizarPanel('/registro');
 
@@ -123,13 +129,13 @@ describe('Registro con Firebase (HU-AUT-01, AUT-01, D-40)', () => {
     expect(await screen.findByRole('heading', { name: 'Verifica tu correo' })).toBeInTheDocument();
     expect(rutaActual(enrutador)).toBe('/verificar-correo');
     expect(updateProfile).toHaveBeenCalledTimes(1);
-    expect(api.solicitudes('POST /autenticacion/firebase')).toHaveLength(1);
+    expect(api.solicitudes('POST /autenticacion/panel/firebase')).toHaveLength(1);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('D-40: con Google y perfilCompleto falso pasa a "Completa tu perfil"', async () => {
     const api = crearApiFalsa();
-    api.responder('POST /autenticacion/firebase', canjeCorrecto(false));
+    api.responder('POST /autenticacion/panel/firebase', canjeCorrecto(false));
     api.responder('GET /usuarios/yo', () =>
       json({ datos: { ...perfil([]), telefono: null, perfilCompleto: false } }),
     );
@@ -167,7 +173,9 @@ describe('Registro con Firebase (HU-AUT-01, AUT-01, D-40)', () => {
 
   it('DEMASIADAS_SOLICITUDES en el canje: pide esperar', async () => {
     const api = crearApiFalsa();
-    api.responder('POST /autenticacion/firebase', () => errorApi('DEMASIADAS_SOLICITUDES', 429));
+    api.responder('POST /autenticacion/panel/firebase', () =>
+      errorApi('DEMASIADAS_SOLICITUDES', 429),
+    );
     renderizarPanel('/registro');
 
     await registrar();
@@ -175,7 +183,7 @@ describe('Registro con Firebase (HU-AUT-01, AUT-01, D-40)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Demasiados intentos. Espera unos minutos e intenta de nuevo.',
     );
-    expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
+    expect(localStorage.getItem(CLAVE_RENOVACION_HEREDADA)).toBeNull();
   });
 
   it('D-53: exige marcar la casilla de Términos y privacidad antes de llamar a Firebase', async () => {

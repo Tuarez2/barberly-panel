@@ -8,13 +8,12 @@ import type { User } from 'firebase/auth';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { canjearFirebase } from '@/api/autenticacion';
 import { ErrorApi } from '@/api/cliente';
-import type { DatosSesionFirebase } from '@/api/contrato';
+import type { DatosSesionPanel } from '@/api/contrato';
 import { cerrarFirebase, enviarVerificacion } from '@/firebase/acceso';
 import { codigoFirebase } from '@/textos/errores';
 
-import type { MetodoAcceso } from './almacen-sesion';
+import { canjearPanelSeguro, type MetodoAcceso } from './almacen-sesion';
 import { DISPOSITIVO, useSesion } from './proveedor-sesion';
 
 export const RUTA_VERIFICAR_CORREO = '/verificar-correo';
@@ -44,7 +43,7 @@ export function metodoDeUsuarioFirebase(usuario: Pick<User, 'providerData'>): Me
   return null;
 }
 
-export type ResultadoCanjeFirebase = DatosSesionFirebase & {
+export type ResultadoCanjeFirebase = DatosSesionPanel & {
   metodoAcceso: MetodoAcceso | null;
 };
 
@@ -59,7 +58,7 @@ export async function canjear(
     if (verificado) await usuario.reload();
     const metodoAcceso = metodoDeUsuarioFirebase(usuario);
     const idToken = await usuario.getIdToken(verificado);
-    const datos = await canjearFirebase({
+    const datos = await canjearPanelSeguro({
       idToken,
       dispositivo: DISPOSITIVO,
       ...(aceptarTerminos ? { aceptarTerminos: true } : {}),

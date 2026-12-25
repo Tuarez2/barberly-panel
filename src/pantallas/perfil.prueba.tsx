@@ -20,7 +20,7 @@ import {
   updatePassword,
 } from '@/pruebas/firebase-falso';
 import { renderizarPanel, rutaActual } from '@/pruebas/renderizar';
-import { almacenSesion, CLAVE_METODO_ACCESO, CLAVE_RENOVACION } from '@/sesion/almacen-sesion';
+import { almacenSesion, CLAVE_METODO_ACCESO } from '@/sesion/almacen-sesion';
 
 const propietario = perfilCon([membresia('PROPIETARIO', 'Corte Fino', 1)]);
 
@@ -148,9 +148,15 @@ describe('Cambiar contraseña en /perfil (D-56)', () => {
     expect(screen.queryByRole('heading', { name: 'Cambiar contraseña' })).not.toBeInTheDocument();
   });
 
-  it('reautentica en Firebase, actualiza la contraseña, cierra Firebase y nunca guarda claves', async () => {
-    conSesionGuardada(propietario);
+  it('reautentica en Firebase, actualiza la contraseña, pide idToken forzado antes de cerrar Firebase y cierra las demás sesiones (D-149)', async () => {
+    const api = conSesionGuardada(propietario);
     almacenSesion.guardarMetodoAcceso(propietario.id, 'correo');
+    const usuarioFb = crearUsuarioFalso({ tokens: ['id-token-tras-cambio'] });
+    firebaseFalso.entregar(usuarioFb);
+    api.responder(
+      'POST /usuarios/yo/sesiones/cerrar-otras',
+      () => new Response(null, { status: 204 }),
+    );
     renderizarPanel('/perfil');
 
     await screen.findByRole('heading', { name: 'Cambiar contraseña' });
@@ -159,17 +165,117 @@ describe('Cambiar contraseña en /perfil (D-56)', () => {
     escribir('Confirmar nueva contraseña', 'ClaveNueva2');
     fireEvent.click(screen.getByRole('button', { name: 'Actualizar contraseña' }));
 
-    expect(await screen.findAllByText('Listo. Tu contraseña se actualizó.')).not.toHaveLength(0);
+    expect(
+      await screen.findAllByText(
+        'Contraseña actualizada. Cerramos tu sesión en los demás dispositivos.',
+      ),
+    ).not.toHaveLength(0);
     expect(signInWithEmailAndPassword).toHaveBeenCalledWith(
       firebaseFalso.auth,
       'ana@correo.com',
       'ClaveVieja1',
     );
-    expect(updatePassword).toHaveBeenCalledWith(expect.anything(), 'ClaveNueva2');
+    expect(updatePassword).toHaveBeenCalledWith(usuarioFb, 'ClaveNueva2');
+    expect(usuarioFb.getIdToken).toHaveBeenCalledWith(true);
+    expect(updatePassword.mock.invocationCallOrder[0]).toBeLessThan(
+      usuarioFb.getIdToken.mock.invocationCallOrder[0]!,
+    );
+    expect(usuarioFb.getIdToken.mock.invocationCallOrder[0]).toBeLessThan(
+      signOut.mock.invocationCallOrder[0]!,
+    );
     expect(signOut).toHaveBeenCalled();
     expect(firebaseFalso.auth.currentUser).toBeNull();
+    expect(api.solicitudes('POST /usuarios/yo/sesiones/cerrar-otras')).toHaveLength(1);
+    expect(api.solicitudes('POST /usuarios/yo/sesiones/cerrar-otras')[0]?.cuerpo).toEqual({
+      idToken: 'id-token-tras-cambio',
+    });
     expect(JSON.stringify(localStorage)).not.toContain('ClaveVieja1');
     expect(JSON.stringify(localStorage)).not.toContain('ClaveNueva2');
+  });
+
+  it('D-149 (ajuste 6): si falla el cierre de otras sesiones avisa sin mentir y Reintentar repite solo el cierre con Firebase ya cerrado', async () => {
+    const api = conSesionGuardada(propietario);
+    almacenSesion.guardarMetodoAcceso(propietario.id, 'correo');
+    const usuarioFb = crearUsuarioFalso({ tokens: ['id-token-reintento'] });
+    firebaseFalso.entregar(usuarioFb);
+    api.responder(
+      'POST /usuarios/yo/sesiones/cerrar-otras',
+      () => errorApi('INTERNO', 500),
+      () => new Response(null, { status: 204 }),
+    );
+    renderizarPanel('/perfil');
+
+    await screen.findByRole('heading', { name: 'Cambiar contraseña' });
+    escribir('Contraseña actual', 'ClaveVieja1');
+    escribir('Nueva contraseña', 'ClaveNueva2');
+    escribir('Confirmar nueva contraseña', 'ClaveNueva2');
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar contraseña' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Tu contraseña se actualizó, pero no pudimos cerrar tu sesión en los demás dispositivos.',
+    );
+    expect(
+      screen.queryByText('Contraseña actualizada. Cerramos tu sesión en los demás dispositivos.'),
+    ).not.toBeInTheDocument();
+    expect(firebaseFalso.auth.currentUser).toBeNull();
+    expect(updatePassword).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(
+      await screen.findAllByText(
+        'Contraseña actualizada. Cerramos tu sesión en los demás dispositivos.',
+      ),
+    ).not.toHaveLength(0);
+    expect(updatePassword).toHaveBeenCalledTimes(1);
+    expect(signInWithEmailAndPassword).toHaveBeenCalledTimes(1);
+    expect(api.solicitudes('POST /usuarios/yo/sesiones/cerrar-otras')).toHaveLength(2);
+    expect(api.solicitudes('POST /usuarios/yo/sesiones/cerrar-otras')[1]?.cuerpo).toEqual({
+      idToken: 'id-token-reintento',
+    });
+  });
+
+  it('D-149 (ajuste 6): si el idToken ya no es reciente al reintentar, muestra un mensaje claro', async () => {
+    const api = conSesionGuardada(propietario);
+    almacenSesion.guardarMetodoAcceso(propietario.id, 'correo');
+    api.responder(
+      'POST /usuarios/yo/sesiones/cerrar-otras',
+      () => errorApi('INTERNO', 500),
+      () => errorApi('REAUTENTICACION_REQUERIDA', 401),
+    );
+    renderizarPanel('/perfil');
+
+    await screen.findByRole('heading', { name: 'Cambiar contraseña' });
+    escribir('Contraseña actual', 'ClaveVieja1');
+    escribir('Nueva contraseña', 'ClaveNueva2');
+    escribir('Confirmar nueva contraseña', 'ClaveNueva2');
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar contraseña' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Tu contraseña se actualizó, pero tu confirmación venció antes de cerrar las demás sesiones. Para cerrarlas, cambia tu contraseña otra vez.',
+    );
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
+  });
+
+  it('D-149 (retoque): si la contraseña cambió pero no hay idToken para reintentar, indica cambiarla otra vez', async () => {
+    const api = conSesionGuardada(propietario);
+    almacenSesion.guardarMetodoAcceso(propietario.id, 'correo');
+    const usuarioFb = crearUsuarioFalso();
+    usuarioFb.getIdToken.mockRejectedValueOnce(new Error('network-error'));
+    firebaseFalso.entregar(usuarioFb);
+    renderizarPanel('/perfil');
+
+    await screen.findByRole('heading', { name: 'Cambiar contraseña' });
+    escribir('Contraseña actual', 'ClaveVieja1');
+    escribir('Nueva contraseña', 'ClaveNueva2');
+    escribir('Confirmar nueva contraseña', 'ClaveNueva2');
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar contraseña' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Tu contraseña se actualizó, pero no pudimos cerrar tu sesión en los demás dispositivos. Para cerrarlas, cambia tu contraseña otra vez.',
+    );
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
+    expect(api.solicitudes('POST /usuarios/yo/sesiones/cerrar-otras')).toHaveLength(0);
   });
 
   it('tipo desconocido (sesión previa): muestra la sección y da mensaje claro si la cuenta es de Google', async () => {
@@ -212,7 +318,10 @@ describe('Eliminar cuenta en /perfil (D-56, RNF-22)', () => {
     const api = conSesionGuardada(propietario);
     almacenSesion.guardarMetodoAcceso(propietario.id, 'correo');
     api.responder('DELETE /usuarios/yo', () => new Response(null, { status: 204 }));
-    api.responder('POST /autenticacion/cerrar-sesion', () => new Response(null, { status: 204 }));
+    api.responder(
+      'POST /autenticacion/panel/cerrar-sesion',
+      () => new Response(null, { status: 204 }),
+    );
     const { enrutador } = renderizarPanel('/perfil');
 
     fireEvent.click(await screen.findByRole('button', { name: 'Eliminar mi cuenta' }));
@@ -235,7 +344,7 @@ describe('Eliminar cuenta en /perfil (D-56, RNF-22)', () => {
     });
     expect(deleteUser).toHaveBeenCalledTimes(1);
     expect(signOut).toHaveBeenCalled();
-    expect(localStorage.getItem(CLAVE_RENOVACION)).toBeNull();
+    expect(almacenSesion.tieneIndicioSesion()).toBe(false);
     expect(localStorage.getItem(CLAVE_METODO_ACCESO)).toBeNull();
   });
 
@@ -243,7 +352,7 @@ describe('Eliminar cuenta en /perfil (D-56, RNF-22)', () => {
     const api = conSesionGuardada(propietario);
     almacenSesion.guardarMetodoAcceso(propietario.id, 'correo');
     api.responder('DELETE /usuarios/yo', () => new Response(null, { status: 204 }));
-    api.responder('POST /autenticacion/cerrar-sesion', () =>
+    api.responder('POST /autenticacion/panel/cerrar-sesion', () =>
       errorApi('AUTENTICACION_REQUERIDA', 401),
     );
     const { enrutador } = renderizarPanel('/perfil');
@@ -286,7 +395,7 @@ describe('Eliminar cuenta en /perfil (D-56, RNF-22)', () => {
     expect(signInWithPopup).toHaveBeenCalledTimes(1);
     expect(deleteUser).not.toHaveBeenCalled();
     expect(signOut).toHaveBeenCalled();
-    expect(localStorage.getItem(CLAVE_RENOVACION)).not.toBeNull();
+    expect(almacenSesion.tieneIndicioSesion()).toBe(true);
     expect(rutaActual(enrutador)).toBe('/perfil');
   });
 });

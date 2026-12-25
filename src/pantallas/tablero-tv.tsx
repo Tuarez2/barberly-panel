@@ -22,6 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/componentes/ui/card'
 import { Skeleton } from '@/componentes/ui/skeleton';
 import { WordmarkBarlis } from '@/componentes/wordmark-barlis';
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
+import { marcarTableroActivo } from '@/sesion/inactividad';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { cn } from '@/utilidades/cn';
@@ -159,6 +160,8 @@ export function TableroTv() {
   const [enPantallaCompleta, setEnPantallaCompleta] = useState(
     () => typeof document !== 'undefined' && Boolean(document.fullscreenElement),
   );
+
+  useEffect(() => marcarTableroActivo(), []);
 
   useEffect(() => {
     const intervalo = window.setInterval(() => setAhoraMs(Date.now()), INTERVALO_REFRESCO_MS);

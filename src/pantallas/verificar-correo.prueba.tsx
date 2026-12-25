@@ -16,7 +16,7 @@ async function llegarAVerificar(...respuestasCanje: Parameters<typeof canjeCorre
   firebaseFalso.entregar(usuario);
   const api = crearApiFalsa();
   api.responder(
-    'POST /autenticacion/firebase',
+    'POST /autenticacion/panel/firebase',
     () => errorApi('CORREO_NO_VERIFICADO', 403),
     ...respuestasCanje.map((argumentos) => canjeCorrecto(...argumentos)),
   );
@@ -54,7 +54,7 @@ describe('Verifica tu correo (D-40, AUT-01)', () => {
     expect(rutaActual(enrutador)).toBe('/resumen');
     expect(usuario.reload).toHaveBeenCalled();
     expect(usuario.getIdToken).toHaveBeenLastCalledWith(true);
-    expect(api.solicitudes('POST /autenticacion/firebase')[1]?.cuerpo).toEqual({
+    expect(api.solicitudes('POST /autenticacion/panel/firebase')[1]?.cuerpo).toEqual({
       idToken: 'token-verificado',
       dispositivo: 'panel web',
     });
@@ -107,7 +107,7 @@ describe('Verifica tu correo (D-40, AUT-01)', () => {
     expect(rutaActual(enrutador)).toBe('/resumen');
     expect(usuario.reload).toHaveBeenCalledTimes(1);
     expect(usuario.getIdToken).toHaveBeenLastCalledWith(true);
-    expect(api.solicitudes('POST /autenticacion/firebase')).toHaveLength(2);
+    expect(api.solicitudes('POST /autenticacion/panel/firebase')).toHaveLength(2);
     expect(api.solicitudes('POST /autenticacion/correo-verificacion')).toHaveLength(1);
     expect(sendEmailVerification).not.toHaveBeenCalled();
   });

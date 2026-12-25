@@ -1,4 +1,4 @@
-// Estado de la sesion del panel (D-12, AUT-02 a AUT-04, AUT-08, HU-AUT-02).
+// Estado de la sesion del panel (D-12, AUT-02 a AUT-04, AUT-08, HU-AUT-02, D-147, D-149).
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
@@ -11,18 +11,29 @@ import {
   useState,
 } from 'react';
 
-import { cerrarSesion, consultarPerfil } from '@/api/autenticacion';
+import { consultarPerfil } from '@/api/autenticacion';
 import { configurarCliente, renovarSesion } from '@/api/cliente';
-import type { DatosRenovacion, PerfilUsuario } from '@/api/contrato';
+import type { DatosRenovacionPanel, PerfilUsuario } from '@/api/contrato';
 
-import { esRutaPublicaSinApi } from './rutas-publicas';
-import { almacenSesion, type MetodoAcceso, renovarTokens } from './almacen-sesion';
 import { almacenBarberiaActiva } from './almacen-barberia-activa';
+import {
+  almacenSesion,
+  cerrarSesionServidor,
+  CLAVE_CIERRE_PENDIENTE,
+  CLAVE_METODO_ACCESO,
+  extraerUsuarioIdDeRegistro,
+  intentarCerrarPendiente,
+  limpiarTokenRenovacionHeredado,
+  type MetodoAcceso,
+  renovarTokens,
+} from './almacen-sesion';
+import { estaInactiva, registrarActividad, tiempoRestanteActividadMs } from './inactividad';
+import { esRutaPublicaSinApi } from './rutas-publicas';
 
 // 'error': la renovacion al abrir fallo por red o servidor; la sesion sigue guardada.
 export type EstadoSesion = 'cargando' | 'error' | 'sin-sesion' | 'con-sesion';
 
-export type EntradaSesion = DatosRenovacion & {
+export type EntradaSesion = DatosRenovacionPanel & {
   usuario?: { id: string };
   metodoAcceso?: MetodoAcceso | null;
 };
@@ -42,9 +53,11 @@ export interface Sesion {
   // sesion perdida automaticamente (nunca por cierre manual, primera visita ni error de red).
   usuarioSesionId: string | null;
   sesionPerdida: SesionPerdida | null;
+  // D-149 (retoque): true mientras /panel/cerrar-sesion no haya respondido 204.
+  cierrePendiente: boolean;
   consumirSesionPerdida: () => void;
   marcarCierreManual: () => void;
-  // D-40: recibe los tokens del canje de Firebase.
+  // D-40, D-149: recibe el tokenAcceso y metadatos del canje del panel.
   entrar: (datos: EntradaSesion) => void;
   salir: () => Promise<void>;
   reintentar: () => void;
@@ -56,6 +69,7 @@ export interface Sesion {
 }
 
 const CLAVE_PERFIL = ['perfil'] as const;
+const CANAL_SESION = 'barlis.sesion';
 
 // D-04: texto informativo que identifica la sesion en el servidor.
 export const DISPOSITIVO = 'panel web';
@@ -63,30 +77,63 @@ export const DISPOSITIVO = 'panel web';
 // AUT-03: espera maxima de cerrar-sesion; al vencer, la sesion local se borra igual.
 export const PLAZO_CIERRE_MS = 5_000;
 
+type MensajeCanalSesion =
+  { tipo: 'cierre-manual' } | { tipo: 'sesion-perdida' } | { tipo: 'cierre-confirmado' };
+
 const ContextoSesion = createContext<Sesion | null>(null);
 
 function rutaDelNavegador(): string {
   return window.location.pathname;
 }
 
+function recargarInicioPorDefecto(): void {
+  window.location.replace('/');
+}
+
+function emitirEventoPestanas(mensaje: MensajeCanalSesion): void {
+  if (typeof BroadcastChannel === 'undefined') return;
+  try {
+    const canal = new BroadcastChannel(CANAL_SESION);
+    canal.postMessage(mensaje);
+    canal.close();
+  } catch {
+    // Algunos entornos restringidos no permiten BroadcastChannel.
+  }
+}
+
 interface PropiedadesProveedor {
   children: ReactNode;
   // Ruta con la que se abrió el panel (solo las pruebas la cambian).
   rutaInicial?: () => string;
+  // Recarga en "/" cuando otra pestaña inicia sesión con otro usuario (solo pruebas lo sustituyen).
+  recargarEnInicio?: () => void;
 }
 
 export function ProveedorSesion({
   children,
   rutaInicial = rutaDelNavegador,
+  recargarEnInicio = recargarInicioPorDefecto,
 }: PropiedadesProveedor) {
   const clienteConsultas = useQueryClient();
-  const [omitirRestauracion] = useState(() => esRutaPublicaSinApi(rutaInicial()));
+  const [omitirRestauracion] = useState(() => {
+    limpiarTokenRenovacionHeredado();
+    return esRutaPublicaSinApi(rutaInicial());
+  });
+  const [cierrePendiente, setCierrePendiente] = useState<boolean>(() =>
+    almacenSesion.tieneCierrePendiente(),
+  );
   const [estado, setEstado] = useState<EstadoSesion>(() =>
-    almacenSesion.tokenRenovacion() && !omitirRestauracion ? 'cargando' : 'sin-sesion',
+    !almacenSesion.tieneCierrePendiente() &&
+    almacenSesion.tieneIndicioSesion() &&
+    !omitirRestauracion
+      ? 'cargando'
+      : 'sin-sesion',
   );
   const [errorInicio, setErrorInicio] = useState<unknown>(null);
   const [intento, setIntento] = useState(0);
-  const [membresiaGuardadaId, setMembresiaGuardadaId] = useState(almacenBarberiaActiva.leer);
+  const [membresiaGuardadaId, setMembresiaGuardadaId] = useState(() =>
+    almacenSesion.tieneCierrePendiente() ? null : almacenBarberiaActiva.leer(),
+  );
   const [usuarioSesionId, setUsuarioSesionId] = useState<string | null>(null);
   const [sesionPerdida, setSesionPerdida] = useState<SesionPerdida | null>(null);
   const usuarioActivoIdRef = useRef<string | null>(null);
@@ -114,22 +161,29 @@ export function ProveedorSesion({
     setSesionPerdida(null);
   }, []);
 
-  const olvidarPorCierreManual = useCallback(() => {
-    cerrandoManualmenteRef.current = true;
-    setSesionPerdida(null);
-    limpiarEstadoLocal();
-  }, [limpiarEstadoLocal]);
+  const olvidarPorCierreManual = useCallback(
+    (propagar = true) => {
+      cerrandoManualmenteRef.current = true;
+      setSesionPerdida(null);
+      if (propagar) emitirEventoPestanas({ tipo: 'cierre-manual' });
+      limpiarEstadoLocal();
+    },
+    [limpiarEstadoLocal],
+  );
 
-  // D-12, D-147 (T10.330): perdida automatica de sesion (401 AUTENTICACION_REQUERIDA o renovacion
-  // rechazada). Solo cuenta la primera perdida para que consultas concurrentes no pisen el usuarioId
-  // con null tras limpiar; nunca pisa un cierre manual.
-  const perderSesion = useCallback(() => {
-    if (cerrandoManualmenteRef.current || perdidaRegistradaRef.current) return;
-    perdidaRegistradaRef.current = true;
-    const usuarioId = usuarioActivoIdRef.current ?? almacenSesion.usuarioGuardadoId();
-    limpiarEstadoLocal();
-    setSesionPerdida({ usuarioId });
-  }, [limpiarEstadoLocal]);
+  // D-12, D-147 (T10.330): perdida automatica de sesion (401 AUTENTICACION_REQUERIDA, renovacion
+  // rechazada o inactividad de 12 h). Solo cuenta la primera perdida para no pisar el usuarioId.
+  const perderSesion = useCallback(
+    (propagar = true) => {
+      if (cerrandoManualmenteRef.current || perdidaRegistradaRef.current) return;
+      perdidaRegistradaRef.current = true;
+      const usuarioId = usuarioActivoIdRef.current ?? almacenSesion.usuarioGuardadoId();
+      if (propagar) emitirEventoPestanas({ tipo: 'sesion-perdida' });
+      limpiarEstadoLocal();
+      setSesionPerdida({ usuarioId });
+    },
+    [limpiarEstadoLocal],
+  );
 
   const consumirSesionPerdida = useCallback(() => {
     setSesionPerdida(null);
@@ -149,32 +203,46 @@ export function ProveedorSesion({
     configurarCliente({
       obtenerTokenAcceso: almacenSesion.tokenAcceso,
       renovarSesion: renovarTokens,
-      alSesionInvalida: perderSesion,
+      alSesionInvalida: () => perderSesion(true),
       alTerminosPendientes: marcarTerminosPendientes,
     });
     return () => configurarCliente({});
   }, [perderSesion, marcarTerminosPendientes]);
 
-  // HU-AUT-02, D-147: con un token de renovacion guardado, al abrir el panel se renueva y sigue
-  // dentro. Solo si habia token y fue rechazado se marca sesionPerdida (sin token no hay aviso).
-  // Comparte la promesa del cliente: en StrictMode o con solicitudes en curso hay una sola.
+  // Mantiene sincronizado el aviso de cierre pendiente dentro de esta pestaña.
+  useEffect(() => almacenSesion.suscribirCierrePendiente(setCierrePendiente), []);
+
+  // D-149 (T10.333): primera visita sin `barberly.metodoAcceso` no llama a la API. Con cierre
+  // pendiente nunca renueva: reintenta cerrar primero. Con indicio, renueva con la cookie HttpOnly
+  // (respetando inactividad 12 h y D-147 si fue rechazada).
   useEffect(() => {
     if (omitirRestauracion) return;
-    const habiaToken = almacenSesion.tokenRenovacion() !== null;
-    const usuarioPrevioId = habiaToken ? almacenSesion.usuarioGuardadoId() : null;
+    if (almacenSesion.tieneCierrePendiente()) {
+      if (almacenSesion.tieneIndicioSesion()) almacenSesion.limpiar();
+      almacenBarberiaActiva.limpiar();
+      void intentarCerrarPendiente().then((confirmado) => {
+        if (confirmado) emitirEventoPestanas({ tipo: 'cierre-confirmado' });
+      });
+      return;
+    }
+    const habiaIndicio = almacenSesion.tieneIndicioSesion();
+    if (!habiaIndicio) return;
+    const usuarioPrevioId = almacenSesion.usuarioGuardadoId();
     let activo = true;
     renovarSesion().then(
       (renovada) => {
         if (!activo) return;
         if (!renovada) {
           olvidarBarberia();
-          if (habiaToken && !cerrandoManualmenteRef.current && !perdidaRegistradaRef.current) {
+          if (!cerrandoManualmenteRef.current && !perdidaRegistradaRef.current) {
             perdidaRegistradaRef.current = true;
             setSesionPerdida({ usuarioId: usuarioPrevioId });
           }
           setEstado('sin-sesion');
           return;
         }
+        if (usuarioPrevioId) usuarioActivoIdRef.current = usuarioPrevioId;
+        registrarActividad(Date.now(), true);
         setEstado('con-sesion');
       },
       (error: unknown) => {
@@ -187,6 +255,158 @@ export function ProveedorSesion({
       activo = false;
     };
   }, [intento, olvidarBarberia, omitirRestauracion]);
+
+  // D-149 (retoque): mientras haya un cierre pendiente, reintenta al volver internet o la pestaña.
+  useEffect(() => {
+    if (!cierrePendiente) return;
+    const reintentarAlVolver = () => {
+      if (document.visibilityState === 'hidden') return;
+      void intentarCerrarPendiente().then((confirmado) => {
+        if (confirmado) emitirEventoPestanas({ tipo: 'cierre-confirmado' });
+      });
+    };
+    const reintentarOnline = () => {
+      void intentarCerrarPendiente().then((confirmado) => {
+        if (confirmado) emitirEventoPestanas({ tipo: 'cierre-confirmado' });
+      });
+    };
+    window.addEventListener('online', reintentarOnline);
+    window.addEventListener('focus', reintentarAlVolver);
+    document.addEventListener('visibilitychange', reintentarAlVolver);
+    return () => {
+      window.removeEventListener('online', reintentarOnline);
+      window.removeEventListener('focus', reintentarAlVolver);
+      document.removeEventListener('visibilitychange', reintentarAlVolver);
+    };
+  }, [cierrePendiente]);
+
+  // D-149 (T10.333): sincronizar cierre de sesion, cierre pendiente y cambio de persona entre
+  // pestañas (BroadcastChannel + storage).
+  useEffect(() => {
+    let canal: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        canal = new BroadcastChannel(CANAL_SESION);
+        canal.onmessage = (evento: MessageEvent<MensajeCanalSesion>) => {
+          const tipo = evento.data?.tipo;
+          if (tipo === 'cierre-manual') {
+            olvidarPorCierreManual(false);
+          } else if (tipo === 'sesion-perdida') {
+            perderSesion(false);
+          } else if (tipo === 'cierre-confirmado') {
+            almacenSesion.sincronizarCierreConfirmado();
+          }
+        };
+      } catch {
+        canal = null;
+      }
+    }
+
+    const alCambiarStorage = (evento: StorageEvent) => {
+      if (evento.key === null || evento.key === CLAVE_CIERRE_PENDIENTE) {
+        setCierrePendiente(almacenSesion.tieneCierrePendiente());
+      }
+      if (evento.key !== null && evento.key !== CLAVE_METODO_ACCESO) return;
+      if (evento.newValue === null) {
+        if (almacenSesion.tokenAcceso() !== null) {
+          olvidarPorCierreManual(false);
+        }
+        return;
+      }
+      // Otra persona inicio sesion en otra pestaña: descarta token, cache y barberia activa de
+      // esta pestaña (sin borrar el metodoAcceso de la persona nueva) y recarga en "/".
+      const nuevoUsuarioId = extraerUsuarioIdDeRegistro(evento.newValue);
+      const activoId = usuarioActivoIdRef.current;
+      if (activoId !== null && nuevoUsuarioId !== null && nuevoUsuarioId !== activoId) {
+        almacenSesion.descartarMemoria();
+        olvidarBarberia();
+        void clienteConsultas.cancelQueries();
+        clienteConsultas.clear();
+        usuarioActivoIdRef.current = null;
+        setUsuarioSesionId(null);
+        setEstado('cargando');
+        recargarEnInicio();
+      }
+    };
+    window.addEventListener('storage', alCambiarStorage);
+    return () => {
+      canal?.close();
+      window.removeEventListener('storage', alCambiarStorage);
+    };
+  }, [clienteConsultas, olvidarBarberia, olvidarPorCierreManual, perderSesion, recargarEnInicio]);
+
+  // D-149 (T10.333, ajuste 5): cierre por 12 h sin clic, tecla, toque ni desplazamiento.
+  // Revisa tambien al volver a la pestaña (visibilitychange) y al recuperar el foco (window focus).
+  useEffect(() => {
+    if (estado !== 'con-sesion') return;
+
+    let temporizador: ReturnType<typeof setTimeout> | null = null;
+
+    const cerrarPorInactividad = () => {
+      almacenSesion.marcarCierrePendiente();
+      perderSesion(true);
+      void intentarCerrarPendiente().then((confirmado) => {
+        if (confirmado) emitirEventoPestanas({ tipo: 'cierre-confirmado' });
+      });
+    };
+
+    const programarRevision = () => {
+      if (temporizador !== null) clearTimeout(temporizador);
+      if (estaInactiva()) {
+        cerrarPorInactividad();
+        return;
+      }
+      const espera = Math.max(1_000, tiempoRestanteActividadMs());
+      temporizador = setTimeout(() => {
+        if (estaInactiva()) {
+          cerrarPorInactividad();
+        } else {
+          programarRevision();
+        }
+      }, espera);
+    };
+
+    const alActividadUsuario = () => {
+      if (estaInactiva()) {
+        cerrarPorInactividad();
+        return;
+      }
+      registrarActividad(Date.now());
+      programarRevision();
+    };
+
+    const alVolver = () => {
+      if (document.visibilityState === 'hidden') return;
+      if (estaInactiva()) {
+        cerrarPorInactividad();
+      } else {
+        programarRevision();
+      }
+    };
+
+    programarRevision();
+    const eventos: (keyof WindowEventMap)[] = [
+      'click',
+      'keydown',
+      'touchstart',
+      'pointerdown',
+      'scroll',
+    ];
+    for (const nombre of eventos) {
+      window.addEventListener(nombre, alActividadUsuario, { passive: true });
+    }
+    window.addEventListener('focus', alVolver);
+    document.addEventListener('visibilitychange', alVolver);
+
+    return () => {
+      if (temporizador !== null) clearTimeout(temporizador);
+      for (const nombre of eventos) {
+        window.removeEventListener(nombre, alActividadUsuario);
+      }
+      window.removeEventListener('focus', alVolver);
+      document.removeEventListener('visibilitychange', alVolver);
+    };
+  }, [estado, perderSesion]);
 
   // AUT-08: las membresias deciden a donde entra.
   const consultaPerfil = useQuery({
@@ -206,12 +426,9 @@ export function ProveedorSesion({
       cerrandoManualmenteRef.current = false;
       perdidaRegistradaRef.current = false;
       setSesionPerdida(null);
-      almacenSesion.guardar(datos);
-      if (datos.usuario?.id && datos.metodoAcceso) {
-        almacenSesion.guardarMetodoAcceso(datos.usuario.id, datos.metodoAcceso);
-      } else {
-        almacenSesion.limpiarMetodoAcceso();
-      }
+      almacenSesion.guardarTokenAcceso(datos.tokenAcceso);
+      almacenSesion.guardarIndicioSesion(datos.usuario?.id ?? null, datos.metodoAcceso ?? null);
+      registrarActividad(Date.now(), true);
       usuarioActivoIdRef.current = datos.usuario?.id ?? null;
       setUsuarioSesionId(datos.usuario?.id ?? null);
       olvidarBarberia();
@@ -222,31 +439,14 @@ export function ProveedorSesion({
     [clienteConsultas, olvidarBarberia],
   );
 
-  // AUT-03, D-147: revoca esta sesion en el servidor y la borra aqui aunque falle la red o la API
-  // no responda dentro del plazo. Marca cierre manual antes de cualquier red para que un 401
-  // concurrente nunca muestre "Tu sesion se cerro".
+  // AUT-03, D-147, D-149: revoca esta sesion en el servidor solo con la cookie y la borra aqui
+  // aunque falle la red o la API no responda dentro del plazo (dejando cierrePendiente hasta 204).
+  // Marca cierre manual antes de cualquier red para que un 401 concurrente nunca muestre "Tu sesion se cerro".
   const salir = useCallback(async () => {
     marcarCierreManual();
-    const controlador = new AbortController();
-    const temporizador = setTimeout(() => controlador.abort(), PLAZO_CIERRE_MS);
-    const vencido = new Promise<void>((resolver) =>
-      controlador.signal.addEventListener('abort', () => resolver()),
-    );
-    const cerrar = async () => {
-      const tokenRenovacion = almacenSesion.tokenRenovacion();
-      if (!tokenRenovacion) return;
-      await cerrarSesion(tokenRenovacion, controlador.signal).catch(() => undefined);
-      // Si el token de acceso habia vencido, el cliente renovo y roto el de renovacion: se cierra
-      // el nuevo, que es el que sigue vigente.
-      const rotado = almacenSesion.tokenRenovacion();
-      if (rotado && rotado !== tokenRenovacion && !controlador.signal.aborted) {
-        await cerrarSesion(rotado, controlador.signal).catch(() => undefined);
-      }
-    };
-    await Promise.race([cerrar(), vencido]);
-    clearTimeout(temporizador);
-    controlador.abort();
-    olvidarPorCierreManual();
+    const confirmado = await cerrarSesionServidor(PLAZO_CIERRE_MS);
+    if (confirmado) emitirEventoPestanas({ tipo: 'cierre-confirmado' });
+    olvidarPorCierreManual(true);
   }, [marcarCierreManual, olvidarPorCierreManual]);
 
   const guardarMembresia = useCallback((id: string) => {
@@ -268,12 +468,23 @@ export function ProveedorSesion({
 
   const reintentar = useCallback(() => {
     if (estado === 'error') {
+      if (almacenSesion.tieneCierrePendiente() || !almacenSesion.tieneIndicioSesion()) {
+        if (almacenSesion.tieneCierrePendiente()) {
+          almacenSesion.limpiar();
+          olvidarBarberia();
+          void intentarCerrarPendiente().then((confirmado) => {
+            if (confirmado) emitirEventoPestanas({ tipo: 'cierre-confirmado' });
+          });
+        }
+        setEstado('sin-sesion');
+        return;
+      }
       setEstado('cargando');
       setIntento((valor) => valor + 1);
       return;
     }
     void volverAConsultarPerfil();
-  }, [estado, volverAConsultarPerfil]);
+  }, [estado, olvidarBarberia, volverAConsultarPerfil]);
 
   const esPropietario = perfil?.membresias.some((m) => m.rol === 'PROPIETARIO') ?? false;
   const errorPerfil = estado === 'con-sesion' ? consultaPerfil.error : null;
@@ -288,6 +499,7 @@ export function ProveedorSesion({
       esPropietario,
       usuarioSesionId: usuarioIdActual,
       sesionPerdida,
+      cierrePendiente,
       consumirSesionPerdida,
       marcarCierreManual,
       entrar,
@@ -305,6 +517,7 @@ export function ProveedorSesion({
       esPropietario,
       usuarioIdActual,
       sesionPerdida,
+      cierrePendiente,
       consumirSesionPerdida,
       marcarCierreManual,
       entrar,

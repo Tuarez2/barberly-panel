@@ -1,18 +1,19 @@
-// Endpoints de autenticacion del panel (DERCAS §10.2, AUT-01 a AUT-04, AUT-08, D-17, D-18, D-40).
+// Endpoints de autenticacion del panel (DERCAS §10.2, AUT-01 a AUT-04, AUT-08, D-17, D-18, D-40, D-149).
+// Solo las tres rutas /autenticacion/panel/* usan credentials: 'include' para la cookie HttpOnly.
 import { pedir } from './cliente';
 import type {
-  DatosRenovacion,
-  DatosSesionFirebase,
+  DatosRenovacionPanel,
+  DatosSesionPanel,
   EntradaCanjeFirebase,
   PerfilUsuario,
 } from './contrato';
 
-// D-40: canjea el ID token de Firebase por la sesion de la API. Es publica: un 401 aqui no toca la
-// sesion local.
-export async function canjearFirebase(entrada: EntradaCanjeFirebase): Promise<DatosSesionFirebase> {
-  const { datos } = await pedir<DatosSesionFirebase>('/autenticacion/firebase', {
+// D-40, D-149: canjea el ID token de Firebase por la sesion del panel (cookie HttpOnly + tokenAcceso).
+export async function canjearFirebase(entrada: EntradaCanjeFirebase): Promise<DatosSesionPanel> {
+  const { datos } = await pedir<DatosSesionPanel>('/autenticacion/panel/firebase', {
     metodo: 'POST',
     cuerpo: entrada,
+    conCredenciales: true,
   });
   return datos;
 }
@@ -33,22 +34,39 @@ export async function solicitarRecuperacionClave(correo: string): Promise<void> 
   });
 }
 
-// AUT-04, D-17: publica; rota el token de renovacion.
-export async function renovar(tokenRenovacion: string): Promise<DatosRenovacion> {
-  const { datos } = await pedir<DatosRenovacion>('/autenticacion/renovar', {
+// AUT-04, D-17, D-149: rota la cookie HttpOnly y devuelve un token de acceso nuevo.
+export async function renovar(): Promise<DatosRenovacionPanel> {
+  const { datos } = await pedir<DatosRenovacionPanel>('/autenticacion/panel/renovar', {
     metodo: 'POST',
-    cuerpo: { tokenRenovacion },
+    conCredenciales: true,
   });
   return datos;
 }
 
-// AUT-03, D-17: 204 aunque el token ya estuviera revocado.
-export async function cerrarSesion(tokenRenovacion: string, senal?: AbortSignal): Promise<void> {
-  await pedir<void>('/autenticacion/cerrar-sesion', {
+// AUT-03, D-17, D-149: cierra la sesion usando solo la cookie HttpOnly; responde 204 y la limpia.
+export async function cerrarSesion(senal?: AbortSignal): Promise<void> {
+  await pedir<void>('/autenticacion/panel/cerrar-sesion', {
     metodo: 'POST',
-    cuerpo: { tokenRenovacion },
-    autenticado: true,
+    conCredenciales: true,
+    esperar204: true,
     senal,
+  });
+}
+
+// D-149 (T10.334): tras cambiar la contraseña, revoca todas las demas sesiones del usuario.
+export async function cerrarOtrasSesiones(idToken: string): Promise<void> {
+  await pedir<void>('/usuarios/yo/sesiones/cerrar-otras', {
+    metodo: 'POST',
+    cuerpo: { idToken },
+    autenticado: true,
+  });
+}
+
+// D-149 (T10.334): tras restablecer contraseña en /accion-cuenta, revoca todas las sesiones.
+export async function cerrarTodasSesiones(idToken: string): Promise<void> {
+  await pedir<void>('/autenticacion/cerrar-sesiones', {
+    metodo: 'POST',
+    cuerpo: { idToken },
   });
 }
 

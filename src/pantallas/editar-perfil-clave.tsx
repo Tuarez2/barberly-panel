@@ -1,9 +1,13 @@
-// Sección "Cambiar contraseña" dentro de /perfil (D-56): solo visible para cuentas con correo y
-// contraseña o sesiones previas con método desconocido. Reautentica en Firebase, ejecuta
-// updatePassword y vuelve a cerrar la sesión de Firebase; nunca guarda contraseñas.
+// Sección "Cambiar contraseña" dentro de /perfil (D-56, D-149): solo visible para cuentas con
+// correo y contraseña o sesiones previas con método desconocido. Reautentica en Firebase, ejecuta
+// updatePassword, obtiene un idToken reciente (forzado), cierra Firebase y llama a
+// POST /usuarios/yo/sesiones/cerrar-otras. Si falla el cierre, informa con claridad y ofrece
+// "Reintentar" repitiendo solo el cierre con el idToken en memoria (nunca la contraseña).
 import { useMutation } from '@tanstack/react-query';
 import { type FormEvent, useId, useState } from 'react';
 
+import { cerrarOtrasSesiones } from '@/api/autenticacion';
+import { ErrorApi } from '@/api/cliente';
 import { AvisoError } from '@/componentes/aviso-error';
 import { AvisoExito } from '@/componentes/aviso-exito';
 import { avisarExito } from '@/componentes/avisos';
@@ -48,6 +52,15 @@ function mensajeErrorClave(error: unknown, metodoAcceso: MetodoAcceso | null): s
   return mensajeDeError(error);
 }
 
+function esReautenticacionVencida(error: unknown): boolean {
+  return error instanceof ErrorApi && error.codigo === 'REAUTENTICACION_REQUERIDA';
+}
+
+type EstadoCierre =
+  | { tipo: 'ninguno' }
+  | { tipo: 'completo' }
+  | { tipo: 'fallido'; idToken: string | null; tokenVencido: boolean };
+
 interface Props {
   correo: string;
   metodoAcceso: MetodoAcceso | null;
@@ -64,14 +77,67 @@ export function SeccionCambiarClave({ correo, metodoAcceso }: Props) {
     {},
   );
   const [enlaceEnviado, setEnlaceEnviado] = useState(false);
+  const [errorCambio, setErrorCambio] = useState<unknown>(null);
+  const [estadoCierre, setEstadoCierre] = useState<EstadoCierre>({ tipo: 'ninguno' });
+
+  const cierre = useMutation({
+    mutationFn: (idToken: string) => cerrarOtrasSesiones(idToken),
+    gcTime: 0,
+    onSuccess: () => {
+      cierre.reset();
+      setEstadoCierre({ tipo: 'completo' });
+      avisarExito(t.actualizada);
+    },
+    onError: (error, idToken) => {
+      cierre.reset();
+      const tokenVencido = esReautenticacionVencida(error);
+      setEstadoCierre({
+        tipo: 'fallido',
+        idToken: tokenVencido ? null : idToken,
+        tokenVencido,
+      });
+    },
+  });
 
   const mutacion = useMutation({
-    mutationFn: cambiarClaveConCorreo,
-    onSuccess: () => {
+    mutationFn: async (entrada: { correo: string; claveActual: string; claveNueva: string }) => {
+      const { idToken } = await cambiarClaveConCorreo(entrada);
+      if (!idToken) {
+        return { cerradas: false as const, idToken: null, tokenVencido: false };
+      }
+      try {
+        await cerrarOtrasSesiones(idToken);
+        return { cerradas: true as const };
+      } catch (error) {
+        const tokenVencido = esReautenticacionVencida(error);
+        return {
+          cerradas: false as const,
+          idToken: tokenVencido ? null : idToken,
+          tokenVencido,
+        };
+      }
+    },
+    gcTime: 0,
+    onSuccess: (resultado) => {
+      mutacion.reset();
+      setErrorCambio(null);
       setClaveActual('');
       setClaveNueva('');
       setConfirmacion('');
-      avisarExito(t.actualizada);
+      if (resultado.cerradas) {
+        setEstadoCierre({ tipo: 'completo' });
+        avisarExito(t.actualizada);
+      } else {
+        setEstadoCierre({
+          tipo: 'fallido',
+          idToken: resultado.idToken,
+          tokenVencido: resultado.tokenVencido,
+        });
+      }
+    },
+    onError: (error) => {
+      mutacion.reset();
+      setErrorCambio(error);
     },
   });
 
@@ -83,6 +149,9 @@ export function SeccionCambiarClave({ correo, metodoAcceso }: Props) {
   function alEnviar(evento: FormEvent) {
     evento.preventDefault();
     mutacion.reset();
+    cierre.reset();
+    setErrorCambio(null);
+    setEstadoCierre({ tipo: 'ninguno' });
     const encontrados: { actual?: string; nueva?: string; confirmar?: string } = {};
     if (!claveActual) encontrados.actual = t.errores.actualVacia;
     const errorNueva = validarNuevaClave(claveNueva);
@@ -101,10 +170,36 @@ export function SeccionCambiarClave({ correo, metodoAcceso }: Props) {
           <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{t.subtitulo}</p>
         </div>
 
-        {mutacion.isError ? (
-          <AvisoError mensaje={mensajeErrorClave(mutacion.error, metodoAcceso)} />
+        {errorCambio !== null ? (
+          <AvisoError mensaje={mensajeErrorClave(errorCambio, metodoAcceso)} />
         ) : null}
-        {mutacion.isSuccess ? <AvisoExito mensaje={t.actualizada} /> : null}
+        {estadoCierre.tipo === 'completo' ? <AvisoExito mensaje={t.actualizada} /> : null}
+        {estadoCierre.tipo === 'fallido' ? (
+          <div className="grid gap-2">
+            <AvisoError
+              mensaje={
+                estadoCierre.tokenVencido
+                  ? t.cierreTokenVencido
+                  : estadoCierre.idToken
+                    ? t.cierreFallido
+                    : t.cierreSinReintento
+              }
+            />
+            {estadoCierre.idToken ? (
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={cierre.isPending}
+                  aria-busy={cierre.isPending}
+                  onClick={() => cierre.mutate(estadoCierre.idToken!)}
+                >
+                  {cierre.isPending ? t.reintentandoCierre : t.reintentarCierre}
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
         {enlaceEnviado ? <AvisoExito mensaje={t.enlaceEnviado} /> : null}
         {recuperacion.isError ? <AvisoError mensaje={mensajeDeError(recuperacion.error)} /> : null}
 
@@ -179,7 +274,11 @@ export function SeccionCambiarClave({ correo, metodoAcceso }: Props) {
           </div>
 
           <div className="flex flex-wrap items-center gap-3 lg:col-span-3">
-            <Button type="submit" disabled={mutacion.isPending} aria-busy={mutacion.isPending}>
+            <Button
+              type="submit"
+              disabled={mutacion.isPending || cierre.isPending}
+              aria-busy={mutacion.isPending}
+            >
               {mutacion.isPending ? t.guardando : t.guardar}
             </Button>
             <Button

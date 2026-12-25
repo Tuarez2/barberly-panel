@@ -117,7 +117,10 @@ describe('Barberia activa del propietario (AUT-09)', () => {
     localStorage.setItem(CLAVE_BARBERIA_ACTIVA, corteFino.id);
     localStorage.setItem(`barberly.visibleOculta.${corteFino.barberia.id}`, '1');
     const api = conSesionGuardada(perfilCon([corteFino, barbaNegra]));
-    api.responder('POST /autenticacion/cerrar-sesion', () => new Response(null, { status: 204 }));
+    api.responder(
+      'POST /autenticacion/panel/cerrar-sesion',
+      () => new Response(null, { status: 204 }),
+    );
     const { enrutador } = renderizarPanel('/');
 
     fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
@@ -198,8 +201,10 @@ describe('Barberia activa del propietario (AUT-09)', () => {
   it('AUT-09: si la renovacion al abrir es rechazada, otro usuario no hereda la barberia guardada', async () => {
     localStorage.setItem(CLAVE_BARBERIA_ACTIVA, corteFino.id);
     const api = conSesionGuardada(perfilCon([barbaNegra, corteFino]));
-    api.responder('POST /autenticacion/renovar', () => errorApi('AUTENTICACION_REQUERIDA', 401));
-    api.responder('POST /autenticacion/firebase', canjeCorrecto(true, 'acceso-otro'));
+    api.responder('POST /autenticacion/panel/renovar', () =>
+      errorApi('AUTENTICACION_REQUERIDA', 401),
+    );
+    api.responder('POST /autenticacion/panel/firebase', canjeCorrecto(true, 'acceso-otro'));
     const { enrutador } = renderizarPanel('/');
 
     await screen.findByRole('heading', { name: 'Hola de nuevo' });
@@ -214,10 +219,9 @@ describe('Barberia activa del propietario (AUT-09)', () => {
 
   it('AUT-09: al iniciar sesion se descarta una barberia guardada de antes', async () => {
     localStorage.setItem(CLAVE_BARBERIA_ACTIVA, corteFino.id);
-    localStorage.removeItem('barberly.tokenRenovacion');
     const api = conSesionGuardada(perfilCon([barbaNegra, corteFino]));
-    localStorage.removeItem('barberly.tokenRenovacion');
-    api.responder('POST /autenticacion/firebase', canjeCorrecto(true, 'acceso-otro'));
+    localStorage.removeItem('barberly.metodoAcceso');
+    api.responder('POST /autenticacion/panel/firebase', canjeCorrecto(true, 'acceso-otro'));
     const { enrutador } = renderizarPanel('/iniciar-sesion');
 
     await screen.findByRole('heading', { name: 'Hola de nuevo' });

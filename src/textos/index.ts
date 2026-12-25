@@ -29,6 +29,7 @@ export const textos = {
     crearCuenta: 'Crear cuenta',
     frasePortada: 'Tu agenda, tus barberos y tus anticipos en un solo lugar',
     sesionCerrada: 'Tu sesión se cerró. Entra de nuevo.',
+    cierrePendiente: 'Sin conexión. Terminaremos de cerrar tu sesión cuando vuelva internet.',
   },
   registro: {
     titulo: 'Crea tu cuenta',
@@ -148,7 +149,14 @@ export const textos = {
     guardarClave: 'Guardar nueva contraseña',
     guardandoClave: 'Guardando…',
     claveActualizada:
-      'Tu contraseña quedó actualizada. Ya puedes iniciar sesión con tu nueva contraseña.',
+      'Tu contraseña quedó actualizada y cerramos tu sesión en los demás dispositivos. Ya puedes iniciar sesión con tu nueva contraseña.',
+    claveActualizadaSinCierre:
+      'Tu contraseña quedó actualizada, pero no pudimos cerrar tu sesión en los demás dispositivos.',
+    claveActualizadaSinReintento:
+      'Tu contraseña quedó actualizada, pero no pudimos cerrar tu sesión en los demás dispositivos. Para cerrarlas, cambia tu contraseña otra vez.',
+    reintentandoCierre: 'Cerrando sesiones…',
+    cierreTokenVencido:
+      'Tu contraseña quedó actualizada, pero pasó demasiado tiempo para cerrar las demás sesiones desde aquí. Para cerrarlas, cambia tu contraseña otra vez.',
     diagnosticoDev: (codigo: string) => `Código de Firebase (solo desarrollo): ${codigo}`,
   },
   sinAcceso: {
@@ -210,7 +218,15 @@ export const textos = {
       confirmar: 'Confirmar nueva contraseña',
       guardar: 'Actualizar contraseña',
       guardando: 'Actualizando…',
-      actualizada: 'Listo. Tu contraseña se actualizó.',
+      actualizada: 'Contraseña actualizada. Cerramos tu sesión en los demás dispositivos.',
+      cierreFallido:
+        'Tu contraseña se actualizó, pero no pudimos cerrar tu sesión en los demás dispositivos.',
+      cierreSinReintento:
+        'Tu contraseña se actualizó, pero no pudimos cerrar tu sesión en los demás dispositivos. Para cerrarlas, cambia tu contraseña otra vez.',
+      cierreTokenVencido:
+        'Tu contraseña se actualizó, pero tu confirmación venció antes de cerrar las demás sesiones. Para cerrarlas, cambia tu contraseña otra vez.',
+      reintentarCierre: 'Reintentar',
+      reintentandoCierre: 'Cerrando sesiones…',
       olvide: '¿Olvidaste tu contraseña?',
       enviandoEnlace: 'Enviando enlace…',
       enlaceEnviado: 'Si esa cuenta usa correo y contraseña, te enviamos un enlace a tu correo.',
