@@ -51,17 +51,21 @@ describe('useGuardarHorarios', () => {
     return { invalidar, ...renderHook(() => useGuardarHorarios(), { wrapper: envoltorio }) };
   }
 
-  it('al simular no invalida la cache', async () => {
+  it('al simular no invalida la cache (ni general ni por barbero)', async () => {
     const { result, invalidar } = preparar();
     result.current.mutate({ horarios: dias, simular: true });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    result.current.mutate({ horarios: dias, barberoId: 'x', simular: true });
+    await waitFor(() => expect(pedirFalso).toHaveBeenCalledTimes(2));
     expect(invalidar).not.toHaveBeenCalled();
   });
 
-  it('al guardar de verdad invalida los horarios', async () => {
+  it('al guardar de verdad invalida los horarios, la agenda y la disponibilidad', async () => {
     const { result, invalidar } = preparar();
     result.current.mutate({ horarios: dias });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(invalidar).toHaveBeenCalledWith({ queryKey: claveHorarios('b1') });
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: ['barberias', 'b1', 'agenda'] });
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: ['barberias', 'b1', 'disponibilidad'] });
   });
 });

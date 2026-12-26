@@ -302,8 +302,10 @@ describe('Resumen que decide (D-156, T10.362, T10.363)', () => {
 
     // Tarjeta Dinero de hoy: más ancha en escritorio; cobrado = 30.00 + 62.50 = 92.50, de $167.50 esperados.
     expect(screen.getByTestId('tarjetas-resumen').className).toContain(
-      'md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)]',
+      'md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)]',
     );
+    expect(within(tarjetaCitas).getByText('6 atendidas').className).toContain('whitespace-nowrap');
+    expect(within(tarjetaCitas).getByText('quedan 5').className).toContain('whitespace-nowrap');
     const tarjetaDinero = screen.getByTestId('metrica-dinero');
     expect(tarjetaDinero).toHaveTextContent('$92.50');
     expect(tarjetaDinero).toHaveTextContent('de $167.50 esperados');
@@ -334,10 +336,11 @@ describe('Resumen que decide (D-156, T10.362, T10.363)', () => {
       `/agenda/citas/${CITA_1}?vista=dia&fecha=2026-12-05&desde=resumen`,
     );
 
-    // Últimos 7 días: frase comparativa, controles en una sola línea, barra Hoy con cobrado arriba
+    // Últimos 7 días: frase comparativa, controles adaptables sin overflow-hidden, barra Hoy con cobrado arriba
     // y detalle cobrado/esperado al pasar el ratón o con lector de pantalla.
-    expect(screen.getByTestId('controles-semana').className).toContain('flex-nowrap');
+    expect(screen.getByTestId('controles-semana').className).toContain('flex-wrap');
     const grafico = screen.getByTestId('grafico-semanal');
+    expect(grafico.className).not.toContain('overflow-hidden');
     expect(screen.getByTestId('frase-comparativa-semana')).toHaveTextContent(
       'Llevas $320, $45 más que la semana pasada a esta hora',
     );
@@ -634,14 +637,14 @@ describe('Resumen que decide (D-156, T10.362, T10.363)', () => {
     };
     const { api } = abrir('/resumen', configuracion(todos, true), resumenPendiente);
 
-    expect(await screen.findByText('Anticipo pendiente · vence en 2 min')).toBeInTheDocument();
+    expect(await screen.findByText('Falta el anticipo · vence en 2 min')).toBeInTheDocument();
     expect(api.solicitudes(`GET /barberias/${ID}/resumen`)).toHaveLength(1);
 
     // Avanzar 40 s -> quedan 30 s -> "vence en 1 min" (nunca 0 min).
     await act(async () => {
       await vi.advanceTimersByTimeAsync(40_000);
     });
-    expect(screen.getByText('Anticipo pendiente · vence en 1 min')).toBeInTheDocument();
+    expect(screen.getByText('Falta el anticipo · vence en 1 min')).toBeInTheDocument();
     expect(screen.queryByText(/vence en 0 min/)).not.toBeInTheDocument();
 
     // Avanzar 40 s más -> ya venció -> "Anticipo vencido" y dispara refresco (sin bucle al avanzar más).

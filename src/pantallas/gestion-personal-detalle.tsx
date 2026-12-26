@@ -12,6 +12,7 @@ import { Link, useLocation, useParams } from 'react-router';
 import { z } from 'zod';
 
 import { portadaValida } from '@/api/barberias';
+import { invalidarAgendaYDisponibilidad } from '@/api/citas';
 import { ErrorApi, urlArchivo } from '@/api/cliente';
 import {
   type ElementoPersonal,
@@ -136,7 +137,10 @@ function FotoBarbero({
   const [aviso, setAviso] = useState<Aviso>(null);
 
   const invalidar = () =>
-    clienteConsultas.invalidateQueries({ queryKey: clavePersonal(barberiaId) });
+    Promise.all([
+      clienteConsultas.invalidateQueries({ queryKey: clavePersonal(barberiaId) }),
+      invalidarAgendaYDisponibilidad(clienteConsultas, barberiaId),
+    ]);
 
   const subida = useMutation({
     mutationFn: (imagen: File) => subirFotoBarbero(barberiaId, barbero.id, imagen),

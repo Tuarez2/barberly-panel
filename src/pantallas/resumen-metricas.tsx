@@ -61,7 +61,7 @@ export function TarjetasMetricasResumen({ resumen, className }: Props) {
     <div
       data-testid="tarjetas-resumen"
       className={cn(
-        'grid min-w-0 grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)]',
+        'grid min-w-0 grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)]',
         className,
       )}
     >
@@ -80,8 +80,15 @@ export function TarjetasMetricasResumen({ resumen, className }: Props) {
           </div>
           <p className={cn(tipografia.cifra, 'text-tinta')}>{citasDeHoy}</p>
           <div className="grid gap-1">
-            <p className={cn(tipografia.textoChico, 'text-texto-secundario tabular-nums')}>
-              {m.atendidasYQuedan(citas.completadas, quedan)}
+            <p
+              className={cn(
+                tipografia.textoChico,
+                'flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-texto-secundario tabular-nums',
+              )}
+            >
+              <span className="whitespace-nowrap">{m.atendidas(citas.completadas)}</span>{' '}
+              <span aria-hidden="true">·</span>{' '}
+              <span className="whitespace-nowrap">{m.quedan(quedan)}</span>
             </p>
             {citas.porCerrar > 0 || citas.ausentes > 0 ? (
               <p
