@@ -1329,4 +1329,241 @@ describe('D-157 (T10.365–T10.367): Agenda del día clara', () => {
     fireEvent.click(btnAnt);
     expect(scrollToSpy).toHaveBeenLastCalledWith(expect.objectContaining({ left: 0 }));
   });
+
+  it('D-157: dejar de atender y volver a atender actualiza las columnas de Agenda sin esperar 30 s', async () => {
+    const MARCO_MEMBRESIA = corteFino.id;
+    const MARCO_BARBERO = '6f1c2a40-0000-4000-8000-000000000510';
+    let propietarioAtiende = true;
+
+    const listaPersonal = () => [
+      {
+        membresiaId: MARCO_MEMBRESIA,
+        rol: 'PROPIETARIO',
+        estado: 'ACTIVO',
+        usuario: { nombre: 'Marco', correo: 'marco@correo.com' },
+        barbero: propietarioAtiende
+          ? {
+              id: MARCO_BARBERO,
+              nombreVisible: 'Marco',
+              urlFoto: null,
+              puedeEditarHorario: true,
+              servicios: [],
+            }
+          : null,
+        citasFuturas: 0,
+      },
+      elementoPersonal(2, 'Luis', 'ACTIVO', LUIS),
+    ];
+
+    const api = conSesionGuardada(propietario);
+    api.responder(`GET /barberias/${ID}`, () =>
+      json({ datos: { id: ID, zonaHoraria: 'America/Guayaquil', publicada: true, horarios: [] } }),
+    );
+    api.responder(`GET /barberias/${ID}/personal`, () => {
+      const datos = listaPersonal();
+      return json({ datos, meta: { pagina: 1, limite: 50, total: datos.length } });
+    });
+    api.responder(`GET /barberias/${ID}/servicios`, () => json({ datos: [] }));
+    api.responder(`GET /barberias/${ID}/horarios`, () => json({ datos: [] }));
+    api.responder(`GET /barberias/${ID}/agenda`, () =>
+      json({
+        datos: {
+          desde: FECHA,
+          hasta: FECHA,
+          completadas: null,
+          ingresos: null,
+          dias: [
+            dia(
+              FECHA,
+              [],
+              [],
+              propietarioAtiende
+                ? [barberoDia(MARCO_BARBERO, 'Marco', FECHA), barberoDia(LUIS, 'Luis', FECHA)]
+                : [barberoDia(LUIS, 'Luis', FECHA)],
+            ),
+          ],
+        },
+      }),
+    );
+    api.responder(`PATCH /barberias/${ID}/personal/${MARCO_MEMBRESIA}`, (solicitud) => {
+      const cuerpo = solicitud.cuerpo as { atiende?: boolean };
+      if (typeof cuerpo?.atiende === 'boolean') propietarioAtiende = cuerpo.atiende;
+      return json({ datos: listaPersonal()[0] });
+    });
+    api.responder('GET /usuarios/yo', () => json({ datos: propietario }));
+
+    const { enrutador } = renderizarPanel(`/agenda?vista=dia&fecha=${FECHA}`);
+
+    // Inicialmente Marco y Luis están en la agenda.
+    const vistaInicial = await screen.findByTestId('agenda-dia');
+    expect(
+      Array.from(vistaInicial.querySelectorAll('[data-cabecera-barbero]')).map((el) =>
+        el.textContent?.trim(),
+      ),
+    ).toEqual([expect.stringContaining('Marco'), expect.stringContaining('Luis')]);
+
+    // Ir a Equipo -> Marco y pulsar «Dejar de atender».
+    await act(async () => {
+      await enrutador.navigate(`/equipo/${MARCO_MEMBRESIA}`);
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Dejar de atender' }));
+    const dialogo = await screen.findByRole('alertdialog');
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Sí, dejar de atender' }));
+    await waitFor(() => expect(propietarioAtiende).toBe(false));
+
+    // Volver de inmediato a Agenda: la columna de Marco ya no está (sin esperar 30 s).
+    await act(async () => {
+      await enrutador.navigate(`/agenda?vista=dia&fecha=${FECHA}`);
+    });
+    await waitFor(() => {
+      const vista = screen.getByTestId('agenda-dia');
+      const nombres = Array.from(vista.querySelectorAll('[data-cabecera-barbero]')).map((el) =>
+        el.textContent?.trim(),
+      );
+      expect(nombres).toHaveLength(1);
+      expect(nombres[0]).toContain('Luis');
+    });
+
+    // Volver a Equipo -> Marco y activar «Yo también atiendo clientes».
+    await act(async () => {
+      await enrutador.navigate(`/equipo/${MARCO_MEMBRESIA}`);
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Yo también atiendo clientes' }));
+    await waitFor(() => expect(propietarioAtiende).toBe(true));
+
+    // Volver de inmediato a Agenda: la columna de Marco reaparece.
+    await act(async () => {
+      await enrutador.navigate(`/agenda?vista=dia&fecha=${FECHA}`);
+    });
+    await waitFor(() => {
+      const vista = screen.getByTestId('agenda-dia');
+      const nombres = Array.from(vista.querySelectorAll('[data-cabecera-barbero]')).map((el) =>
+        el.textContent?.trim(),
+      );
+      expect(nombres).toHaveLength(2);
+      expect(nombres[0]).toContain('Marco');
+      expect(nombres[1]).toContain('Luis');
+    });
+  });
+
+  it('D-157: cambiar el horario de un barbero actualiza jornada y «+» en Agenda, y simular no invalida nada', async () => {
+    let cierreSabado = '17:00';
+    let horariosActuales = [
+      {
+        barberoId: null,
+        diaSemana: 6,
+        horaApertura: '09:00',
+        horaCierre: '20:00',
+        inicioPausa: null,
+        finPausa: null,
+      },
+      {
+        barberoId: LUIS,
+        diaSemana: 6,
+        horaApertura: '09:00',
+        horaCierre: cierreSabado,
+        inicioPausa: null,
+        finPausa: null,
+      },
+    ];
+
+    const api = conSesionGuardada(propietario);
+    api.responder(`GET /barberias/${ID}`, () =>
+      json({ datos: { id: ID, zonaHoraria: 'America/Guayaquil', publicada: true, horarios: [] } }),
+    );
+    api.responder(`GET /barberias/${ID}/personal`, () =>
+      json({ datos: personal, meta: { pagina: 1, limite: 50, total: personal.length } }),
+    );
+    api.responder(`GET /barberias/${ID}/horarios`, () => json({ datos: horariosActuales }));
+    api.responder(`GET /barberias/${ID}/agenda`, () =>
+      json({
+        datos: {
+          desde: FECHA,
+          hasta: FECHA,
+          completadas: null,
+          ingresos: null,
+          dias: [
+            dia(
+              FECHA,
+              [],
+              [],
+              [
+                barberoDia(LUIS, 'Luis', FECHA, {
+                  jornada: { inicio: '09:00', fin: cierreSabado },
+                }),
+              ],
+            ),
+          ],
+        },
+      }),
+    );
+    api.responder(`PUT /barberias/${ID}/horarios?simular=true`, () =>
+      // Devolvemos una cita afectada para detenernos tras la simulación y verificar que no invalidó nada.
+      json({
+        datos: {
+          horarios: [],
+          citasAfectadas: [
+            {
+              id: CITA,
+              iniciaEn: '2026-12-05T15:00:00.000Z',
+              terminaEn: '2026-12-05T15:30:00.000Z',
+              barbero: { id: LUIS, nombreVisible: 'Luis' },
+              servicio: { id: '6f1c2a40-0000-4000-8000-000000000601', nombre: 'Degradado' },
+            },
+          ],
+        },
+      }),
+    );
+    api.responder(`PUT /barberias/${ID}/horarios`, () => {
+      cierreSabado = '19:00';
+      horariosActuales = [
+        horariosActuales[0]!,
+        { ...horariosActuales[1]!, horaCierre: cierreSabado },
+      ];
+      return json({ datos: { horarios: horariosActuales, citasAfectadas: [] } });
+    });
+
+    const { enrutador, clienteConsultas } = renderizarPanel(`/agenda?vista=dia&fecha=${FECHA}`);
+    await screen.findByTestId('agenda-dia');
+
+    // Inicialmente Luis cierra a las 17:00: tiene «+» a las 16:00 y NO a las 18:00.
+    expect(
+      screen.getByRole('button', { name: 'Registrar cita con Luis a las 16:00' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Registrar cita con Luis a las 18:00' }),
+    ).toBeNull();
+
+    // Ir a Horarios del barbero Luis y ampliar su cierre del sábado a 19:00.
+    await act(async () => {
+      await enrutador.navigate(`/horarios?barbero=${LUIS}`);
+    });
+    const cierre = await screen.findByLabelText('Cierre del sábado');
+    expect(cierre).toHaveValue('17:00');
+    fireEvent.change(cierre, { target: { value: '19:00' } });
+    fireEvent.blur(cierre);
+
+    const espiaInvalidar = vi.spyOn(clienteConsultas, 'invalidateQueries');
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar' }));
+
+    // Tras la simulación (diálogo de confirmación abierto), NO debe haberse invalidado nada.
+    const dialogo = await screen.findByRole('dialog');
+    expect(espiaInvalidar).not.toHaveBeenCalled();
+
+    // Confirmar el guardado real: invalida horarios, agenda y disponibilidad.
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar igual' }));
+    await waitFor(() => expect(cierreSabado).toBe('19:00'));
+    expect(espiaInvalidar).toHaveBeenCalledWith({ queryKey: ['barberias', ID, 'agenda'] });
+    expect(espiaInvalidar).toHaveBeenCalledWith({
+      queryKey: ['barberias', ID, 'disponibilidad'],
+    });
+
+    // Volver de inmediato a Agenda: la jornada y el «+» de las 18:00 ya aparecen sin esperar 30 s.
+    await act(async () => {
+      await enrutador.navigate(`/agenda?vista=dia&fecha=${FECHA}`);
+    });
+    expect(
+      await screen.findByRole('button', { name: 'Registrar cita con Luis a las 18:00' }),
+    ).toBeInTheDocument();
+  });
 });

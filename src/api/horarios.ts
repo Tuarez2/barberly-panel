@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
 
+import { invalidarAgendaYDisponibilidad } from './citas';
 import { pedir } from './cliente';
 import type {
   DiaHorario,
@@ -78,7 +79,7 @@ export async function guardarHorarios(
   return datos;
 }
 
-// Mutacion de guardarHorarios: solo el guardado real invalida la cache de horarios.
+// Mutacion de guardarHorarios: solo el guardado real invalida horarios, agenda y disponibilidad.
 export function useGuardarHorarios() {
   const { barberiaId } = useBarberiaActiva();
   const cliente = useQueryClient();
@@ -88,7 +89,10 @@ export function useGuardarHorarios() {
       guardarHorarios(id, horarios, opciones),
     onSuccess: async (_datos, { simular }) => {
       if (simular) return;
-      await cliente.invalidateQueries({ queryKey: claveHorarios(id) });
+      await Promise.all([
+        cliente.invalidateQueries({ queryKey: claveHorarios(id) }),
+        invalidarAgendaYDisponibilidad(cliente, id),
+      ]);
     },
   });
 }

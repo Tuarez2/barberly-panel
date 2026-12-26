@@ -1,9 +1,10 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { DateTime } from 'luxon';
 import { Check, Minus } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
+import { invalidarAgendaYDisponibilidad } from '@/api/citas';
 import { prepararPagoSuscripcion, useSuscripcion } from '@/api/suscripcion';
 import type { EntradaPagoSuscripcion, Suscripcion as DatosSuscripcion } from '@/api/contrato';
 import { AvisoError } from '@/componentes/aviso-error';
@@ -107,6 +108,7 @@ function Comparacion({ datos }: { datos: DatosSuscripcion }) {
 }
 
 function Activacion({ datos, barberiaId }: { datos: DatosSuscripcion; barberiaId: string }) {
+  const clienteConsultas = useQueryClient();
   const [plan, elegirPlan] = useState<EntradaPagoSuscripcion['plan']>(datos.plan);
   const [elegidos, cambiarElegidos] = useState<string[]>([]);
   const necesitaSeleccion = plan === 'BASICO' && datos.barberos.length > 3;
@@ -116,6 +118,11 @@ function Activacion({ datos, barberiaId }: { datos: DatosSuscripcion; barberiaId
         plan,
         ...(necesitaSeleccion ? { perfilesActivos: elegidos } : {}),
       }),
+    onSuccess: () => {
+      if (necesitaSeleccion) {
+        void invalidarAgendaYDisponibilidad(clienteConsultas, barberiaId);
+      }
+    },
     retry: false,
   });
   function alternar(id: string) {

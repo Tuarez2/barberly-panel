@@ -4,6 +4,7 @@ import { type QueryClient, useQuery } from '@tanstack/react-query';
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
 
 import { claveBarberia } from './barberias';
+import { invalidarAgendaYDisponibilidad } from './citas';
 import { pedir } from './cliente';
 import { clavePersonalHorarios } from './horarios';
 import { invalidarPanel } from './panel';
@@ -159,6 +160,7 @@ export async function invalidarTrasCambioPersonal(
     clienteConsultas.invalidateQueries({ queryKey: claveBarberia(barberiaId), exact: true }),
     clienteConsultas.invalidateQueries({ queryKey: ['barberias', barberiaId, 'barberos'] }),
     clienteConsultas.invalidateQueries({ queryKey: ['suscripcion', barberiaId] }),
+    invalidarAgendaYDisponibilidad(clienteConsultas, barberiaId),
     invalidarPanel(clienteConsultas, barberiaId),
   ]);
 }

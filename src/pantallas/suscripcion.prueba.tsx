@@ -1,5 +1,5 @@
-import { fireEvent, screen } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { expect, it, vi } from 'vitest';
 
 import type { Suscripcion } from '@/api/contrato';
 import { conSesionGuardada, json, membresia, perfilCon } from '@/pruebas/api-falsa';
@@ -75,4 +75,35 @@ it('D-98 mantiene la activación manual accesible con la barbería suspendida', 
     name: /Comparte esta selección/,
   });
   expect(seleccion.value).toContain(datos.barberos[0]!.id);
+});
+
+it('D-157: cuando un cambio de plan apaga barberos invalida agenda y disponibilidad', async () => {
+  let respuesta: Suscripcion = datos;
+  const api = conSesionGuardada(perfilCon([propia]));
+  api.responder(`GET ${ruta}`, () => json({ datos: respuesta }));
+  const { clienteConsultas } = renderizarPanel('/suscripcion');
+
+  expect(await screen.findByText(/Te quedan 3 días/)).toBeTruthy();
+
+  const espiaInvalidar = vi.spyOn(clienteConsultas, 'invalidateQueries');
+  // Simulamos que el cambio a Básico apagó al 4.º barbero.
+  respuesta = {
+    ...datos,
+    plan: 'BASICO',
+    estado: 'ACTIVA',
+    limiteBarberos: 3,
+    barberos: datos.barberos.slice(0, 3),
+  };
+  await act(async () => {
+    await clienteConsultas.refetchQueries({ queryKey: ['suscripcion', propia.barberia.id] });
+  });
+
+  await waitFor(() => {
+    expect(espiaInvalidar).toHaveBeenCalledWith({
+      queryKey: ['barberias', propia.barberia.id, 'agenda'],
+    });
+    expect(espiaInvalidar).toHaveBeenCalledWith({
+      queryKey: ['barberias', propia.barberia.id, 'disponibilidad'],
+    });
+  });
 });

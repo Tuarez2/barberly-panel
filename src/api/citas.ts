@@ -140,6 +140,7 @@ export function useAgenda(barberiaId: string | null, consulta: ConsultaAgendaPan
     queryKey: claveAgenda(id, consulta),
     queryFn: ({ signal }) => obtenerAgenda(id, consulta, signal),
     enabled: barberiaId !== null,
+    refetchOnMount: 'always',
   });
 }
 
@@ -153,6 +154,7 @@ export function useCitas(barberiaId: string | null, filtros: FiltrosCitas) {
     queryKey: claveCitas(id, filtros),
     queryFn: ({ signal }) => listarCitas(id, filtros, signal),
     enabled: barberiaId !== null,
+    refetchOnMount: 'always',
   });
 }
 
@@ -175,6 +177,17 @@ export function useBuscarCliente(barberiaId: string | null, telefono: string | n
     enabled: barberiaId !== null && telefono !== null,
     retry: false,
   });
+}
+
+// Cambios en equipo, horarios, servicios o plan alteran las columnas, nombres y huecos de la agenda.
+export function invalidarAgendaYDisponibilidad(
+  cliente: QueryClient,
+  barberiaId: string,
+): Promise<unknown> {
+  return Promise.all([
+    cliente.invalidateQueries({ queryKey: ['barberias', barberiaId, 'agenda'] }),
+    cliente.invalidateQueries({ queryKey: ['barberias', barberiaId, 'disponibilidad'] }),
+  ]);
 }
 
 export function invalidarAgenda(cliente: QueryClient, barberiaId: string): Promise<unknown> {

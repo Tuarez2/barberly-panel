@@ -10,6 +10,7 @@ import { useParams } from 'react-router';
 
 import { invalidarPanel } from '@/api/panel';
 import { claveBarberia } from '@/api/barberias';
+import { invalidarAgendaYDisponibilidad } from '@/api/citas';
 import type { ServicioGestion } from '@/api/contrato';
 import {
   type CambiosServicio,
@@ -80,19 +81,34 @@ function useActualizarServicio(barberiaId: string) {
   const clienteConsultas = useQueryClient();
   return async (
     editado: ServicioGestion,
-    cambioBarberia: boolean,
-    cambioPanel = cambioBarberia,
+    {
+      cambioBarberia,
+      cambioPanel = cambioBarberia,
+      cambioAgenda = false,
+    }: {
+      cambioBarberia: boolean;
+      cambioPanel?: boolean;
+      cambioAgenda?: boolean;
+    },
   ) => {
     clienteConsultas.setQueryData<ServicioGestion[]>(
       claveServiciosGestion(barberiaId),
       (actuales) => actuales?.map((servicio) => (servicio.id === editado.id ? editado : servicio)),
     );
+    const tareas: Promise<unknown>[] = [];
     if (cambioBarberia) {
-      await Promise.all([
+      tareas.push(
         clienteConsultas.invalidateQueries({ queryKey: claveBarberia(barberiaId), exact: true }),
-        ...(cambioPanel ? [invalidarPanel(clienteConsultas, barberiaId)] : []),
-      ]);
+      );
+      if (cambioPanel) tareas.push(invalidarPanel(clienteConsultas, barberiaId));
     }
+    if (cambioAgenda) {
+      tareas.push(
+        invalidarAgendaYDisponibilidad(clienteConsultas, barberiaId),
+        clienteConsultas.invalidateQueries({ queryKey: ['barberias', barberiaId, 'citas'] }),
+      );
+    }
+    if (tareas.length > 0) await Promise.all(tareas);
   };
 }
 
@@ -114,7 +130,7 @@ function EstadoServicio({
   const mutacion = useMutation({
     mutationFn: (activo: boolean) => editarServicio(barberiaId, servicio.id, { activo }),
     onSuccess: async (editado) => {
-      await actualizar(editado, true);
+      await actualizar(editado, { cambioBarberia: true, cambioAgenda: true });
       avisarExito(editado.activo ? t.reactivado : t.desactivado);
     },
     onError: (error) => alError(mensajeDeError(error)),
@@ -171,7 +187,11 @@ function EdicionServicio({
   const mutacion = useMutation({
     mutationFn: (cambios: CambiosServicio) => editarServicio(barberiaId, servicio.id, cambios),
     onSuccess: async (editado, cambios) => {
-      await actualizar(editado, cambios.sinAnticipo !== undefined, false);
+      await actualizar(editado, {
+        cambioBarberia: cambios.sinAnticipo !== undefined,
+        cambioPanel: false,
+        cambioAgenda: cambios.nombre !== undefined || cambios.duracionMinutos !== undefined,
+      });
       formulario.reset(valoresFormulario(editado));
       avisarExito(t.guardado);
     },
