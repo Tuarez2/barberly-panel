@@ -164,7 +164,7 @@ export function BarraPestanas({ etiquetaNav, pestanas, activaId, search, contado
                 to={destinoPestana(pestana, search)}
                 aria-current={activa ? 'page' : undefined}
                 className={cn(
-                  'cuerpo-fuerte relative inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-t-chico border-b-2 border-transparent px-4 whitespace-nowrap text-texto-secundario transition-colors duration-(--duracion-rapida) ease-(--curva-salida) outline-none hover:text-tinta focus-visible:ring-3 focus-visible:ring-ring/50',
+                  'cuerpo-fuerte relative inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-t-chico border-b-2 border-transparent px-4 whitespace-nowrap text-texto-secundario transition-colors duration-(--duracion-rapida) ease-(--curva-salida) outline-none hover:text-tinta focus-visible:ring-2 focus-visible:ring-tinta focus-visible:ring-inset',
                   activa && 'text-tinta',
                   activa && usarRespaldoBorde && 'border-primario',
                 )}

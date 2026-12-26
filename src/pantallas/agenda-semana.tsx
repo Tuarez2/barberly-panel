@@ -51,7 +51,10 @@ export function AgendaSemana({
   if (total === 0) return <EstadoVacio icono={CalendarX} texto={t.sinCitasSemana} />;
 
   return (
-    <ol data-testid="agenda-semana" className="grid gap-3 md:grid-cols-2 xl:grid-cols-7">
+    <ol
+      data-testid="agenda-semana"
+      className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-7"
+    >
       {dias.map((dia) => {
         const citas = porDia.get(dia) ?? [];
         return (
@@ -59,7 +62,7 @@ export function AgendaSemana({
             key={dia}
             data-testid={`dia-${dia}`}
             className={cn(
-              'grid content-start gap-2 rounded-tarjeta border bg-superficie p-3',
+              'grid min-w-0 content-start gap-2 rounded-tarjeta border bg-superficie p-3',
               dia === hoy ? 'border-2 border-acento' : 'border-borde',
             )}
           >
@@ -69,7 +72,7 @@ export function AgendaSemana({
               onClick={() => alAbrirDia(dia)}
               className={cn(
                 tipografia.cuerpoFuerte,
-                'min-h-11 cursor-pointer rounded-chico text-left text-tinta capitalize outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring',
+                'min-h-11 min-w-0 cursor-pointer truncate rounded-chico text-left text-tinta capitalize outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring',
               )}
             >
               {etiquetaDiaCorta(dia)}
@@ -79,7 +82,7 @@ export function AgendaSemana({
                 {t.sinCitasDiaSemana}
               </p>
             ) : (
-              <ul className="grid gap-2">
+              <ul className="grid min-w-0 gap-2">
                 {citas.map((cita) => {
                   const cliente = cita.cliente.nombre ?? t.sinNombre;
                   const inicio = horaLocal(cita.iniciaEn, zona);
@@ -88,7 +91,7 @@ export function AgendaSemana({
                     ? `${t.estados[cita.estado]}, ${textoMarca}`
                     : t.estados[cita.estado];
                   return (
-                    <li key={cita.id}>
+                    <li key={cita.id} className="min-w-0">
                       <button
                         type="button"
                         aria-label={t.citaEtiqueta(
@@ -101,15 +104,21 @@ export function AgendaSemana({
                         )}
                         onClick={() => alAbrirCita(cita.id)}
                         data-cita-id={cita.id}
-                        className="grid min-h-11 w-full cursor-pointer gap-1 rounded-chico border border-borde bg-fondo px-2 py-1 text-left transition-colors duration-(--duracion-rapida) ease-(--curva-salida) outline-none hover:bg-borde/40 focus-visible:ring-3 focus-visible:ring-ring"
+                        className="grid min-h-11 w-full min-w-0 cursor-pointer gap-1 rounded-chico border border-borde bg-fondo px-2 py-1 text-left transition-colors duration-(--duracion-rapida) ease-(--curva-salida) outline-none hover:bg-borde/40 focus-visible:ring-3 focus-visible:ring-ring"
                       >
                         <span
-                          className={cn(tipografia.textoChico, 'truncate font-semibold text-tinta')}
+                          className={cn(
+                            tipografia.textoChico,
+                            'block min-w-0 truncate font-semibold text-tinta',
+                          )}
                         >
                           {inicio} · {cliente}
                         </span>
                         <span
-                          className={cn(tipografia.textoChico, 'truncate text-texto-secundario')}
+                          className={cn(
+                            tipografia.textoChico,
+                            'block min-w-0 truncate text-texto-secundario',
+                          )}
                         >
                           {cita.servicio.nombre} · {cita.barbero.nombreVisible}
                         </span>

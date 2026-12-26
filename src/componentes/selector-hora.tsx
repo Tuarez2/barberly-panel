@@ -102,7 +102,7 @@ export function SelectorHora({
   }
 
   return (
-    <div className={cn('relative inline-block', className)}>
+    <div className={cn('relative inline-block w-28', className)}>
       <input
         {...resto}
         id={id ?? idAuto}
@@ -123,13 +123,13 @@ export function SelectorHora({
         onKeyDown={(e) => {
           if (alTeclear(e.key)) e.preventDefault();
         }}
-        className="cuerpo h-11 w-28 rounded-chico border border-borde bg-superficie px-3 text-tinta tabular-nums outline-none focus-visible:border-primario focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-error aria-invalid:ring-error/20"
+        className="cuerpo h-11 w-full rounded-chico border border-borde bg-superficie px-3 text-tinta tabular-nums outline-none focus-visible:border-primario focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-error aria-invalid:ring-error/20"
       />
       {abierta ? (
         <ul
           id={idLista}
           role="listbox"
-          className="absolute top-full left-0 z-50 mt-1 max-h-60 w-28 overflow-y-auto rounded-chico border border-borde bg-popover p-1 text-popover-foreground"
+          className="absolute top-full left-0 z-50 mt-1 max-h-60 w-full min-w-28 overflow-y-auto rounded-chico border border-borde bg-popover p-1 text-popover-foreground"
         >
           {opciones.map((hora, i) => (
             <li

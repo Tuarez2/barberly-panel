@@ -60,9 +60,9 @@ export function FilaDia({ dia, errores, alCambiar, referencia, salida }: Props) 
   ].filter((item): item is { id: string; mensaje: string } => item !== null);
 
   return (
-    <div role="group" aria-label={nombre} className="grid gap-2 py-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="flex w-44 shrink-0 items-center gap-3">
+    <div role="group" aria-label={nombre} className="grid min-w-0 gap-2 py-3">
+      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
+        <div className="flex w-full min-w-0 items-center gap-3 sm:w-44 sm:shrink-0">
           <Switch
             id={idAbierto}
             aria-label={t.abiertoDe(nombre)}
@@ -83,8 +83,8 @@ export function FilaDia({ dia, errores, alCambiar, referencia, salida }: Props) 
         </div>
 
         {dia.abierto ? (
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
-            <div className="flex items-center gap-1.5">
+          <div className="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:flex-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
+            <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5 sm:flex sm:w-auto">
               <SelectorHora
                 id={idApertura}
                 aria-label={t.aperturaDe(nombre)}
@@ -92,6 +92,7 @@ export function FilaDia({ dia, errores, alCambiar, referencia, salida }: Props) 
                 aria-describedby={errores.apertura ? `${idApertura}-error` : undefined}
                 value={dia.apertura}
                 onChange={(hora) => alCambiar((s) => cambiarHora(s, n, 'apertura', hora))}
+                className="w-full sm:w-28"
               />
               <span aria-hidden="true" className="text-texto-secundario">
                 –
@@ -103,10 +104,11 @@ export function FilaDia({ dia, errores, alCambiar, referencia, salida }: Props) 
                 aria-describedby={errores.cierre ? `${idCierre}-error` : undefined}
                 value={dia.cierre}
                 onChange={(hora) => alCambiar((s) => cambiarHora(s, n, 'cierre', hora))}
+                className="w-full sm:w-28"
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
               <div className="flex min-h-11 items-center gap-2">
                 <Switch
                   id={idPausa}
@@ -124,7 +126,7 @@ export function FilaDia({ dia, errores, alCambiar, referencia, salida }: Props) 
                 </label>
               </div>
               {dia.pausa ? (
-                <div className="flex items-center gap-1.5">
+                <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5 sm:flex sm:w-auto">
                   <SelectorHora
                     id={idInicioPausa}
                     aria-label={t.inicioPausaDe(nombre)}
@@ -132,6 +134,7 @@ export function FilaDia({ dia, errores, alCambiar, referencia, salida }: Props) 
                     aria-describedby={errores.inicioPausa ? `${idInicioPausa}-error` : undefined}
                     value={dia.pausa.inicio}
                     onChange={(hora) => alCambiar((s) => cambiarPausa(s, n, 'inicio', hora))}
+                    className="w-full sm:w-28"
                   />
                   <span aria-hidden="true" className="text-texto-secundario">
                     –
@@ -143,6 +146,7 @@ export function FilaDia({ dia, errores, alCambiar, referencia, salida }: Props) 
                     aria-describedby={errores.finPausa ? `${idFinPausa}-error` : undefined}
                     value={dia.pausa.fin}
                     onChange={(hora) => alCambiar((s) => cambiarPausa(s, n, 'fin', hora))}
+                    className="w-full sm:w-28"
                   />
                 </div>
               ) : null}

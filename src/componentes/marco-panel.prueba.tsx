@@ -584,4 +584,30 @@ describe('Cuenta, apariencia, foto con respaldo, cerrar sesión y móvil (D-155,
     fireEvent.click(within(menu).getByRole('link', { name: 'Mi barbería' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+
+  it('T10.360: el conmutador muestra la inicial de la barbería abierto y plegado, las pestañas enfocan en tinta y las páginas sin pestañas comparten el borde izquierdo', async () => {
+    simularAncho(1280);
+    conSesionGuardada(propietario);
+    renderizarPanel('/servicios');
+
+    expect(await screen.findByTestId('inicial-barberia')).toHaveTextContent('C');
+    const pestanaServicios = screen.getByRole('link', { name: 'Servicios' });
+    expect(pestanaServicios.className).toContain('focus-visible:ring-tinta');
+    expect(pestanaServicios.className).toContain('focus-visible:ring-inset');
+    expect(pestanaServicios.className).not.toContain('focus-visible:ring-ring');
+
+    // Al plegar el menú, el conmutador sigue mostrando la inicial de la barbería.
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar menú' }));
+    expect(screen.getByTestId('inicial-barberia')).toHaveTextContent('C');
+
+    // Una página sin pestañas (Mi plan) usa el mismo carril externo max-w-7xl con contenido max-w-5xl alineado a la izquierda.
+    fireEvent.click(screen.getByTestId('boton-cuenta'));
+    fireEvent.click(await screen.findByRole('link', { name: 'Mi plan' }));
+    const h1Plan = await screen.findByRole('heading', { level: 1, name: 'Mi plan' });
+    const interior = h1Plan.closest('.max-w-5xl');
+    expect(interior).not.toBeNull();
+    expect(interior?.className).not.toContain('mx-auto');
+    expect(interior?.parentElement?.className).toContain('max-w-7xl');
+    expect(interior?.parentElement?.className).toContain('mx-auto');
+  });
 });

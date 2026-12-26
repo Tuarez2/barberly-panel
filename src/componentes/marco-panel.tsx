@@ -9,7 +9,6 @@ import {
   Menu as IconoMenu,
   PanelLeftClose,
   PanelLeftOpen,
-  Store,
 } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useState } from 'react';
 import { type Blocker, Link, Outlet, useLocation } from 'react-router';
@@ -76,6 +75,26 @@ function Marca({ compacta }: { compacta: boolean }) {
   );
 }
 
+function inicialBarberia(nombre: string): string {
+  const primera = Array.from(nombre.trim())[0];
+  return primera ? primera.toUpperCase() : '?';
+}
+
+function InsigniaBarberia({ nombre }: { nombre: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-testid="inicial-barberia"
+      className={cn(
+        tipografia.textoChico,
+        'inline-flex size-6 shrink-0 items-center justify-center rounded-chico border border-borde bg-fondo font-semibold text-tinta',
+      )}
+    >
+      {inicialBarberia(nombre)}
+    </span>
+  );
+}
+
 function Conmutador({ compacto }: { compacto: boolean }) {
   const { propias, membresia, elegir } = useBarberiaActiva();
   const [abierto, setAbierto] = useState(false);
@@ -94,21 +113,18 @@ function Conmutador({ compacto }: { compacto: boolean }) {
     reset: () => setPendiente(null),
   };
 
-  // D-155: con una sola barbería muestra el nombre sin flecha ni desplegable.
+  // D-155 y D-156: con una sola barbería muestra el nombre sin flecha ni desplegable; con la
+  // inicial de la barbería (abierto y plegado) en lugar de repetir el ícono de Mi barbería.
   if (propias.length <= 1) {
     const vista = (
       <div
         title={nombre}
         className={cn(
           'flex min-h-9 w-full items-center gap-2 rounded-boton border border-borde bg-fondo/50 py-1.5 text-tinta',
-          compacto ? 'justify-center px-0' : 'px-3',
+          compacto ? 'justify-center px-0' : 'px-2.5',
         )}
       >
-        <Store
-          aria-hidden="true"
-          strokeWidth={1.75}
-          className="size-4 shrink-0 text-texto-secundario"
-        />
+        <InsigniaBarberia nombre={nombre} />
         {compacto ? (
           <span className="sr-only" data-testid="barberia-activa">
             {nombre}
@@ -145,11 +161,11 @@ function Conmutador({ compacto }: { compacto: boolean }) {
             title={nombre}
             className={cn(
               'h-auto min-h-9 w-full justify-between py-1.5',
-              compacto && 'justify-center px-0',
+              compacto ? 'justify-center px-0' : 'px-2.5',
             )}
             aria-label={compacto ? `${t.conmutador}: ${nombre}` : undefined}
           >
-            <Store aria-hidden="true" strokeWidth={1.75} className="shrink-0" />
+            <InsigniaBarberia nombre={nombre} />
             {compacto ? null : (
               <>
                 <span
