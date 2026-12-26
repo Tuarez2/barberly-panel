@@ -500,3 +500,138 @@ describe('Horario propio del barbero en el panel (ADM-06, D-31, D-44, Hueco 9)',
     expect(enrutador.state.location.search).toBe(`?barbero=${BARBERO_CARLOS}`);
   });
 });
+
+describe('Dueño que también atiende en Equipo (D-150, T10.339)', () => {
+  const BARBERO_DUENO = '6f1c2a40-0000-4000-8000-000000000801';
+  const PATCH_PROPIO = `PATCH /barberias/${ID}/personal/${corteFino.id}`;
+  const GET_SUSCRIPCION = `GET /barberias/${ID}/suscripcion`;
+
+  const duenoSinPerfil: ElementoPersonal = {
+    membresiaId: corteFino.id,
+    rol: 'PROPIETARIO',
+    estado: 'ACTIVO',
+    usuario: { nombre: 'Ana Pérez', correo: 'ana@correo.com' },
+    barbero: null,
+    citasFuturas: 0,
+  };
+
+  const duenoQueAtiende: ElementoPersonal = {
+    ...duenoSinPerfil,
+    barbero: {
+      id: BARBERO_DUENO,
+      nombreVisible: 'Ana',
+      urlFoto: null,
+      puedeEditarHorario: true,
+      servicios: [SERVICIO_CORTE],
+    },
+    citasFuturas: 1,
+  };
+
+  it('activa la atención del propietario desde Equipo y cuenta al dueño como barbero activo', async () => {
+    const api = configurarBase([duenoSinPerfil]);
+    api.responder(PATCH_PROPIO, () => json({ datos: duenoQueAtiende }));
+    api.responder(
+      GET_PERSONAL,
+      () => json({ datos: [duenoSinPerfil], meta: { pagina: 1, limite: 50, total: 1 } }),
+      () => json({ datos: [duenoQueAtiende], meta: { pagina: 1, limite: 50, total: 1 } }),
+    );
+    renderizarPanel('/equipo');
+
+    // Sin barberos activos antes de activarse
+    expect(await screen.findByText(/No tienes barberos activos/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Yo también atiendo clientes' }));
+
+    expect(
+      await screen.findByText('Listo: ya apareces como barbero en tu equipo.'),
+    ).toBeInTheDocument();
+    expect(api.solicitudes(PATCH_PROPIO)[0]?.cuerpo).toEqual({ atiende: true });
+    expect(await screen.findByText('Propietario · Atiende')).toBeInTheDocument();
+    expect(screen.queryByText(/No tienes barberos activos/)).not.toBeInTheDocument();
+  });
+
+  it('muestra detalle completo de barbero para el dueño que atiende, oculta puedeEditarHorario y deja dejar de atender con confirmación', async () => {
+    const api = configurarBase([duenoQueAtiende]);
+    api.responder(PATCH_PROPIO, () => json({ datos: duenoSinPerfil }));
+    renderizarPanel(`/equipo/${corteFino.id}`);
+
+    expect(await screen.findByText('Tiene 1 cita futura agendada.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver citas futuras' })).toHaveAttribute(
+      'href',
+      `/equipo/${corteFino.id}/citas`,
+    );
+    expect(screen.getByRole('tab', { name: 'Trabajos' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Nombre visible')).toHaveValue('Ana');
+    expect(
+      screen.queryByRole('switch', { name: 'Puede editar su horario desde la app' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('Horario propio')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dejar de atender' }));
+    const dialogo = await screen.findByRole('alertdialog');
+    expect(dialogo).toHaveTextContent('¿Dejar de atender clientes?');
+    expect(dialogo).toHaveTextContent('Tu acceso como propietario al panel web no cambia');
+    expect(dialogo).toHaveTextContent('Tiene 1 cita futura');
+
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Sí, dejar de atender' }));
+    expect(
+      await screen.findByText(
+        'Dejaste de atender clientes. Tu acceso como propietario sigue activo.',
+      ),
+    ).toBeInTheDocument();
+    expect(api.solicitudes(PATCH_PROPIO)[0]?.cuerpo).toEqual({ atiende: false });
+  });
+
+  it('LIMITE_BARBEROS por cupo lleno explica el límite y enlaza a Suscripción; con suscripción SUSPENDIDA explica que está suspendida', async () => {
+    const apiLimite = configurarBase([duenoSinPerfil]);
+    apiLimite.responder(GET_SUSCRIPCION, () =>
+      json({
+        datos: {
+          plan: 'BASICO',
+          estado: 'ACTIVA',
+          limiteBarberos: 2,
+          barberosActivos: 2,
+          periodoVenceEn: null,
+          graciaVenceEn: null,
+          diasRestantes: null,
+        },
+      }),
+    );
+    apiLimite.responder(PATCH_PROPIO, () => errorApi('LIMITE_BARBEROS', 409));
+    const vistaLimite = renderizarPanel('/equipo');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Yo también atiendo clientes' }));
+    const alertaLimite = await screen.findByRole('alert');
+    expect(alertaLimite).toHaveTextContent(/límite de barberos activos/i);
+    expect(within(alertaLimite).getByRole('link', { name: 'Ir a Suscripción' })).toHaveAttribute(
+      'href',
+      '/suscripcion',
+    );
+    vistaLimite.unmount();
+
+    const apiSuspendida = configurarBase([duenoSinPerfil]);
+    apiSuspendida.responder(GET_SUSCRIPCION, () =>
+      json({
+        datos: {
+          plan: 'BASICO',
+          estado: 'SUSPENDIDA',
+          limiteBarberos: 2,
+          barberosActivos: 0,
+          periodoVenceEn: null,
+          graciaVenceEn: null,
+          diasRestantes: null,
+        },
+      }),
+    );
+    apiSuspendida.responder(PATCH_PROPIO, () => errorApi('LIMITE_BARBEROS', 409));
+    renderizarPanel('/equipo');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Yo también atiendo clientes' }));
+    const alertaSuspendida = await screen.findByRole('alert');
+    expect(alertaSuspendida).toHaveTextContent(/suscripción está suspendida/i);
+    expect(alertaSuspendida).not.toHaveTextContent(/límite de barberos/i);
+    expect(
+      within(alertaSuspendida).getByRole('link', { name: 'Ir a Suscripción' }),
+    ).toHaveAttribute('href', '/suscripcion');
+  });
+});

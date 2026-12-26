@@ -20,10 +20,18 @@ function escribir(etiqueta: string, valor: string) {
   fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: valor } });
 }
 
-function llenar(datos: { nombre: string; direccion: string; telefono: string }) {
+function llenar(datos: {
+  nombre: string;
+  direccion: string;
+  telefono: string;
+  tambienAtiende?: boolean;
+}) {
   escribir('Nombre de la barbería', datos.nombre);
   escribir('Dirección', datos.direccion);
   escribir('Teléfono', datos.telefono);
+  if (datos.tambienAtiende !== undefined) {
+    fireEvent.click(screen.getByRole('radio', { name: datos.tambienAtiende ? 'Sí' : 'No' }));
+  }
 }
 
 const registrar = () => fireEvent.click(screen.getByRole('button', { name: 'Registrar barbería' }));
@@ -57,7 +65,12 @@ describe('Registrar barberia (HU-AUT-03, AUT-10, D-13)', () => {
     await screen.findByRole('heading', { name: 'Registra tu barbería' });
     expect(rutaActual(enrutador)).toBe('/registrar-barberia');
 
-    llenar({ nombre: 'Zeta Barber', direccion: 'Av. Amazonas 123', telefono: '0991234567' });
+    llenar({
+      nombre: 'Zeta Barber',
+      direccion: 'Av. Amazonas 123',
+      telefono: '0991234567',
+      tambienAtiende: false,
+    });
     registrar();
 
     expect(await screen.findByTestId('barberia-activa')).toHaveTextContent('Zeta Barber');
@@ -67,6 +80,7 @@ describe('Registrar barberia (HU-AUT-03, AUT-10, D-13)', () => {
       nombre: 'Zeta Barber',
       direccion: 'Av. Amazonas 123',
       telefono: '+593991234567',
+      tambienAtiende: false,
     });
     expect(solicitud?.autorizacion).toBe('Bearer acceso-nuevo');
     expect(api.solicitudes('GET /usuarios/yo')).toHaveLength(2);
@@ -85,7 +99,12 @@ describe('Registrar barberia (HU-AUT-03, AUT-10, D-13)', () => {
 
     fireEvent.click(await screen.findByRole('link', { name: 'Registrar otra barbería' }));
     await screen.findByRole('heading', { name: 'Registra tu barbería' });
-    llenar({ nombre: 'Zeta Barber', direccion: 'Av. Amazonas 123', telefono: '0991234567' });
+    llenar({
+      nombre: 'Zeta Barber',
+      direccion: 'Av. Amazonas 123',
+      telefono: '0991234567',
+      tambienAtiende: true,
+    });
     escribir('Descripción (opcional)', '  Cortes clásicos  ');
     registrar();
 
@@ -93,6 +112,7 @@ describe('Registrar barberia (HU-AUT-03, AUT-10, D-13)', () => {
     expect(rutaActual(enrutador)).toBe('/resumen');
     expect(api.solicitudes('POST /barberias')[0]?.cuerpo).toMatchObject({
       descripcion: 'Cortes clásicos',
+      tambienAtiende: true,
     });
   });
 
@@ -109,6 +129,26 @@ describe('Registrar barberia (HU-AUT-03, AUT-10, D-13)', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('La dirección debe tener al menos 3 caracteres')).toBeInTheDocument();
     expect(screen.getByText('El teléfono debe tener de 7 a 15 dígitos')).toBeInTheDocument();
+    expect(screen.getByText('Elige si también atiendes clientes.')).toBeInTheDocument();
+    expect(api.solicitudes('POST /barberias')).toHaveLength(0);
+  });
+
+  it('D-150: la pregunta ¿Tú también atiendes clientes? nace sin marcar y es obligatoria', async () => {
+    const api = conSesionGuardada(perfilCon([comoBarbero]));
+    renderizarPanel('/registrar-barberia');
+
+    await screen.findByRole('heading', { name: 'Registra tu barbería' });
+    expect(screen.getByText('¿Tú también atiendes clientes?')).toBeInTheDocument();
+    expect(
+      screen.getByText('Tendrás tu agenda en la app con esta misma cuenta'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Sí' })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: 'No' })).not.toBeChecked();
+
+    llenar({ nombre: 'Zeta Barber', direccion: 'Av. Amazonas 123', telefono: '0991234567' });
+    registrar();
+
+    expect(await screen.findByText('Elige si también atiendes clientes.')).toBeInTheDocument();
     expect(api.solicitudes('POST /barberias')).toHaveLength(0);
   });
 
@@ -120,7 +160,12 @@ describe('Registrar barberia (HU-AUT-03, AUT-10, D-13)', () => {
     const { enrutador } = renderizarPanel('/registrar-barberia');
 
     await screen.findByRole('heading', { name: 'Registra tu barbería' });
-    llenar({ nombre: 'Zeta Barber', direccion: 'Av. Amazonas 123', telefono: '0991234567' });
+    llenar({
+      nombre: 'Zeta Barber',
+      direccion: 'Av. Amazonas 123',
+      telefono: '0991234567',
+      tambienAtiende: false,
+    });
     registrar();
 
     expect(await screen.findByText('Dirección no válida')).toBeInTheDocument();
@@ -142,7 +187,12 @@ describe('Registrar barberia (HU-AUT-03, AUT-10, D-13)', () => {
     const { enrutador } = renderizarPanel('/registrar-barberia');
 
     await screen.findByRole('heading', { name: 'Registra tu barbería' });
-    llenar({ nombre: 'Zeta Barber', direccion: 'Av. Amazonas 123', telefono: '0991234567' });
+    llenar({
+      nombre: 'Zeta Barber',
+      direccion: 'Av. Amazonas 123',
+      telefono: '0991234567',
+      tambienAtiende: false,
+    });
     registrar();
 
     const reintentar = await screen.findByRole('button', { name: 'Abrir mi barbería' });

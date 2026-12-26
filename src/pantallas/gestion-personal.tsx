@@ -1,14 +1,18 @@
 // /equipo (ADM-04, E4B.P T8.64, nodo 18:1273): equipo de la barberia activa con
 // GET /barberias/:id/personal y perfil público (calificación y trabajos) desde GET /barberias/:id/barberos.
 // Acciones visibles por fila, insignia Inactivo legible y aviso si un barbero no tiene servicios.
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Star, UserPlus, Users } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { useBarberosBarberia } from '@/api/citas-detalle';
-import { urlArchivo } from '@/api/cliente';
-import type { BarberoBarberia, ElementoPersonal } from '@/api/contrato';
-import { usePersonal } from '@/api/personal';
+import { ErrorApi, urlArchivo } from '@/api/cliente';
+import type { BarberoBarberia, ElementoPersonal, Suscripcion } from '@/api/contrato';
+import { editarPersonal, invalidarTrasCambioPersonal, usePersonal } from '@/api/personal';
+import { useSuscripcion } from '@/api/suscripcion';
+import { AvisoError } from '@/componentes/aviso-error';
+import { avisarExito } from '@/componentes/avisos';
 import { EstadoError } from '@/componentes/estado-error';
 import { EstadoVacio } from '@/componentes/estado-vacio';
 import { Pagina } from '@/componentes/pagina';
@@ -25,6 +29,7 @@ import {
   TableRow,
 } from '@/componentes/ui/table';
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
+import { useSesion } from '@/sesion/proveedor-sesion';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { mensajeDeError } from '@/textos/errores';
@@ -88,8 +93,39 @@ function InsigniaEstado({ estado }: { estado: ElementoPersonal['estado'] }) {
   return <Badge variant={variante}>{t.estados[estado]}</Badge>;
 }
 
-const esBarberoActivo = (elemento: ElementoPersonal) =>
-  elemento.rol === 'BARBERO' && elemento.estado !== 'INVITADO';
+const esBarberoConPerfil = (elemento: ElementoPersonal) =>
+  elemento.barbero !== null && elemento.estado !== 'INVITADO';
+
+const etiquetaRol = (elemento: ElementoPersonal) =>
+  elemento.rol === 'PROPIETARIO' && elemento.barbero !== null
+    ? t.propietarioAtiende
+    : t.roles[elemento.rol];
+
+// D-150: verificarCupoBarbero responde LIMITE_BARBEROS tanto con cupo lleno como con suscripción
+// SUSPENDIDA. Diferencia ambos casos y enlaza a Suscripción.
+export function AvisoErrorPersonal({
+  error,
+  estadoSuscripcion,
+}: {
+  error: unknown;
+  estadoSuscripcion?: Suscripcion['estado'];
+}) {
+  if (error instanceof ErrorApi && error.codigo === 'LIMITE_BARBEROS') {
+    const mensaje = estadoSuscripcion === 'SUSPENDIDA' ? t.suscripcionSuspendida : t.limitePlan;
+    return (
+      <div
+        role="alert"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-chico border border-error/40 bg-error/10 px-4 py-3 text-error"
+      >
+        <p className={cn(tipografia.textoChico, 'font-medium')}>{mensaje}</p>
+        <Button asChild variant="outline" size="sm">
+          <Link to="/suscripcion">{t.verSuscripcion}</Link>
+        </Button>
+      </div>
+    );
+  }
+  return <AvisoError mensaje={mensajeDeError(error)} />;
+}
 
 function EnlacePersona({
   elemento,
@@ -173,10 +209,16 @@ function TablaPersonal({
   elementos,
   pagina,
   publicosPorId,
+  membresiaPropiaId,
+  activandoAtencion,
+  alActivarAtencion,
 }: {
   elementos: ElementoPersonal[];
   pagina: number;
   publicosPorId: Map<string, BarberoBarberia>;
+  membresiaPropiaId: string | null;
+  activandoAtencion: boolean;
+  alActivarAtencion: (membresiaId: string) => void;
 }) {
   return (
     <Card>
@@ -196,6 +238,11 @@ function TablaPersonal({
           <TableBody>
             {elementos.map((elemento) => {
               const publico = elemento.barbero ? publicosPorId.get(elemento.barbero.id) : undefined;
+              const puedeActivarAtencion =
+                elemento.membresiaId === membresiaPropiaId &&
+                elemento.rol === 'PROPIETARIO' &&
+                elemento.estado === 'ACTIVO' &&
+                elemento.barbero === null;
               return (
                 <TableRow key={elemento.membresiaId}>
                   <TableCell>
@@ -207,7 +254,7 @@ function TablaPersonal({
                       {elemento.usuario.correo}
                     </p>
                   </TableCell>
-                  <TableCell>{t.roles[elemento.rol]}</TableCell>
+                  <TableCell>{etiquetaRol(elemento)}</TableCell>
                   <TableCell>
                     <InsigniaEstado estado={elemento.estado} />
                   </TableCell>
@@ -215,18 +262,32 @@ function TablaPersonal({
                     <CeldaPerfilBarbero elemento={elemento} publico={publico} />
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {esBarberoActivo(elemento) ? elemento.citasFuturas : t.sinDato}
+                    {esBarberoConPerfil(elemento) ? elemento.citasFuturas : t.sinDato}
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button asChild variant="outline" size="sm">
-                      <Link
-                        to={`/equipo/${elemento.membresiaId}`}
-                        state={{ pagina }}
-                        aria-label={t.gestionarDe(nombreDe(elemento))}
-                      >
-                        {t.verDetalle}
-                      </Link>
-                    </Button>
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      {puedeActivarAtencion ? (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          disabled={activandoAtencion}
+                          aria-busy={activandoAtencion}
+                          onClick={() => alActivarAtencion(elemento.membresiaId)}
+                        >
+                          {activandoAtencion ? t.activandoAtencion : t.yoTambienAtiendo}
+                        </Button>
+                      ) : null}
+                      <Button asChild variant="outline" size="sm">
+                        <Link
+                          to={`/equipo/${elemento.membresiaId}`}
+                          state={{ pagina }}
+                          aria-label={t.gestionarDe(nombreDe(elemento))}
+                        >
+                          {t.verDetalle}
+                        </Link>
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               );
@@ -242,15 +303,26 @@ function TarjetasPersonal({
   elementos,
   pagina,
   publicosPorId,
+  membresiaPropiaId,
+  activandoAtencion,
+  alActivarAtencion,
 }: {
   elementos: ElementoPersonal[];
   pagina: number;
   publicosPorId: Map<string, BarberoBarberia>;
+  membresiaPropiaId: string | null;
+  activandoAtencion: boolean;
+  alActivarAtencion: (membresiaId: string) => void;
 }) {
   return (
     <ul className="grid gap-3">
       {elementos.map((elemento) => {
         const publico = elemento.barbero ? publicosPorId.get(elemento.barbero.id) : undefined;
+        const puedeActivarAtencion =
+          elemento.membresiaId === membresiaPropiaId &&
+          elemento.rol === 'PROPIETARIO' &&
+          elemento.estado === 'ACTIVO' &&
+          elemento.barbero === null;
         const detalles: string[] = [];
         if (publico && publico.totalResenas > 0) {
           detalles.push(
@@ -259,29 +331,45 @@ function TarjetasPersonal({
         } else if (elemento.barbero) {
           detalles.push(t.serviciosCuenta(elemento.barbero.servicios.length));
         }
-        if (esBarberoActivo(elemento)) detalles.push(t.citasFuturas(elemento.citasFuturas));
+        if (esBarberoConPerfil(elemento)) detalles.push(t.citasFuturas(elemento.citasFuturas));
         return (
           <li key={elemento.membresiaId}>
             <Card className="relative">
-              <CardContent className="flex items-center gap-3">
-                <Avatar elemento={elemento} />
-                <div className="grid min-w-0 flex-1 gap-1">
-                  <EnlacePersona
-                    elemento={elemento}
-                    pagina={pagina}
-                    className="after:absolute after:inset-0 after:content-['']"
+              <CardContent className="grid gap-3">
+                <div className="flex items-center gap-3">
+                  <Avatar elemento={elemento} />
+                  <div className="grid min-w-0 flex-1 gap-1">
+                    <EnlacePersona
+                      elemento={elemento}
+                      pagina={pagina}
+                      className="after:absolute after:inset-0 after:content-['']"
+                    />
+                    <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
+                      {etiquetaRol(elemento)}
+                      {detalles.length > 0 ? ` · ${detalles.join(' · ')}` : ''}
+                    </p>
+                  </div>
+                  <InsigniaEstado estado={elemento.estado} />
+                  <ChevronRight
+                    aria-hidden="true"
+                    strokeWidth={1.75}
+                    className="size-5 shrink-0 text-texto-secundario"
                   />
-                  <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
-                    {t.roles[elemento.rol]}
-                    {detalles.length > 0 ? ` · ${detalles.join(' · ')}` : ''}
-                  </p>
                 </div>
-                <InsigniaEstado estado={elemento.estado} />
-                <ChevronRight
-                  aria-hidden="true"
-                  strokeWidth={1.75}
-                  className="size-5 shrink-0 text-texto-secundario"
-                />
+                {puedeActivarAtencion ? (
+                  <div className="relative z-10">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={activandoAtencion}
+                      aria-busy={activandoAtencion}
+                      onClick={() => alActivarAtencion(elemento.membresiaId)}
+                    >
+                      {activandoAtencion ? t.activandoAtencion : t.yoTambienAtiendo}
+                    </Button>
+                  </div>
+                ) : null}
               </CardContent>
             </Card>
           </li>
@@ -330,21 +418,43 @@ function Paginacion({
 }
 
 export function GestionPersonal() {
-  const { barberiaId } = useBarberiaActiva();
+  const { barberiaId, membresia } = useBarberiaActiva();
+  const { recargarPerfil } = useSesion();
+  const clienteConsultas = useQueryClient();
   const [pagina, setPagina] = useState(1);
+  const [errorAtencion, setErrorAtencion] = useState<unknown>(null);
   const consulta = usePersonal(pagina);
   const barberosPublicos = useBarberosBarberia(barberiaId);
+  const suscripcion = useSuscripcion(barberiaId);
   const navegar = useNavigate();
   const modo = useModoMenu();
   const datos = consulta.data;
   const elementos = datos?.datos ?? [];
   const vacio = datos !== undefined && elementos.length === 0;
   const totalPaginas = datos ? Math.max(1, Math.ceil(datos.meta.total / datos.meta.limite)) : 1;
+  // D-150: el propietario que atiende también cuenta como barbero activo.
   const sinBarberosActivos =
     datos !== undefined &&
     !vacio &&
     datos.meta.pagina === 1 &&
-    !elementos.some((item) => item.rol === 'BARBERO' && item.estado === 'ACTIVO');
+    !elementos.some((item) => item.estado === 'ACTIVO' && item.barbero !== null);
+
+  const activarAtencion = useMutation({
+    mutationFn: (membresiaId: string) =>
+      editarPersonal(barberiaId!, membresiaId, { atiende: true }),
+    onSuccess: async () => {
+      setErrorAtencion(null);
+      if (barberiaId) await invalidarTrasCambioPersonal(clienteConsultas, barberiaId);
+      await recargarPerfil().catch(() => null);
+      avisarExito(t.atencionActivada);
+    },
+    onError: (error) => {
+      setErrorAtencion(error);
+      if (error instanceof ErrorApi && error.codigo === 'LIMITE_BARBEROS') {
+        void suscripcion.refetch();
+      }
+    },
+  });
 
   const publicosPorId = new Map<string, BarberoBarberia>(
     (barberosPublicos.data ?? []).map((barbero) => [barbero.id, barbero]),
@@ -377,6 +487,9 @@ export function GestionPersonal() {
           alAccion={() => void navegar('/equipo/invitar')}
         />
       ) : null}
+      {errorAtencion ? (
+        <AvisoErrorPersonal error={errorAtencion} estadoSuscripcion={suscripcion.data?.estado} />
+      ) : null}
       {sinBarberosActivos ? (
         <p className={cn(tipografia.cuerpo, 'text-aviso')}>{t.sinBarberosActivos}</p>
       ) : null}
@@ -386,12 +499,24 @@ export function GestionPersonal() {
             elementos={elementos}
             pagina={datos.meta.pagina}
             publicosPorId={publicosPorId}
+            membresiaPropiaId={membresia?.id ?? null}
+            activandoAtencion={activarAtencion.isPending}
+            alActivarAtencion={(id) => {
+              setErrorAtencion(null);
+              activarAtencion.mutate(id);
+            }}
           />
         ) : (
           <TablaPersonal
             elementos={elementos}
             pagina={datos.meta.pagina}
             publicosPorId={publicosPorId}
+            membresiaPropiaId={membresia?.id ?? null}
+            activandoAtencion={activarAtencion.isPending}
+            alActivarAtencion={(id) => {
+              setErrorAtencion(null);
+              activarAtencion.mutate(id);
+            }}
           />
         )
       ) : null}
