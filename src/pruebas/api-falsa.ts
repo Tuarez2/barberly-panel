@@ -159,5 +159,6 @@ export function conSesionGuardada(...perfiles: unknown[]) {
     json({ datos: { tokenAcceso: 'acceso-nuevo' } }),
   );
   api.responder('GET /usuarios/yo', ...perfiles.map((datos) => () => json({ datos })));
+  api.responder('GET /usuarios/yo/sesiones', () => json({ datos: [] }));
   return api;
 }

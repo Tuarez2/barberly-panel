@@ -47,6 +47,7 @@ import { cn } from '@/utilidades/cn';
 
 import { SeccionCambiarClave } from './editar-perfil-clave';
 import { SeccionEliminarCuenta } from './editar-perfil-eliminar';
+import { SeccionSesionesAbiertas } from './editar-perfil-sesiones';
 import { esquemaCelular } from '@/utilidades/telefono';
 
 // D-139: el celular se escribe como 09XXXXXXXX; la API valida lo demas.
@@ -301,6 +302,10 @@ export function EditarPerfil() {
 
       {perfil && metodoAcceso !== 'google' ? (
         <SeccionCambiarClave correo={perfil.correo} metodoAcceso={metodoAcceso} />
+      ) : null}
+
+      {perfil ? (
+        <SeccionSesionesAbiertas correo={perfil.correo} metodoAcceso={metodoAcceso} />
       ) : null}
 
       {perfil ? <SeccionEliminarCuenta correo={perfil.correo} metodoAcceso={metodoAcceso} /> : null}

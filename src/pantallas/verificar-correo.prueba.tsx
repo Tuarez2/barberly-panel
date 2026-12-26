@@ -102,7 +102,7 @@ describe('Verifica tu correo (D-40, AUT-01, D-151)', () => {
     expect(usuario.getIdToken).toHaveBeenLastCalledWith(true);
     expect(api.solicitudes('POST /autenticacion/panel/firebase')[1]?.cuerpo).toEqual({
       idToken: 'token-verificado',
-      dispositivo: 'panel web',
+      dispositivo: 'Navegador en computadora',
     });
     expect(signOut).toHaveBeenCalled();
   });
