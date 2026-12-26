@@ -123,10 +123,7 @@ export function AgendaSemana({
                           {cita.servicio.nombre} · {cita.barbero.nombreVisible}
                         </span>
                         <span className="flex min-w-0 flex-wrap items-center gap-1">
-                          <InsigniaEstado
-                            estado={cita.estado}
-                            className="min-w-0 shrink whitespace-normal"
-                          />
+                          <InsigniaEstado estado={cita.estado} compacta />
                           <MarcaClienteInsignia marca={cita.marcaCliente} compacta />
                         </span>
                       </button>

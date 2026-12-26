@@ -618,7 +618,9 @@ export const textos = {
     },
     anticipo: {
       faltaConMinutos: (minutos: number) => `Falta el anticipo · ${minutos} min`,
+      cortoConMinutos: (minutos: number) => `Anticipo ${minutos} min`,
       vencido: 'Anticipo vencido',
+      cortoVencido: 'Vencido',
       pagado: 'Anticipo pagado',
       confirmadaPagado: 'Confirmada · Anticipo pagado',
     },
@@ -646,10 +648,16 @@ export const textos = {
     porAprobar: 'Por aprobar',
     localCerradoHoy: 'Hoy el local está cerrado',
     localCerradoDia: 'Local cerrado este día',
+    barberoSinAgendaDia: 'Este barbero no tiene agenda este día',
+    verTodosBarberos: 'Ver todos los barberos',
     faltanBarberos: (cantidad: number) =>
       cantidad === 1 ? 'Falta 1 barbero por ver' : `Faltan ${cantidad} barberos por ver`,
+    barberosAntes: (cantidad: number) =>
+      cantidad === 1 ? 'Hay 1 barbero antes' : `Hay ${cantidad} barberos antes`,
     verMasBarberos: 'Ver siguientes',
     verAnterioresBarberos: 'Ver anteriores',
+    verMasBarberosEtiqueta: 'Ver barberos siguientes',
+    verAnterioresBarberosEtiqueta: 'Ver barberos anteriores',
     porCerrar: 'Por cerrar',
     leyenda: 'Leyenda',
     bloqueo: 'Bloqueo',

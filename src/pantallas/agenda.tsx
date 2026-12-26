@@ -161,24 +161,38 @@ export function Agenda() {
       const columnas = barberoId
         ? barberosDia.filter((b) => b.barberoId === barberoId)
         : barberosDia;
-      const diaSemana = DateTime.fromISO(fecha, { zone: 'UTC' }).weekday % 7;
-      const horarioDia = barberia.data?.horarios?.find((h) => h.diaSemana === diaSemana) ?? null;
-      cuerpo = (
-        <AgendaDia
-          barberiaId={barberiaId}
-          fecha={fecha}
-          hoy={hoy}
-          zona={zona}
-          barberos={columnas}
-          dia={diaActual}
-          horarioDia={horarioDia}
-          estado={estado}
-          esHoy={fecha === hoy}
-          alRegistrar={registrar}
-          alAbrirCita={irACita}
-          alVencerAnticipo={refrescarAgenda}
-        />
-      );
+      if (columnas.length === 0) {
+        cuerpo = (
+          <div data-testid="agenda-barbero-sin-dia">
+            <EstadoVacio
+              icono={CalendarX}
+              texto={t.barberoSinAgendaDia}
+              textoAccion={t.verTodosBarberos}
+              alAccion={() => cambiar({ barberoId: null })}
+              varianteAccion="outline"
+            />
+          </div>
+        );
+      } else {
+        const diaSemana = DateTime.fromISO(fecha, { zone: 'UTC' }).weekday % 7;
+        const horarioDia = barberia.data?.horarios?.find((h) => h.diaSemana === diaSemana) ?? null;
+        cuerpo = (
+          <AgendaDia
+            barberiaId={barberiaId}
+            fecha={fecha}
+            hoy={hoy}
+            zona={zona}
+            barberos={columnas}
+            dia={diaActual}
+            horarioDia={horarioDia}
+            estado={estado}
+            esHoy={fecha === hoy}
+            alRegistrar={registrar}
+            alAbrirCita={irACita}
+            alVencerAnticipo={refrescarAgenda}
+          />
+        );
+      }
     }
   } else if (barberos.length === 0) {
     cuerpo = (

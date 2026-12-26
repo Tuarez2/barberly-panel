@@ -791,10 +791,14 @@ describe('D-157 (T10.365–T10.367): Agenda del día clara', () => {
     // 30 min: 72 px, nombre muy largo truncado con title completo, 3 líneas (Por cerrar en línea 3).
     const btn30 = document.querySelector<HTMLElement>(`[data-cita-id="${CITA_30}"]`)!;
     expect(btn30).toHaveStyle({ height: '72px' });
+    expect(btn30).toHaveClass('@container', 'bg-superficie', 'px-1.5', 'justify-center');
     expect(btn30).toHaveAttribute('title', expect.stringContaining(nombreLargo));
     expect(btn30).toHaveTextContent('10:00–10:30 · Degradado');
-    const lineaEstado30 = within(btn30).getByTestId('estado-tarjeta-dia');
-    expect(lineaEstado30).toHaveTextContent('Confirmada · Anticipo pagado · Por cerrar');
+    expect(within(btn30).getByTestId('estado-largo')).toHaveTextContent(
+      'Confirmada · Anticipo pagado · Por cerrar',
+    );
+    expect(within(btn30).getByTestId('estado-corto')).toHaveTextContent('Confirmada · Por cerrar');
+    expect(within(btn30).getByTestId('icono-anticipo-pagado')).toBeInTheDocument();
     expect(within(btn30).getByTestId('marca-dia-ausencias')).toHaveAttribute(
       'title',
       'Suele faltar',
@@ -805,20 +809,27 @@ describe('D-157 (T10.365–T10.367): Agenda del día clara', () => {
       ),
     );
 
-    // 60 min: 144 px, No vino neutra + texto visible de VOLVIO ("Volvió después de tiempo").
+    // 60 min: 144 px, arriba-alineada (justify-start), No vino neutra + texto visible de VOLVIO.
     const btn60 = document.querySelector<HTMLElement>(`[data-cita-id="${CITA_60}"]`)!;
     expect(btn60).toHaveStyle({ height: '144px' });
-    expect(btn60).toHaveClass('border-l-borde-secundario');
+    expect(btn60).toHaveClass('border-l-borde-secundario', 'justify-start', 'bg-superficie');
     expect(within(btn60).getByTestId('estado-tarjeta-dia')).toHaveTextContent('No vino');
     expect(within(btn60).getByTestId('marca-dia-volvio')).toHaveTextContent(
       'Volvió después de tiempo',
     );
 
-    // 30 min PENDIENTE vigente: "Falta el anticipo · 25 min" con borde ámbar.
+    // 30 min PENDIENTE vigente: texto largo y corto según ancho de tarjeta, title y aria-label completos una vez.
     const btnPend = document.querySelector<HTMLElement>(`[data-cita-id="${CITA_COMPLETADA}"]`)!;
-    expect(btnPend).toHaveClass('border-l-aviso');
-    expect(within(btnPend).getByTestId('estado-tarjeta-dia')).toHaveTextContent(
+    expect(btnPend).toHaveClass('border-l-aviso', '@container', 'bg-superficie');
+    expect(within(btnPend).getByTestId('estado-largo')).toHaveTextContent(
       'Falta el anticipo · 25 min',
+    );
+    expect(within(btnPend).getByTestId('estado-corto')).toHaveTextContent('Anticipo 25 min');
+    expect(btnPend.getAttribute('title')).toContain('Falta el anticipo · 25 min');
+    expect(btnPend.getAttribute('title')?.match(/Falta el anticipo · 25 min/g)).toHaveLength(1);
+    expect(btnPend.getAttribute('aria-label')).toContain('Falta el anticipo · 25 min');
+    expect(btnPend.getAttribute('aria-label')?.match(/Falta el anticipo · 25 min/g)).toHaveLength(
+      1,
     );
 
     // Cancelada visible al filtrar por Cancelada: borde rojo y texto Cancelada.
@@ -1154,7 +1165,11 @@ describe('D-157 (T10.365–T10.367): Agenda del día clara', () => {
     );
 
     const insigniaPend = await screen.findByText('Falta el anticipo');
-    expect(insigniaPend.closest('span.rounded-total')?.className).toContain('whitespace-normal');
+    const claseInsignia = insigniaPend.closest('span.rounded-total')?.className ?? '';
+    expect(claseInsignia).toContain('whitespace-normal');
+    expect(claseInsignia).toContain('text-xs');
+    expect(claseInsignia).toContain('px-1.5');
+    expect(claseInsignia).not.toContain('texto-chico');
     expect(screen.getByText('No vino')).toBeInTheDocument();
     unmount();
 
@@ -1163,5 +1178,155 @@ describe('D-157 (T10.365–T10.367): Agenda del día clara', () => {
     );
     expect(await screen.findByText('Falta el anticipo')).toBeInTheDocument();
     expect(screen.getByText('No vino')).toBeInTheDocument();
+  });
+
+  it('retoque D-157: grilla mide todas las columnas (60 + 136 * barberos), tarjeta de 45 min va arriba y vencido muestra largo/corto', async () => {
+    const seisBarberos = Array.from({ length: 6 }, (_, i) =>
+      barberoDia(
+        i === 0 ? LUIS : `6f1c2a40-0000-4000-8000-00000000052${i}`,
+        `Barbero ${i + 1}`,
+        FECHA,
+      ),
+    );
+    const cita45Vencida = {
+      ...cita(
+        CITA_30,
+        '2026-12-05T15:00:00.000Z',
+        '2026-12-05T15:45:00.000Z',
+        'PENDIENTE',
+        'Mateo Vencido',
+      ),
+      anticipo: null,
+    };
+
+    const { unmount } = abrir(
+      `/agenda?vista=dia&fecha=${FECHA}`,
+      respuestaDia([cita45Vencida], [], seisBarberos),
+    );
+    const grilla6 = await screen.findByTestId('grilla-agenda-dia');
+    expect(grilla6).toHaveClass('w-full');
+    expect(grilla6).toHaveStyle({ minWidth: `${60 + 6 * 136}px` });
+
+    const btn45 = document.querySelector<HTMLElement>(`[data-cita-id="${CITA_30}"]`)!;
+    expect(btn45).toHaveClass('justify-start', 'bg-superficie', '@container');
+    expect(within(btn45).getByTestId('estado-largo')).toHaveTextContent('Anticipo vencido');
+    expect(within(btn45).getByTestId('estado-corto')).toHaveTextContent('Vencido');
+    expect(btn45.getAttribute('title')).toContain('Anticipo vencido');
+    expect(btn45.getAttribute('title')?.match(/Anticipo vencido/g)).toHaveLength(1);
+    expect(btn45.getAttribute('aria-label')).toContain('Anticipo vencido');
+    expect(btn45.getAttribute('aria-label')?.match(/Anticipo vencido/g)).toHaveLength(1);
+    unmount();
+
+    const diezBarberos = Array.from({ length: 10 }, (_, i) =>
+      barberoDia(`6f1c2a40-0000-4000-8000-00000000053${i}`, `Barbero ${i + 1}`, FECHA),
+    );
+    abrir(`/agenda?vista=dia&fecha=${FECHA}`, respuestaDia([], [], diezBarberos));
+    const grilla10 = await screen.findByTestId('grilla-agenda-dia');
+    expect(grilla10).toHaveStyle({ minWidth: `${60 + 10 * 136}px` });
+  });
+
+  it('retoque D-157: filtrar por barbero que no está ese día muestra estado vacío y «Ver todos los barberos» conserva la fecha', async () => {
+    const fechaOtra = '2026-12-06';
+    const api = conSesionGuardada(propietario);
+    api.responder(`GET /barberias/${ID}`, () =>
+      json({ datos: { id: ID, zonaHoraria: 'America/Guayaquil', publicada: true, horarios: [] } }),
+    );
+    api.responder(`GET /barberias/${ID}/personal`, () =>
+      json({ datos: personal, meta: { pagina: 1, limite: 50, total: personal.length } }),
+    );
+    api.responder(`GET /barberias/${ID}/agenda`, () =>
+      json({
+        datos: {
+          desde: fechaOtra,
+          hasta: fechaOtra,
+          completadas: null,
+          ingresos: null,
+          dias: [
+            dia(
+              fechaOtra,
+              [],
+              [],
+              [barberoDia(LUIS, 'Luis', fechaOtra), barberoDia(DIEGO, 'Diego', fechaOtra)],
+            ),
+          ],
+        },
+      }),
+    );
+
+    renderizarPanel(`/agenda?vista=dia&fecha=${fechaOtra}&barbero=${INACTIVO}`);
+    const vacio = await screen.findByTestId('agenda-barbero-sin-dia');
+    expect(vacio).toHaveTextContent('Este barbero no tiene agenda este día');
+    expect(screen.queryByTestId('agenda-dia')).toBeNull();
+
+    fireEvent.click(within(vacio).getByRole('button', { name: 'Ver todos los barberos' }));
+    expect(await screen.findByTestId('agenda-dia')).toBeInTheDocument();
+    expect(screen.queryByTestId('agenda-barbero-sin-dia')).toBeNull();
+    expect(screen.getByTestId('etiqueta-fecha')).toHaveTextContent('6 dic 2026');
+  });
+
+  it('retoque D-157: aviso de barberos anuncia ambos sentidos, alinea por columna y ajusta el alto máximo', async () => {
+    const cuatroBarberos = [
+      barberoDia(LUIS, 'Luis', FECHA),
+      barberoDia(DIEGO, 'Diego', FECHA),
+      barberoDia('6f1c2a40-0000-4000-8000-000000000541', 'Mateo', FECHA),
+      barberoDia('6f1c2a40-0000-4000-8000-000000000542', 'Sofía', FECHA),
+    ];
+
+    abrir(`/agenda?vista=dia&fecha=${FECHA}`, respuestaDia([], [], cuatroBarberos));
+    const contenedor = await screen.findByTestId('agenda-dia');
+
+    // Simulamos viewport con espacio para 2 columnas visibles (60 px horas + 2 * 136 px = 332 px) de 4 (604 px total).
+    let scrollActual = 0;
+    Object.defineProperty(contenedor, 'clientWidth', { configurable: true, value: 332 });
+    Object.defineProperty(contenedor, 'scrollWidth', { configurable: true, value: 604 });
+    Object.defineProperty(contenedor, 'scrollLeft', {
+      configurable: true,
+      get: () => scrollActual,
+      set: (v: number) => {
+        scrollActual = v;
+      },
+    });
+    const scrollToSpy = vi.fn(({ left }: { left?: number }) => {
+      if (typeof left === 'number') scrollActual = left;
+    });
+    contenedor.scrollTo = scrollToSpy as unknown as typeof contenedor.scrollTo;
+
+    const cabeceras = contenedor.querySelectorAll<HTMLElement>('[data-cabecera-barbero]');
+    expect(cabeceras).toHaveLength(4);
+    cabeceras.forEach((cab, idx) => {
+      Object.defineProperty(cab, 'offsetLeft', { configurable: true, value: 60 + idx * 136 });
+      Object.defineProperty(cab, 'offsetWidth', { configurable: true, value: 136 });
+    });
+
+    // Al inicio (scrollLeft = 0): faltan 2 barberos a la derecha.
+    fireEvent.scroll(contenedor);
+    const aviso = await screen.findByTestId('aviso-scroll-barberos');
+    expect(within(aviso).getByTestId('texto-scroll-barberos')).toHaveTextContent(
+      'Faltan 2 barberos por ver',
+    );
+    expect(contenedor.className).toContain('max-h-[calc(100dvh-20rem)]');
+
+    const btnAnt = within(aviso).getByRole('button', { name: 'Ver barberos anteriores' });
+    const btnSig = within(aviso).getByRole('button', { name: 'Ver barberos siguientes' });
+    expect(btnAnt).toBeDisabled();
+    expect(btnAnt).toHaveClass('min-h-11', 'min-w-11');
+    expect(btnSig).not.toBeDisabled();
+    expect(btnSig).toHaveClass('min-h-11', 'min-w-11');
+
+    // Avanzar alinea al borde de la primera columna oculta (índice 2 -> offsetLeft 332 - 60 = 272).
+    fireEvent.click(btnSig);
+    expect(scrollToSpy).toHaveBeenCalledWith(expect.objectContaining({ left: 272 }));
+
+    // Al final (scrollLeft = 272): solo quedan 2 barberos antes.
+    fireEvent.scroll(contenedor);
+    expect(within(aviso).getByTestId('texto-scroll-barberos')).toHaveTextContent(
+      'Hay 2 barberos antes',
+    );
+    expect(btnAnt).not.toBeDisabled();
+    expect(btnSig).toBeDisabled();
+
+    // Retroceder vuelve al borde inicial (left: 0).
+    fireEvent.click(btnAnt);
+    expect(scrollToSpy).toHaveBeenLastCalledWith(expect.objectContaining({ left: 0 }));
   });
 });

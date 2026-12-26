@@ -172,21 +172,29 @@ function BloqueBloqueo({
       data-estado-bloqueo={bloqueo.estado}
       style={{ top: pxEnDia(inicio, inicioDia), height: alto }}
       className={cn(
-        'absolute inset-x-1 z-[4] overflow-hidden rounded-chico border px-2 py-0.5 text-texto-secundario',
-        bloqueo.estado === 'PENDIENTE'
-          ? 'border-dashed border-aviso/70 bg-aviso/10'
-          : 'border-borde bg-borde/70',
+        'absolute inset-x-1 z-[4] overflow-hidden rounded-chico border bg-superficie px-2 py-0.5 text-texto-secundario',
+        bloqueo.estado === 'PENDIENTE' ? 'border-dashed border-aviso/70' : 'border-borde',
       )}
     >
-      <p className={cn(tipografia.textoChico, 'truncate font-semibold text-tinta')}>
+      <span
+        aria-hidden="true"
+        className={cn(
+          'pointer-events-none absolute inset-0',
+          bloqueo.estado === 'PENDIENTE' ? 'bg-aviso/10' : 'bg-borde/70',
+        )}
+      />
+      <p className={cn(tipografia.textoChico, 'relative z-10 truncate font-semibold text-tinta')}>
         {t.bloqueadoHasta(horaFin)}
       </p>
       {bloqueo.estado === 'PENDIENTE' ? (
-        <p data-testid="bloqueo-por-aprobar" className="truncate text-xs font-semibold text-aviso">
+        <p
+          data-testid="bloqueo-por-aprobar"
+          className="relative z-10 truncate text-xs font-semibold text-aviso"
+        >
           {t.porAprobar}
         </p>
       ) : null}
-      {bloqueo.motivo ? <p className="truncate text-xs">{bloqueo.motivo}</p> : null}
+      {bloqueo.motivo ? <p className="relative z-10 truncate text-xs">{bloqueo.motivo}</p> : null}
     </div>
   );
 }
@@ -375,11 +383,32 @@ export function AgendaDia({
   const desplazarColumnas = (sentido: 1 | -1) => {
     const contenedor = contenedorRef.current;
     if (!contenedor) return;
-    const paso = Math.max(
-      ANCHO_COLUMNA_MIN_PX,
-      Math.floor((contenedor.clientWidth - ANCHO_HORAS_PX) * 0.7),
-    );
-    const destino = Math.max(0, contenedor.scrollLeft + sentido * paso);
+    const cabeceras = [...contenedor.querySelectorAll<HTMLElement>('[data-cabecera-barbero]')];
+    const maxScrollLeft = Math.max(0, contenedor.scrollWidth - contenedor.clientWidth);
+    const anchoVisible = Math.max(0, contenedor.clientWidth - ANCHO_HORAS_PX);
+
+    let destino: number;
+    if (cabeceras.length > 0 && cabeceras[0]!.offsetWidth > 0) {
+      const anchoCol = cabeceras[0]!.offsetWidth;
+      const pasoColumnas = Math.max(1, Math.floor(anchoVisible / anchoCol));
+      const actualIzq = contenedor.scrollLeft + ANCHO_HORAS_PX;
+      const indicePrimeraVisible = cabeceras.findIndex(
+        (el) => el.offsetLeft + el.offsetWidth > actualIzq + 4,
+      );
+      const base = indicePrimeraVisible === -1 ? 0 : indicePrimeraVisible;
+      const indiceObjetivo =
+        sentido === 1
+          ? Math.min(cabeceras.length - 1, base + pasoColumnas)
+          : Math.max(0, base - pasoColumnas);
+      destino = Math.min(
+        maxScrollLeft,
+        Math.max(0, cabeceras[indiceObjetivo]!.offsetLeft - ANCHO_HORAS_PX),
+      );
+    } else {
+      const paso = Math.max(ANCHO_COLUMNA_MIN_PX, anchoVisible);
+      destino = Math.min(maxScrollLeft, Math.max(0, contenedor.scrollLeft + sentido * paso));
+    }
+
     if (typeof contenedor.scrollTo === 'function') {
       contenedor.scrollTo({
         left: destino,
@@ -402,40 +431,53 @@ export function AgendaDia({
   );
   const esFechaPasada = Boolean(hoy && fecha < hoy);
   const mostrarAhora = esHoy && ahora !== null && ahora >= inicioDia && ahora <= finDia;
+  const mostrarAvisoScroll = ocultos.derecha > 0 || ocultos.izquierda > 0;
+  const textoAvisoScroll =
+    ocultos.derecha > 0
+      ? t.faltanBarberos(ocultos.derecha)
+      : ocultos.izquierda > 0
+        ? t.barberosAntes(ocultos.izquierda)
+        : '';
+  const anchoMinimoGrilla = ANCHO_HORAS_PX + barberos.length * ANCHO_COLUMNA_MIN_PX;
 
   return (
     <div className="grid min-w-0 gap-2">
-      {ocultos.derecha > 0 || ocultos.izquierda > 0 ? (
+      {mostrarAvisoScroll ? (
         <div
           data-testid="aviso-scroll-barberos"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-chico border border-borde bg-fondo px-3 py-1.5"
+          className="flex min-w-0 flex-nowrap items-center justify-between gap-2 rounded-chico border border-borde bg-fondo px-2.5 py-1"
         >
-          <span className={cn(tipografia.textoChico, 'text-texto-secundario')}>
-            {ocultos.derecha > 0 ? t.faltanBarberos(ocultos.derecha) : ''}
+          <span
+            data-testid="texto-scroll-barberos"
+            className={cn(tipografia.textoChico, 'min-w-0 flex-1 truncate text-texto-secundario')}
+          >
+            {textoAvisoScroll}
           </span>
-          <div className="flex items-center gap-1.5">
-            {ocultos.izquierda > 0 ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => desplazarColumnas(-1)}
-              >
-                <ChevronLeft aria-hidden="true" strokeWidth={1.75} />
-                {t.verAnterioresBarberos}
-              </Button>
-            ) : null}
-            {ocultos.derecha > 0 ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => desplazarColumnas(1)}
-              >
-                {t.verMasBarberos}
-                <ChevronRight aria-hidden="true" strokeWidth={1.75} />
-              </Button>
-            ) : null}
+          <div className="flex shrink-0 items-center gap-1">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label={t.verAnterioresBarberosEtiqueta}
+              disabled={ocultos.izquierda === 0}
+              onClick={() => desplazarColumnas(-1)}
+              className="min-h-11 min-w-11 px-2 sm:px-3"
+            >
+              <ChevronLeft aria-hidden="true" strokeWidth={1.75} />
+              <span className="hidden sm:inline">{t.verAnterioresBarberos}</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label={t.verMasBarberosEtiqueta}
+              disabled={ocultos.derecha === 0}
+              onClick={() => desplazarColumnas(1)}
+              className="min-h-11 min-w-11 px-2 sm:px-3"
+            >
+              <span className="hidden sm:inline">{t.verMasBarberos}</span>
+              <ChevronRight aria-hidden="true" strokeWidth={1.75} />
+            </Button>
           </div>
         </div>
       ) : null}
@@ -443,11 +485,16 @@ export function AgendaDia({
       <div
         ref={contenedorRef}
         data-testid="agenda-dia"
-        className="min-h-[22rem] max-h-[calc(100dvh-16rem)] overflow-auto rounded-tarjeta border border-borde bg-superficie"
+        className={cn(
+          'min-h-[22rem] overflow-auto rounded-tarjeta border border-borde bg-superficie',
+          mostrarAvisoScroll ? 'max-h-[calc(100dvh-20rem)]' : 'max-h-[calc(100dvh-16rem)]',
+        )}
       >
         <div
-          className="relative grid"
+          data-testid="grilla-agenda-dia"
+          className="relative grid w-full"
           style={{
+            minWidth: `${anchoMinimoGrilla}px`,
             gridTemplateColumns: `${ANCHO_HORAS_PX}px repeat(${barberos.length}, minmax(${ANCHO_COLUMNA_MIN_PX}px, 1fr))`,
           }}
         >
