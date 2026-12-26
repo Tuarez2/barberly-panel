@@ -68,8 +68,10 @@ describe('Servicios (ADM-02, ADM-14, Hueco 3)', () => {
     api.responder(GET_SERVICIOS, () => json({ datos: [servicio(), barba], meta: { total: 2 } }));
     const { enrutador } = renderizarPanel('/resumen');
 
-    fireEvent.click(await screen.findByRole('link', { name: 'Servicios' }));
-    await screen.findByRole('heading', { name: 'Servicios' });
+    fireEvent.click(await screen.findByRole('link', { name: 'Mi barbería' }));
+    const pestanas = await screen.findByRole('navigation', { name: 'Pestañas de Mi barbería' });
+    fireEvent.click(within(pestanas).getByRole('link', { name: 'Servicios' }));
+    await screen.findByRole('heading', { level: 1, name: 'Mi barbería: Servicios' });
     expect(rutaActual(enrutador)).toBe('/servicios');
 
     const tabla = await screen.findByRole('table');
@@ -183,7 +185,7 @@ describe('Cortes del servicio (D-131)', () => {
     escribir('Nombre', 'Corte');
     escribir('Precio (USD)', '12');
     agregar();
-    await screen.findByRole('heading', { name: 'Servicios' });
+    await screen.findByRole('heading', { level: 1, name: 'Mi barbería: Servicios' });
     return (api.solicitudes(POST_SERVICIO)[0]?.cuerpo as { etiquetasEstilo: string[] })
       .etiquetasEstilo;
   };
@@ -303,7 +305,7 @@ describe('Agregar servicio (ADM-02, RN-22, D-49)', () => {
     escribir('Precio (USD)', '12,5');
     agregar();
 
-    await screen.findByRole('heading', { name: 'Servicios' });
+    await screen.findByRole('heading', { level: 1, name: 'Mi barbería: Servicios' });
     expect(api.solicitudes(POST_SERVICIO)[0]?.cuerpo).toEqual({
       nombre: 'Corte',
       etiquetasEstilo: [],

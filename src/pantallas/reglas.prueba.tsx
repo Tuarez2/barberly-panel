@@ -132,7 +132,7 @@ async function abrir(reglas = reglasBase(), servicios: ServicioGestion[] = SERVI
   api.responder(GET_BARBERIA, () => json({ datos: barberiaCon(reglas) }));
   api.responder(GET_SERVICIOS, () => json({ datos: servicios, meta: { total: servicios.length } }));
   const resultado = renderizarPanel('/reglas');
-  await screen.findByRole('heading', { name: 'Reglas y anticipo' });
+  await screen.findByRole('heading', { level: 1, name: 'Mi barbería: Reglas y anticipo' });
   await screen.findByText('Reglas de reserva');
   return { api, ...resultado };
 }
@@ -149,7 +149,7 @@ describe('Reglas y anticipo (/reglas, ADM-10, ADM-15, D-61 a D-65)', () => {
       json({ datos: SERVICIOS, meta: { total: SERVICIOS.length } }),
     );
     const { clienteConsultas } = renderizarPanel('/reglas');
-    await screen.findByRole('heading', { name: 'Reglas y anticipo' });
+    await screen.findByRole('heading', { level: 1, name: 'Mi barbería: Reglas y anticipo' });
     await screen.findByText('Reglas de reserva');
     fireEvent.click(
       await screen.findByText('Configurar Payphone de prueba', {}, { timeout: 4000 }),
@@ -245,12 +245,12 @@ describe('Reglas y anticipo (/reglas, ADM-10, ADM-15, D-61 a D-65)', () => {
     );
     const { enrutador } = renderizarPanel('/servicios');
 
-    const menu = await screen.findByRole('navigation', { name: 'Menú del panel' });
-    fireEvent.click(within(menu).getByRole('link', { name: 'Reglas y anticipo' }));
+    const pestanas = await screen.findByRole('navigation', { name: 'Pestañas de Mi barbería' });
+    fireEvent.click(within(pestanas).getByRole('link', { name: 'Reglas y anticipo' }));
     await screen.findByText('Reglas de reserva');
 
     expect(rutaActual(enrutador)).toBe('/reglas');
-    expect(within(menu).getByRole('link', { name: 'Reglas y anticipo' })).toHaveAttribute(
+    expect(within(pestanas).getByRole('link', { name: 'Reglas y anticipo' })).toHaveAttribute(
       'aria-current',
       'page',
     );

@@ -439,12 +439,14 @@ describe('Configura tu barbería (PNL-03, ADM-13)', () => {
 
   it('la insignia del menú cuenta los pasos requeridos pendientes y se oculta en 0', async () => {
     const primera = abrir('/configurar', configuracion(['DATOS']));
-    expect(await screen.findByText('5 pasos pendientes')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('link', { name: 'Resumen, 5 pasos pendientes' }),
+    ).toBeInTheDocument();
     primera.unmount();
 
     abrir('/configurar', configuracion(['DATOS', 'SERVICIOS', 'HORARIO', 'EQUIPO'], true));
     await screen.findByTestId('paso-DATOS');
-    expect(screen.queryByText(/pasos? pendientes?/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /pasos? pendientes?/ })).not.toBeInTheDocument();
   });
 
   it('el estado de publicación se pide de nuevo al guardar un servicio', async () => {
@@ -476,13 +478,15 @@ describe('Configura tu barbería (PNL-03, ADM-13)', () => {
     );
     renderizarPanel('/servicios/nuevo');
 
-    await screen.findByText('5 pasos pendientes');
+    await screen.findByRole('link', { name: 'Resumen, 5 pasos pendientes' });
     fireEvent.change(await screen.findByLabelText('Nombre'), { target: { value: 'Corte' } });
     fireEvent.change(screen.getByLabelText('Precio (USD)'), { target: { value: '10' } });
     fireEvent.change(screen.getByLabelText('Duración'), { target: { value: '30' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Guardar' })[0]!);
 
-    expect(await screen.findByText('4 pasos pendientes')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('link', { name: 'Resumen, 4 pasos pendientes' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Siguiente: Ubicación' })).toHaveAttribute(
       'href',
       '/barberia#ubicacion',

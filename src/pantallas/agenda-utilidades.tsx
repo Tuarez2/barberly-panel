@@ -43,7 +43,7 @@ export function leerParametros(params: URLSearchParams, hoy: string): Parametros
 export function aParametros(valores: ParametrosAgenda): URLSearchParams {
   const params = new URLSearchParams();
   params.set('vista', PARAMETRO_VISTA[valores.vista]);
-  params.set('fecha', valores.fecha);
+  if (valores.fecha) params.set('fecha', valores.fecha);
   if (valores.barberoId) params.set('barbero', valores.barberoId);
   if (valores.estado) params.set('estado', valores.estado);
   return params;

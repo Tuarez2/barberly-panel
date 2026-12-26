@@ -21,6 +21,13 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
+// jsdom no implementa los métodos de puntero/scroll que usa Radix Select al abrirse.
+if (typeof Element !== 'undefined') {
+  Element.prototype.hasPointerCapture ??= () => false;
+  Element.prototype.releasePointerCapture ??= () => undefined;
+  Element.prototype.scrollIntoView ??= () => undefined;
+}
+
 vi.mock('leaflet', () => import('@/pruebas/mapa-falso'));
 
 afterEach(() => {

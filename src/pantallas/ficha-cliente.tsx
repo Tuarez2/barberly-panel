@@ -89,9 +89,9 @@ export function FichaCliente() {
           <EstadoVacio
             icono={UserX}
             texto={t.noEncontrado}
-            textoAccion={t.volverAgenda}
+            textoAccion={t.volverClientes}
             varianteAccion="outline"
-            alAccion={() => void navegar('/agenda')}
+            alAccion={() => void navegar('/clientes-inactivos')}
           />
         ) : (
           <EstadoError

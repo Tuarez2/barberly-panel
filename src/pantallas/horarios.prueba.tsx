@@ -97,8 +97,13 @@ function preparar(horarios: unknown[] = HORARIOS) {
 async function abrir(ruta = '/horarios') {
   const api = preparar();
   const vista = renderizarPanel(ruta);
-  await screen.findByRole('tablist');
+  await screen.findByRole('combobox', { name: 'Horario de' });
   return { api, ...vista };
+}
+
+async function elegirPersona(nombre: string) {
+  fireEvent.click(screen.getByRole('combobox', { name: 'Horario de' }));
+  fireEvent.click(await screen.findByRole('option', { name: nombre }));
 }
 
 // SelectorHora: se escribe la hora y se confirma al salir del campo.
@@ -117,12 +122,18 @@ const urlsPut = (api: ReturnType<typeof preparar>) =>
     .filter(([, init]) => init?.method === 'PUT')
     .map(([entrada]) => String(entrada));
 
-describe('Horarios, grilla y pestañas (ADM-05, D-44)', () => {
-  it('muestra 7 filas y una pestaña por barbero activo', async () => {
+describe('Horarios, grilla y selector (ADM-05, D-44, D-155)', () => {
+  it('muestra 7 filas y un selector "Horario de" sin pestañas anidadas', async () => {
     await abrir();
 
-    const pestanas = within(screen.getByRole('tablist')).getAllByRole('tab');
-    expect(pestanas.map((pestana) => pestana.textContent)).toEqual(['Barbería', 'Luis', 'Pedro']);
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    const selector = screen.getByRole('combobox', { name: 'Horario de' });
+    expect(selector).toHaveTextContent('Toda la barbería');
+    fireEvent.click(selector);
+    const opciones = await screen.findAllByRole('option');
+    expect(opciones.map((o) => o.textContent)).toEqual(['Toda la barbería', 'Luis', 'Pedro']);
+    fireEvent.keyDown(selector, { key: 'Escape' });
+
     const lista = screen.getByRole('list', { name: 'Horario semanal' });
     expect(within(lista).getAllByRole('group')).toHaveLength(7);
     expect(screen.getByLabelText('Apertura del lunes')).toHaveValue('09:00');
@@ -133,17 +144,69 @@ describe('Horarios, grilla y pestañas (ADM-05, D-44)', () => {
     expect(screen.getByLabelText('Cierre del sábado')).toHaveValue('14:00');
   });
 
-  it('cambia de pestaña con ?barbero= y se puede abrir enlazada', async () => {
+  it('cambia de barbero con ?barbero= y se puede abrir enlazada; barbero inexistente vuelve a Toda la barbería', async () => {
     const { enrutador, unmount } = await abrir();
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Luis' }));
+    await elegirPersona('Luis');
 
     await waitFor(() => expect(screen.getByLabelText('Cierre del lunes')).toHaveValue('16:00'));
     expect(enrutador.state.location.search).toBe(`?barbero=${LUIS}`);
     unmount();
 
-    await abrir(`/horarios?barbero=${LUIS}`);
-    expect(screen.getByRole('tab', { name: 'Luis' })).toHaveAttribute('aria-selected', 'true');
+    const directa = await abrir(`/horarios?barbero=${LUIS}`);
+    expect(screen.getByRole('combobox', { name: 'Horario de' })).toHaveTextContent('Luis');
     expect(screen.getByLabelText('Apertura del lunes')).toHaveValue('10:00');
+    directa.unmount();
+
+    await abrir('/horarios?barbero=inexistente');
+    expect(screen.getByRole('combobox', { name: 'Horario de' })).toHaveTextContent(
+      'Toda la barbería',
+    );
+    expect(screen.getByLabelText('Apertura del lunes')).toHaveValue('09:00');
+  });
+
+  it('D-155: con cambios sin guardar, cambiar el selector pide confirmación y conservar valor si se queda', async () => {
+    const { enrutador } = await abrir();
+    elegir('Cierre del martes', '17:00');
+
+    await elegirPersona('Luis');
+    const dialogo = await screen.findByRole('alertdialog');
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Seguir editando' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('combobox', { name: 'Horario de' })).toHaveTextContent(
+      'Toda la barbería',
+    );
+    expect(enrutador.state.location.search).toBe('');
+
+    await elegirPersona('Luis');
+    const segundo = await screen.findByRole('alertdialog');
+    fireEvent.click(within(segundo).getByRole('button', { name: 'Salir sin guardar' }));
+    await waitFor(() => expect(enrutador.state.location.search).toBe(`?barbero=${LUIS}`));
+    expect(screen.getByRole('combobox', { name: 'Horario de' })).toHaveTextContent('Luis');
+  });
+
+  it('D-155: el contador en Cierres sale solo con Toda la barbería y la pestaña Horarios conserva el suyo', async () => {
+    const api = preparar();
+    api.responder(`GET /barberias/${ID}/bloqueos`, () =>
+      json({ datos: [], meta: { pagina: 1, limite: 1, total: 3 } }),
+    );
+    renderizarPanel('/horarios');
+    await screen.findByRole('combobox', { name: 'Horario de' });
+
+    const pestanas = screen.getByRole('navigation', { name: 'Pestañas de Mi barbería' });
+    expect(
+      await within(pestanas).findByRole('link', { name: 'Horarios, 3 bloqueos por aprobar' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Feriados y cierres, 3 bloqueos por aprobar' }),
+    ).toBeInTheDocument();
+
+    await elegirPersona('Luis');
+    expect(
+      await screen.findByRole('link', { name: 'Agregar bloqueo o día libre' }),
+    ).toBeInTheDocument();
+    expect(
+      within(pestanas).getByRole('link', { name: 'Horarios, 3 bloqueos por aprobar' }),
+    ).toBeInTheDocument();
   });
 
   it('la pestaña de un barbero sin horario explica que no trabaja y copia el de la barbería', async () => {
@@ -415,7 +478,7 @@ describe('Horarios, estados y redirecciones', () => {
     preparar();
     const { enrutador } = renderizarPanel(ruta);
 
-    await screen.findByRole('tablist');
+    await screen.findByRole('combobox', { name: 'Horario de' });
     expect(rutaActual(enrutador)).toBe('/horarios');
     expect(enrutador.state.location.search).toBe(busqueda);
   });

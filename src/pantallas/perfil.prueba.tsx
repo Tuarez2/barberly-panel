@@ -55,6 +55,7 @@ describe('Editar perfil (AUT-05)', () => {
     );
     const { enrutador } = renderizarPanel('/');
 
+    fireEvent.click(await screen.findByTestId('boton-cuenta'));
     fireEvent.click(await screen.findByRole('link', { name: 'Perfil' }));
     await screen.findByRole('heading', { name: 'Editar perfil' });
     expect(rutaActual(enrutador)).toBe('/perfil');

@@ -123,6 +123,7 @@ describe('Barberia activa del propietario (AUT-09)', () => {
     );
     const { enrutador } = renderizarPanel('/');
 
+    fireEvent.click(await screen.findByTestId('boton-cuenta'));
     fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
 
     await screen.findByRole('heading', { name: 'Hola de nuevo' });

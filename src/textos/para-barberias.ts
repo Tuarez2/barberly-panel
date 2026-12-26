@@ -119,7 +119,7 @@ export const textosParaBarberias = {
       {
         pregunta: '¿Qué pasa cuando termina la prueba?',
         respuesta:
-          'Puedes gestionar la activación de Básico o Pro desde Suscripción en el panel. La prueba comienza sin tarjeta.',
+          'Puedes gestionar la activación de Básico o Pro desde Mi plan en el panel. La prueba comienza sin tarjeta.',
       },
       {
         pregunta: '¿Cómo encuentran mi barbería los clientes?',

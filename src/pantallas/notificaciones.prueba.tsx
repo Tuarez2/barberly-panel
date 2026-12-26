@@ -368,23 +368,33 @@ describe('T10.46 (PNL-01, AUT-09, D-84): campana, bandeja, marcar leidas y cambi
     await waitFor(() => expect(rutaActual(enrutador)).toBe('/horarios/cierres'));
   });
 
-  it.each([800, 400])('a %i px agrupa notificaciones y apariencia en Resumen', async (ancho) => {
-    simularAncho(ancho);
+  it('a 800 px muestra la campana una vez en el encabezado y a 400 px en la barra superior (D-155)', async () => {
+    simularAncho(800);
     const api = conSesionGuardada(perfilCon([BARBERIA_1]));
     api.responder(`GET /barberias/${BARBERIA_1.barberia.id}/notificaciones`, () =>
       json({ datos: [], meta: { limite: 1, siguienteCursor: null, noLeidas: 4 } }),
     );
-    renderizarPanel('/resumen');
+    const { unmount } = renderizarPanel('/servicios');
 
-    const campana = await screen.findByRole('link', {
+    const campanaTablet = await screen.findByRole('link', {
       name: 'Notificaciones, 4 notificaciones sin leer',
     });
-    expect(campana).toHaveAttribute('href', '/notificaciones');
-    expect(campana).toHaveTextContent('4');
-    const encabezado = screen.getByRole('heading', { level: 1 }).closest('header');
-    expect(encabezado).toContainElement(campana);
-    expect(encabezado).toContainElement(
-      screen.getByRole('button', { name: 'Apariencia, Sistema' }),
+    expect(campanaTablet).toHaveAttribute('href', '/notificaciones');
+    expect(campanaTablet).toHaveTextContent('4');
+    expect(screen.getByRole('heading', { level: 1 }).closest('header')).toContainElement(
+      campanaTablet,
+    );
+    expect(screen.getAllByRole('link', { name: /Notificaciones/ })).toHaveLength(1);
+    unmount();
+
+    simularAncho(400);
+    renderizarPanel('/servicios');
+    const campanaMovil = await screen.findByRole('link', {
+      name: 'Notificaciones, 4 notificaciones sin leer',
+    });
+    expect(campanaMovil.closest('header')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 }).closest('header')).not.toContainElement(
+      campanaMovil,
     );
     expect(screen.getAllByRole('link', { name: /Notificaciones/ })).toHaveLength(1);
   });

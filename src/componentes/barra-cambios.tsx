@@ -15,6 +15,9 @@ import {
   AlertDialogTitle,
 } from '@/componentes/ui/alert-dialog';
 import { Button } from '@/componentes/ui/button';
+import { useEstadoMenuPlegado } from '@/navegacion/estado-menu';
+import { cn } from '@/utilidades/cn';
+import { useModoMenu } from '@/utilidades/usar-modo-menu';
 
 // Cuantos formularios tienen cambios sin guardar: lo consulta el conmutador de barbería, que
 // cambia el contexto sin navegar y useBlocker no lo ve.
@@ -125,13 +128,20 @@ export function BarraCambios({
   guardando = false,
   guardarDeshabilitado = false,
 }: PropsBarra) {
+  const modoMenu = useModoMenu();
+  const menuPlegado = useEstadoMenuPlegado();
   if (!hayCambios) return null;
+
+  const desplazadoPlegado = modoMenu === 'completo' && menuPlegado;
 
   return (
     <div
       role="region"
       aria-label={texto}
-      className="fixed inset-x-0 bottom-0 z-40 flex flex-wrap items-center justify-between gap-3 border-t border-borde bg-superficie px-5 py-3 md:left-16 lg:left-60 md:px-8"
+      className={cn(
+        'barra-cambios-panel fixed inset-x-0 bottom-0 z-40 flex flex-wrap items-center justify-between gap-3 border-t border-borde bg-superficie px-5 py-3 md:left-16 md:px-8',
+        desplazadoPlegado ? 'lg:left-16' : 'lg:left-60',
+      )}
     >
       <p className="cuerpo-fuerte text-tinta">{texto}</p>
       <div className="flex items-center gap-2">

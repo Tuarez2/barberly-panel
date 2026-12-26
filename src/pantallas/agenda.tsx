@@ -16,12 +16,7 @@ import { useBarberiaActiva } from '@/sesion/barberia-activa';
 import { textos } from '@/textos';
 import { hoyEnBarberia, rangoSemana } from '@/utilidades/zona-horaria';
 
-import {
-  type BarberoColumna,
-  BotonFiltros,
-  NavegacionFecha,
-  SelectorVista,
-} from './agenda-controles';
+import { type BarberoColumna, BotonFiltros, NavegacionFecha } from './agenda-controles';
 import { AgendaDia } from './agenda-dia';
 import { AgendaLista } from './agenda-lista';
 import { AgendaSemana } from './agenda-semana';
@@ -164,15 +159,12 @@ export function Agenda() {
         }
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <SelectorVista vista={vista} alCambiar={(v) => cambiar({ vista: v })} />
-            <NavegacionFecha
-              fecha={fecha}
-              vista={vista}
-              alMover={(sentido) => cambiar({ fecha: moverFecha(fecha, vista, sentido) })}
-              alIrAHoy={() => cambiar({ fecha: hoy })}
-            />
-          </div>
+          <NavegacionFecha
+            fecha={fecha}
+            vista={vista}
+            alMover={(sentido) => cambiar({ fecha: moverFecha(fecha, vista, sentido) })}
+            alIrAHoy={() => cambiar({ fecha: hoy })}
+          />
           <BotonFiltros
             barberos={barberos}
             barberoId={barberoId}

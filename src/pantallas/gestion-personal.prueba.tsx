@@ -162,8 +162,10 @@ describe('Personal e invitaciones del panel (ADM-04, D-10)', () => {
     );
     const { enrutador } = renderizarPanel('/resumen');
 
-    fireEvent.click(await screen.findByRole('link', { name: 'Equipo' }));
-    await screen.findByRole('heading', { name: 'Equipo' });
+    fireEvent.click(await screen.findByRole('link', { name: 'Mi barbería' }));
+    const pestanas = await screen.findByRole('navigation', { name: 'Pestañas de Mi barbería' });
+    fireEvent.click(within(pestanas).getByRole('link', { name: 'Equipo' }));
+    await screen.findByRole('heading', { level: 1, name: 'Mi barbería: Equipo' });
     expect(rutaActual(enrutador)).toBe('/equipo');
     expect(screen.getByRole('link', { name: 'Invitar' })).toHaveAttribute(
       'href',
@@ -249,7 +251,7 @@ describe('Personal e invitaciones del panel (ADM-04, D-10)', () => {
     });
     fireEvent.click(enviar);
 
-    await screen.findByRole('heading', { name: 'Equipo' });
+    await screen.findByRole('heading', { level: 1, name: 'Mi barbería: Equipo' });
     expect(rutaActual(enrutador)).toBe('/equipo');
     expect(api.solicitudes(POST_INVITAR)[0]?.cuerpo).toEqual({ correo: 'nuevo@correo.com' });
     expect(
@@ -486,7 +488,7 @@ describe('Horario propio del barbero en el panel (ADM-06, D-31, D-44, Hueco 9)',
     expect(await screen.findByText(/Aún no tiene horario propio/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('link', { name: 'Editar horario' }));
 
-    await screen.findByRole('heading', { name: 'Horarios' });
+    await screen.findByRole('heading', { level: 1, name: 'Mi barbería: Horarios' });
     expect(rutaActual(enrutador)).toBe('/horarios');
     expect(enrutador.state.location.search).toBe(`?barbero=${BARBERO_CARLOS}`);
   });
@@ -495,7 +497,7 @@ describe('Horario propio del barbero en el panel (ADM-06, D-31, D-44, Hueco 9)',
     configurarBase(personalBase, [horarioGeneralLunes]);
     const { enrutador } = renderizarPanel(`/equipo/${MEMBRESIA_CARLOS}/horarios/lunes`);
 
-    await screen.findByRole('heading', { name: 'Horarios' });
+    await screen.findByRole('heading', { level: 1, name: 'Mi barbería: Horarios' });
     expect(rutaActual(enrutador)).toBe('/horarios');
     expect(enrutador.state.location.search).toBe(`?barbero=${BARBERO_CARLOS}`);
   });
@@ -704,7 +706,7 @@ describe('Dueño que también atiende en Equipo (D-150, T10.339)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Yo también atiendo clientes' }));
     const alertaLimite = await screen.findByRole('alert');
     expect(alertaLimite).toHaveTextContent(/límite de barberos activos/i);
-    expect(within(alertaLimite).getByRole('link', { name: 'Ir a Suscripción' })).toHaveAttribute(
+    expect(within(alertaLimite).getByRole('link', { name: 'Ir a Mi plan' })).toHaveAttribute(
       'href',
       '/suscripcion',
     );
@@ -731,8 +733,9 @@ describe('Dueño que también atiende en Equipo (D-150, T10.339)', () => {
     const alertaSuspendida = await screen.findByRole('alert');
     expect(alertaSuspendida).toHaveTextContent(/suscripción está suspendida/i);
     expect(alertaSuspendida).not.toHaveTextContent(/límite de barberos/i);
-    expect(
-      within(alertaSuspendida).getByRole('link', { name: 'Ir a Suscripción' }),
-    ).toHaveAttribute('href', '/suscripcion');
+    expect(within(alertaSuspendida).getByRole('link', { name: 'Ir a Mi plan' })).toHaveAttribute(
+      'href',
+      '/suscripcion',
+    );
   });
 });

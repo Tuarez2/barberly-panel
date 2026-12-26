@@ -159,12 +159,24 @@ describe('D-80: editar un cierre', () => {
 });
 
 describe('D-80: aviso al propietario en el panel', () => {
-  it('el menú muestra el contador junto a Horarios y cierres', async () => {
-    conPendientes([PENDIENTE, { ...PENDIENTE, id: '6f1c2a40-0000-4000-8000-000000000a08' }]);
-    renderizarPanel('/horarios/cierres');
+  it('el menú, la pestaña Horarios y el botón Cierres muestran el contador de bloqueos por aprobar (D-155)', async () => {
+    const api = conPendientes([
+      PENDIENTE,
+      { ...PENDIENTE, id: '6f1c2a40-0000-4000-8000-000000000a08' },
+    ]);
+    api.responder(`GET /barberias/${ID}/horarios`, () => json({ datos: [] }));
+    renderizarPanel('/horarios');
 
+    const menu = await screen.findByRole('navigation', { name: 'Menú del panel' });
     expect(
-      await screen.findByRole('link', { name: 'Horarios y cierres, 2 bloqueos por aprobar' }),
+      await within(menu).findByRole('link', { name: 'Mi barbería, 2 bloqueos por aprobar' }),
+    ).toBeInTheDocument();
+    const pestanas = screen.getByRole('navigation', { name: 'Pestañas de Mi barbería' });
+    expect(
+      within(pestanas).getByRole('link', { name: 'Horarios, 2 bloqueos por aprobar' }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('link', { name: 'Feriados y cierres, 2 bloqueos por aprobar' }),
     ).toBeInTheDocument();
   });
 

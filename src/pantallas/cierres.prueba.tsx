@@ -198,14 +198,15 @@ describe('Feriados y cierres, estados', () => {
 });
 
 describe('Enlaces desde Horarios', () => {
-  it('la pestaña Barbería enlaza a los cierres y la de un barbero al formulario con ?barbero=', async () => {
+  it('Toda la barbería enlaza a los cierres y un barbero al formulario con ?barbero=', async () => {
     const api = preparar();
     api.responder(`GET /barberias/${ID}/horarios`, () => json({ datos: [] }));
     renderizarPanel('/horarios');
     const enlace = await screen.findByRole('link', { name: 'Feriados y cierres' });
     expect(enlace).toHaveAttribute('href', '/horarios/cierres');
 
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Luis' }));
+    fireEvent.click(screen.getByRole('combobox', { name: 'Horario de' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Luis' }));
     expect(
       await screen.findByRole('link', { name: 'Agregar bloqueo o día libre' }),
     ).toHaveAttribute('href', `/horarios/cierres/nuevo?barbero=${LUIS}`);
