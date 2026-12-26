@@ -187,6 +187,18 @@ export const textos = {
       'Clientes y barberos usan la app de Barlis en su teléfono. Descárgala en Google Play e inicia sesión con esta misma cuenta.',
     googlePlay: 'Descargar en Google Play',
     registrar: 'Registrar barbería',
+    eliminarCuenta: 'Eliminar mi cuenta',
+  },
+  cuenta: {
+    titulo: 'Tu cuenta',
+    subtitulo: 'Administra o elimina tu cuenta de Barlis.',
+    correoEtiqueta: 'Correo de la cuenta',
+    volver: 'Volver',
+    avisoCerradasTitulo: 'Tienes barberías cerradas que aún pueden reabrirse',
+    avisoCerradas: (cantidad: number) =>
+      cantidad === 1
+        ? 'Tienes 1 barbería cerrada dentro del plazo de reapertura. Si eliminas tu cuenta y no queda otro propietario activo, no podrá reabrirse.'
+        : `Tienes ${cantidad} barberías cerradas dentro del plazo de reapertura. Si eliminas tu cuenta y no queda otro propietario activo, no podrán reabrirse.`,
   },
   registrarBarberia: {
     titulo: 'Registra tu barbería',
@@ -293,6 +305,9 @@ export const textos = {
       separadorGoogle: 'O si entraste con Google',
       cargando: 'Eliminando tu cuenta…',
       cancelar: 'Cancelar',
+      barberiaActivaAyuda:
+        'Para continuar puedes transferir la propiedad a otra persona o cerrar la barbería desde Barbería. Si la cierras y luego eliminas tu cuenta sin otro propietario activo, no podrás reabrirla.',
+      irAPropiedad: 'Cerrar o transferir la barbería',
     },
   },
   inicio: {
@@ -1844,4 +1859,143 @@ export const textos = {
   },
   cerrarSesion: 'Cerrar sesión',
   cerrandoSesion: 'Cerrando sesión…',
+  reautenticacion: {
+    claveEtiqueta: 'Confirma con tu contraseña',
+    claveAyuda: 'Necesitamos confirmar tu identidad recientemente.',
+    claveError: 'Escribe tu contraseña para confirmar tu identidad.',
+    separadorGoogle: 'O si entraste con Google',
+    cancelar: 'Cancelar',
+  },
+  propiedad: {
+    tarjetaTitulo: 'Cerrar o transferir la barbería',
+    tarjetaDescripcion:
+      'Pasa la propiedad de esta barbería a otra persona o ciérrala si ya no atenderás aquí.',
+    tarjetaBoton: 'Cerrar o transferir',
+    titulo: 'Cerrar o transferir la barbería',
+    subtitulo: 'Administra el futuro de esta barbería sin perder el historial.',
+    cargando: 'Cargando el estado de la barbería…',
+    errorCarga: 'No pudimos cargar el estado de cierre y transferencia.',
+    reintentar: 'Reintentar',
+    bloqueosTitulo: 'Resuelve esto antes de continuar',
+    irAgenda: 'Ir a Agenda',
+    irDevoluciones: 'Ir a Devoluciones',
+    bloqueoCitasActivas: (n: number) =>
+      n === 1 ? '1 cita vigente sin terminar.' : `${n} citas vigentes sin terminar.`,
+    bloqueoDevoluciones: (n: number) =>
+      n === 1 ? '1 devolución de anticipo pendiente.' : `${n} devoluciones de anticipo pendientes.`,
+    bloqueoPagosSinConfirmar: (n: number) =>
+      n === 1
+        ? '1 pago de anticipo iniciado y sin confirmar.'
+        : `${n} pagos de anticipo iniciados y sin confirmar.`,
+    bloqueoCitasAnticipo: (n: number) =>
+      n === 1
+        ? '1 cita futura con anticipo ya cobrado.'
+        : `${n} citas futuras con anticipo ya cobrado.`,
+    bloqueoCitasPropias: (n: number) =>
+      n === 1
+        ? 'Tienes 1 cita futura como barbero. Cancélala o elige seguir como barbero.'
+        : `Tienes ${n} citas futuras como barbero. Cancélalas o elige seguir como barbero.`,
+    avisoCitasSinCerrar: (n: number) =>
+      n === 1
+        ? 'Hay 1 cita pasada sin cerrar. No impide cerrar la barbería, pero conviene cerrarla antes en Agenda.'
+        : `Hay ${n} citas pasadas sin cerrar. No impiden cerrar la barbería, pero conviene cerrarlas antes en Agenda.`,
+    transferir: {
+      titulo: 'Transferir la barbería',
+      subtitulo: 'Entrega la propiedad a otra persona sin interrumpir el trabajo del equipo.',
+      queCambiaTitulo: 'Qué cambia y qué sigue igual',
+      queCambia:
+        'Al aceptar, perderás el acceso como propietario, tus cuentas de cobro se desconectarán y el anticipo se apagará hasta que el nuevo dueño conecte su cuenta.',
+      queSigue:
+        'Se conservan los servicios, horarios, citas sin anticipo cobrado, reseñas, equipo y la suscripción actual.',
+      correoEtiqueta: 'Correo del nuevo propietario',
+      correoAyuda: 'Si todavía no tiene cuenta en Barlis, podrá crearla con ese mismo correo.',
+      correoPlaceholder: 'dueno@ejemplo.com',
+      correoInvalido: 'Escribe un correo válido.',
+      seguirComoBarbero: 'Quiero seguir como barbero en esta barbería',
+      seguirComoBarberoAyuda:
+        'Conservarás tu perfil, tus servicios, tu horario y tus citas futuras como barbero.',
+      botonEnviar: 'Enviar solicitud de transferencia',
+      dialogoTitulo: 'Confirmar solicitud de transferencia',
+      dialogoDescripcion: (correo: string) =>
+        `Enviaremos una solicitud a ${correo}. Nadie recibirá la propiedad hasta que la acepte en el panel.`,
+      dialogoBotonCorreo: 'Confirmar y enviar solicitud',
+      dialogoBotonGoogle: 'Confirmar con Google y enviar',
+      dialogoCargando: 'Enviando solicitud…',
+      pendienteTitulo: 'Solicitud de transferencia pendiente',
+      pendienteCorreo: (correo: string) => `Enviada a ${correo}.`,
+      pendienteVence: (fecha: string) => `Vence el ${fecha}.`,
+      pendienteSigueBarbero: 'Elegiste seguir como barbero cuando se acepte.',
+      cancelarBoton: 'Cancelar solicitud',
+      cancelando: 'Cancelando…',
+      enviadaOk: 'Enviamos la solicitud de transferencia.',
+      canceladaOk: 'Cancelamos la solicitud de transferencia.',
+    },
+    cerrar: {
+      titulo: 'Cerrar la barbería',
+      subtitulo: 'Deja de recibir citas y oculta la barbería a los clientes.',
+      quePasaTitulo: '¿Qué pasa al cerrar?',
+      clientes:
+        'Dejará de aparecer en Barlis y se cancelará su lista de espera. No se podrán crear nuevas citas.',
+      equipo:
+        'Avisaremos a los demás propietarios y a los barberos. Sus membresías se conservan si decides reabrir.',
+      historial: 'Se conservan las citas pasadas, los pagos, las reseñas y los archivos.',
+      suscripcion:
+        'El tiempo de prueba o de suscripción pagada sigue corriendo mientras está cerrada. Reabrir no otorga otra prueba.',
+      reapertura: (fecha: string, dias: number) =>
+        `Podrás reabrir esta barbería durante ${dias} días, hasta el ${fecha}. Si eliminas tu cuenta y no queda otro propietario, no se podrá reabrir.`,
+      botonAbrir: 'Cerrar barbería',
+      dialogoTitulo: 'Confirmar cierre de la barbería',
+      dialogoDescripcion: 'Escribe CERRAR y confirma tu identidad para cerrar esta barbería.',
+      confirmacionEtiqueta: 'Escribe CERRAR para confirmar',
+      confirmacionAyuda: 'Debe coincidir exactamente en mayúsculas.',
+      confirmacionError: 'Escribe CERRAR en mayúsculas para continuar.',
+      dialogoBotonCorreo: 'Cerrar barbería',
+      dialogoBotonGoogle: 'Confirmar con Google y cerrar',
+      dialogoCargando: 'Cerrando barbería…',
+      cerradaOk: 'Cerramos la barbería.',
+    },
+  },
+  barberiasCerradas: {
+    titulo: 'Barberías cerradas',
+    subtitulo: 'Puedes reabrir una barbería cerrada dentro del plazo de 90 días.',
+    reabrirHasta: (fecha: string) => `Puedes reabrirla hasta el ${fecha}`,
+    botonReabrir: 'Reabrir',
+    reabriendo: 'Reabriendo…',
+    reabiertaOk: (nombre: string) => `Reabrimos ${nombre}.`,
+  },
+  transferenciasRecibidas: {
+    titulo: 'Transferencia de propiedad',
+    subtitulo: 'Te invitaron a recibir la propiedad de una barbería en Barlis.',
+    cargando: 'Cargando solicitudes de transferencia…',
+    errorCarga: 'No pudimos cargar tus solicitudes de transferencia.',
+    reintentar: 'Reintentar',
+    vaciaTitulo: 'No tienes solicitudes pendientes',
+    vaciaDescripcion:
+      'Si esperabas una transferencia, revisa que hayas entrado con el mismo correo verificado al que se envió.',
+    irInicio: 'Volver al panel',
+    deQuien: (nombre: string) => `Enviada por ${nombre}`,
+    venceEl: (fecha: string) => `Vence el ${fecha}`,
+    queCambia:
+      'Al aceptar pasarás a ser propietario activo. Se conservarán los servicios, horarios, citas y suscripción; las cuentas de cobro del dueño anterior se desactivarán y el anticipo quedará apagado.',
+    botonAceptar: 'Aceptar propiedad',
+    botonRechazar: 'Rechazar',
+    rechazando: 'Rechazando…',
+    dialogoTitulo: (barberia: string) => `Aceptar ${barberia}`,
+    dialogoDescripcion: 'Confirma tu identidad para pasar a ser propietario de esta barbería.',
+    dialogoBotonCorreo: 'Confirmar y aceptar',
+    dialogoBotonGoogle: 'Confirmar con Google y aceptar',
+    dialogoCargando: 'Aceptando transferencia…',
+    rechazadaOk: 'Rechazamos la solicitud de transferencia.',
+    aceptadaOk: (nombre: string) => `Ya eres propietario de ${nombre}.`,
+    avisoPanelPendiente: (cantidad: number, primera: string) =>
+      cantidad === 1
+        ? `Tienes una solicitud pendiente para recibir la propiedad de ${primera}.`
+        : `Tienes ${cantidad} solicitudes pendientes de transferencia de propiedad.`,
+    revisarSolicitud: 'Revisar solicitud',
+    avisoPostAceptarTitulo: (nombre: string) => `Ya eres propietario de ${nombre}`,
+    avisoPostAceptarCuerpo:
+      'Por seguridad, se desconectaron las cuentas de cobro anteriores y se apagó el anticipo. Si quieres cobrar anticipos, conecta tu propia cuenta en Reglas.',
+    irAReglas: 'Configurar cobro en Reglas',
+    cerrarAviso: 'Entendido',
+  },
 } as const;

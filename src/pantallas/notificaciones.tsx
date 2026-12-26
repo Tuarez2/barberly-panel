@@ -2,6 +2,7 @@
 // Agrupa en Hoy, Esta semana y Anteriores en la zona horaria de la barberia, permite marcar una o
 // todas como leidas, cargar mas con cursor y abrir la pantalla relacionada al tocar cada aviso.
 import {
+  ArrowRightLeft,
   Bell,
   CalendarX,
   Check,
@@ -11,7 +12,9 @@ import {
   CircleDollarSign,
   EyeOff,
   Flag,
+  Lock,
   type LucideIcon,
+  RotateCcw,
   Scissors,
   Sparkles,
   Star,
@@ -55,6 +58,9 @@ const ICONO_POR_TIPO: Record<string, LucideIcon> = {
   NUEVA_RESENA: Star,
   RESENA_REPORTADA: Flag,
   BARBERIA_PAUSADA: EyeOff,
+  BARBERIA_CERRADA: Lock,
+  BARBERIA_REABIERTA: RotateCcw,
+  TRANSFERENCIA_PROPIEDAD: ArrowRightLeft,
   RESUMEN_SEMANAL: Sparkles,
   DEVOLUCION_ANTICIPO: CircleDollarSign,
   SUSCRIPCION: CircleDollarSign,

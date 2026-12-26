@@ -57,6 +57,19 @@ export const almacenBarberiaActiva = {
       // Sin localStorage la eleccion dura lo que la pestana.
     }
   },
+  // D-153 (ajuste 6): limpia solo las claves de esta barberia sin borrar las demas.
+  limpiarBarberia(barberiaId: string, membresiaId?: string | null): void {
+    marcasPublicacion.delete(barberiaId);
+    try {
+      if (!membresiaId || localStorage.getItem(CLAVE_BARBERIA_ACTIVA) === membresiaId) {
+        localStorage.removeItem(CLAVE_BARBERIA_ACTIVA);
+      }
+      localStorage.removeItem(PREFIJO_VISIBLE_OCULTA + barberiaId);
+      localStorage.removeItem(PREFIJO_PUBLICACION + barberiaId);
+    } catch {
+      // Nada que borrar.
+    }
+  },
   limpiar(): void {
     marcasPublicacion.clear();
     try {

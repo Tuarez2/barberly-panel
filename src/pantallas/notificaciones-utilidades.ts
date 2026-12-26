@@ -41,8 +41,14 @@ export function destinoNotificacionPanel(notificacion: NotificacionUsuario): str
     }
     return '/agenda?vista=lista&estado=CONFIRMADA';
   }
-  if (tipo === 'BARBERIA_PAUSADA') {
+  if (tipo === 'BARBERIA_PAUSADA' || tipo === 'BARBERIA_REABIERTA') {
     return '/barberia';
+  }
+  if (tipo === 'BARBERIA_CERRADA') {
+    return null;
+  }
+  if (tipo === 'TRANSFERENCIA_PROPIEDAD') {
+    return '/barberia/propiedad';
   }
   if (tipo === 'SUSCRIPCION') return datos.destino === '/reglas' ? '/reglas' : '/suscripcion';
   if (tipo === 'DEVOLUCION_ANTICIPO') return '/devoluciones';

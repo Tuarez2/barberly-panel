@@ -146,16 +146,16 @@ export async function obtenerIdTokenTrasRestablecer(entrada: {
   }
 }
 
-export interface ReautenticacionEliminar {
+export interface ReautenticacionSensible {
   idToken: string;
-  eliminarEnFirebase: () => Promise<void>;
+  eliminarCuentaFirebase: () => Promise<void>;
   cerrarSesionFirebase: () => Promise<void>;
 }
 
-function prepararEliminacion(usuario: User, idToken: string): ReautenticacionEliminar {
+function prepararReautenticacion(usuario: User, idToken: string): ReautenticacionSensible {
   return {
     idToken,
-    eliminarEnFirebase: async () => {
+    eliminarCuentaFirebase: async () => {
       try {
         await deleteUser(usuario);
       } finally {
@@ -166,12 +166,12 @@ function prepararEliminacion(usuario: User, idToken: string): ReautenticacionEli
   };
 }
 
-// D-56: reautentica con correo y contraseña para obtener un ID token reciente (<= 5 min)
-// antes de llamar a DELETE /usuarios/yo.
-export async function reautenticarConCorreoParaEliminar(entrada: {
+// D-56, D-153: reautentica con correo y contraseña para obtener un ID token reciente (<= 5 min)
+// antes de una acción sensible (eliminar cuenta, cerrar o transferir una barbería).
+export async function reautenticarConCorreo(entrada: {
   correo: string;
   clave: string;
-}): Promise<ReautenticacionEliminar> {
+}): Promise<ReautenticacionSensible> {
   const instancia = autenticacionFirebase();
   const usuario = instancia.currentUser
     ? (
@@ -182,12 +182,12 @@ export async function reautenticarConCorreoParaEliminar(entrada: {
       ).user
     : (await signInWithEmailAndPassword(instancia, entrada.correo, entrada.clave)).user;
   const idToken = await usuario.getIdToken(true);
-  return prepararEliminacion(usuario, idToken);
+  return prepararReautenticacion(usuario, idToken);
 }
 
-// D-56: reautentica con Google para obtener un ID token reciente (<= 5 min) antes de DELETE /usuarios/yo.
-export async function reautenticarConGoogleParaEliminar(): Promise<ReautenticacionEliminar> {
+// D-56, D-153: reautentica con Google para obtener un ID token reciente (<= 5 min).
+export async function reautenticarConGoogle(): Promise<ReautenticacionSensible> {
   const usuario = await entrarConGoogle();
   const idToken = await usuario.getIdToken(true);
-  return prepararEliminacion(usuario, idToken);
+  return prepararReautenticacion(usuario, idToken);
 }

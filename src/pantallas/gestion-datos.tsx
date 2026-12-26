@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ImageOff, ImageUp, MapPin, Phone, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
+import { Link } from 'react-router';
 import type { z } from 'zod';
 
 import {
@@ -472,6 +473,21 @@ function ContenidoBarberia({ barberia }: { barberia: DetalleBarberia }) {
           <SeccionDestino id="enlace-qr" etiqueta={textos.configuracion.verEnlace}>
             <TarjetaQrBarberia barberiaId={barberia.id} nombreBarberia={barberia.nombre} />
           </SeccionDestino>
+          <Card>
+            <CardContent className="flex flex-wrap items-center justify-between gap-4">
+              <div className="grid gap-1">
+                <h2 className={cn(tipografia.subtitulo, 'text-tinta')}>
+                  {textos.propiedad.tarjetaTitulo}
+                </h2>
+                <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
+                  {textos.propiedad.tarjetaDescripcion}
+                </p>
+              </div>
+              <Button asChild variant="outline">
+                <Link to="/barberia/propiedad">{textos.propiedad.tarjetaBoton}</Link>
+              </Button>
+            </CardContent>
+          </Card>
         </div>
 
         <SeccionDestino

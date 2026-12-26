@@ -6,15 +6,19 @@ import { Check, Store } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 
 import { claveBarberia, obtenerBarberia } from '@/api/barberias';
+import { ListaBarberiasCerradas } from '@/componentes/barberias-cerradas';
 import { FilaOpcion } from '@/componentes/fila-opcion';
 import { MarcoAcceso } from '@/componentes/marco-acceso';
 import { Button } from '@/componentes/ui/button';
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
+import { useSesion } from '@/sesion/proveedor-sesion';
 import { textos } from '@/textos';
 
 export function ElegirBarberia() {
+  const { perfil } = useSesion();
   const { propias, membresia, elegir } = useBarberiaActiva();
   const navegar = useNavigate();
+  const cerradas = perfil?.barberiasCerradas ?? [];
 
   // Deduplica IDs para evitar claves duplicadas en TanStack Query.
   const idsUnicos = Array.from(new Set(propias.map((propia) => propia.barberia.id)));
@@ -68,6 +72,7 @@ export function ElegirBarberia() {
       <Button asChild variant="outline" className="mt-4 w-full">
         <Link to="/registrar-barberia">{textos.elegirBarberia.otra}</Link>
       </Button>
+      <ListaBarberiasCerradas barberias={cerradas} className="mt-4" />
     </MarcoAcceso>
   );
 }

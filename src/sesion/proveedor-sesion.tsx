@@ -29,7 +29,7 @@ import {
 } from './almacen-sesion';
 import { estaInactiva, registrarActividad, tiempoRestanteActividadMs } from './inactividad';
 import { esRutaPublicaSinApi } from './rutas-publicas';
-import { limpiarOrigenRegistro } from './verificacion-correo';
+import { limpiarDestinoTransferencias, limpiarOrigenRegistro } from './verificacion-correo';
 
 // 'error': la renovacion al abrir fallo por red o servidor; la sesion sigue guardada.
 export type EstadoSesion = 'cargando' | 'error' | 'sin-sesion' | 'con-sesion';
@@ -66,9 +66,14 @@ export interface Sesion {
   reintentar: () => void;
   // Vuelve a pedir GET /usuarios/yo (p. ej., tras registrar una barberia, AUT-10).
   recargarPerfil: () => Promise<PerfilUsuario>;
+  // D-153: descarta el perfil cacheado cuando falla GET /usuarios/yo tras una accion ya confirmada
+  // (cerrar, aceptar, reabrir) para mostrar el estado con "Reintentar" sin volver a la accion.
+  descartarPerfilPorFallo: (error: unknown) => void;
   // AUT-09: id de la membresia elegida, guardado en localStorage; la valida useBarberiaActiva.
   membresiaGuardadaId: string | null;
   guardarMembresia: (id: string) => void;
+  // D-153 (ajuste 6): limpia solo lo guardado de una barberia cerrada o transferida y sus consultas.
+  olvidarUnaBarberia: (barberiaId: string, membresiaId?: string | null) => void;
 }
 
 const CLAVE_PERFIL = ['perfil'] as const;
@@ -133,6 +138,7 @@ export function ProveedorSesion({
       : 'sin-sesion',
   );
   const [errorInicio, setErrorInicio] = useState<unknown>(null);
+  const [errorPerfilPendiente, setErrorPerfilPendiente] = useState<unknown>(null);
   const [intento, setIntento] = useState(0);
   const [membresiaGuardadaId, setMembresiaGuardadaId] = useState(() =>
     almacenSesion.tieneCierrePendiente() ? null : almacenBarberiaActiva.leer(),
@@ -142,6 +148,7 @@ export function ProveedorSesion({
   const usuarioActivoIdRef = useRef<string | null>(null);
   const cerrandoManualmenteRef = useRef(false);
   const perdidaRegistradaRef = useRef(false);
+  const recuperandoBarberiaRef = useRef<Set<string>>(new Set());
 
   // AUT-09: la barberia activa guardada es de quien tenia la sesion; otro usuario no la hereda.
   const olvidarBarberia = useCallback(() => {
@@ -149,13 +156,30 @@ export function ProveedorSesion({
     setMembresiaGuardadaId(null);
   }, []);
 
+  const olvidarUnaBarberia = useCallback(
+    (barberiaId: string, membresiaId?: string | null) => {
+      almacenBarberiaActiva.limpiarBarberia(barberiaId, membresiaId);
+      clienteConsultas.removeQueries({
+        predicate: (consulta) =>
+          Array.isArray(consulta.queryKey) && consulta.queryKey.includes(barberiaId),
+      });
+      setMembresiaGuardadaId((actual) => {
+        if (!membresiaId || actual === membresiaId) return null;
+        return actual;
+      });
+    },
+    [clienteConsultas],
+  );
+
   const limpiarEstadoLocal = useCallback(() => {
     limpiarOrigenRegistro();
+    limpiarDestinoTransferencias();
     almacenSesion.limpiar();
     olvidarBarberia();
     clienteConsultas.clear();
     usuarioActivoIdRef.current = null;
     setUsuarioSesionId(null);
+    setErrorPerfilPendiente(null);
     setEstado('sin-sesion');
   }, [clienteConsultas, olvidarBarberia]);
 
@@ -202,6 +226,40 @@ export function ProveedorSesion({
     void clienteConsultas.invalidateQueries({ queryKey: CLAVE_PERFIL });
   }, [clienteConsultas]);
 
+  // D-153 (T10.350): si otra pestana u otro dueno cerro o transfirio la barberia abierta, un 404
+  // recarga el perfil una sola vez; si la membresia desaparecio, limpia solo esa barberia y sale.
+  const manejarBarberiaNoEncontrada = useCallback(
+    (barberiaId: string) => {
+      const perfilActual = clienteConsultas.getQueryData<PerfilUsuario>(CLAVE_PERFIL);
+      const membresiaActual = perfilActual?.membresias.find(
+        (m) => m.rol === 'PROPIETARIO' && m.barberia.id.toLowerCase() === barberiaId,
+      );
+      if (!membresiaActual) return;
+      if (recuperandoBarberiaRef.current.has(barberiaId)) return;
+      recuperandoBarberiaRef.current.add(barberiaId);
+      void clienteConsultas
+        .fetchQuery({
+          queryKey: CLAVE_PERFIL,
+          queryFn: consultarPerfil,
+          staleTime: 0,
+          retry: false,
+        })
+        .then((actualizado) => {
+          const sigueActiva = actualizado.membresias.some(
+            (m) => m.rol === 'PROPIETARIO' && m.barberia.id.toLowerCase() === barberiaId,
+          );
+          if (!sigueActiva) {
+            olvidarUnaBarberia(membresiaActual.barberia.id, membresiaActual.id);
+          }
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          recuperandoBarberiaRef.current.delete(barberiaId);
+        });
+    },
+    [clienteConsultas, olvidarUnaBarberia],
+  );
+
   // Va antes de la renovacion inicial: los efectos corren en orden.
   useEffect(() => {
     configurarCliente({
@@ -209,9 +267,10 @@ export function ProveedorSesion({
       renovarSesion: renovarTokens,
       alSesionInvalida: () => perderSesion(true),
       alTerminosPendientes: marcarTerminosPendientes,
+      alBarberiaNoEncontrada: manejarBarberiaNoEncontrada,
     });
     return () => configurarCliente({});
-  }, [perderSesion, marcarTerminosPendientes]);
+  }, [perderSesion, marcarTerminosPendientes, manejarBarberiaNoEncontrada]);
 
   // Mantiene sincronizado el aviso de cierre pendiente dentro de esta pestaña.
   useEffect(() => almacenSesion.suscribirCierrePendiente(setCierrePendiente), []);
@@ -423,7 +482,8 @@ export function ProveedorSesion({
     enabled: estado === 'con-sesion',
   });
   const { refetch: volverAConsultarPerfil } = consultaPerfil;
-  const perfil = estado === 'con-sesion' ? consultaPerfil.data : undefined;
+  const perfil =
+    estado === 'con-sesion' && errorPerfilPendiente === null ? consultaPerfil.data : undefined;
 
   useEffect(() => {
     if (perfil?.id) usuarioActivoIdRef.current = perfil.id;
@@ -442,6 +502,7 @@ export function ProveedorSesion({
       olvidarBarberia();
       clienteConsultas.removeQueries({ queryKey: CLAVE_PERFIL });
       setErrorInicio(null);
+      setErrorPerfilPendiente(null);
       setEstado('con-sesion');
     },
     [clienteConsultas, olvidarBarberia],
@@ -482,14 +543,22 @@ export function ProveedorSesion({
   }, []);
 
   // Rechaza si GET /usuarios/yo falla; el perfil anterior sigue en la cache.
-  const recargarPerfil = useCallback(
-    () =>
-      clienteConsultas.fetchQuery({
-        queryKey: CLAVE_PERFIL,
-        queryFn: consultarPerfil,
-        staleTime: 0,
-        retry: false,
-      }),
+  const recargarPerfil = useCallback(async () => {
+    const actualizado = await clienteConsultas.fetchQuery({
+      queryKey: CLAVE_PERFIL,
+      queryFn: consultarPerfil,
+      staleTime: 0,
+      retry: false,
+    });
+    setErrorPerfilPendiente(null);
+    return actualizado;
+  }, [clienteConsultas]);
+
+  const descartarPerfilPorFallo = useCallback(
+    (error: unknown) => {
+      clienteConsultas.setQueryData(CLAVE_PERFIL, undefined);
+      setErrorPerfilPendiente(error);
+    },
     [clienteConsultas],
   );
 
@@ -510,11 +579,15 @@ export function ProveedorSesion({
       setIntento((valor) => valor + 1);
       return;
     }
+    setErrorPerfilPendiente(null);
     void volverAConsultarPerfil();
   }, [estado, olvidarBarberia, volverAConsultarPerfil]);
 
   const esPropietario = perfil?.membresias.some((m) => m.rol === 'PROPIETARIO') ?? false;
-  const errorPerfil = estado === 'con-sesion' ? consultaPerfil.error : null;
+  const errorPerfil =
+    estado === 'con-sesion'
+      ? (errorPerfilPendiente ?? (consultaPerfil.isFetching ? null : consultaPerfil.error))
+      : null;
   const usuarioIdActual = usuarioSesionId ?? perfil?.id ?? null;
 
   const valor = useMemo<Sesion>(
@@ -534,8 +607,10 @@ export function ProveedorSesion({
       salir,
       reintentar,
       recargarPerfil,
+      descartarPerfilPorFallo,
       membresiaGuardadaId,
       guardarMembresia,
+      olvidarUnaBarberia,
     }),
     [
       estado,
@@ -553,8 +628,10 @@ export function ProveedorSesion({
       salir,
       reintentar,
       recargarPerfil,
+      descartarPerfilPorFallo,
       membresiaGuardadaId,
       guardarMembresia,
+      olvidarUnaBarberia,
     ],
   );
 

@@ -25,6 +25,10 @@ const MENSAJES: Record<string, string> = {
     'El anticipo aún no está disponible. Se habilitará cuando activemos los pagos en línea.',
   UBICACION_REQUERIDA: 'Puedes mover el pin para ajustar la ubicación de tu barbería.',
   BARBERIA_PAUSADA: 'La barbería está pausada y no admite reservas nuevas.',
+  BARBERIA_CON_PENDIENTES:
+    'Hay citas vigentes, devoluciones o pagos pendientes que impiden completar esta acción.',
+  PLAZO_REAPERTURA_VENCIDO: 'Ya venció el plazo de 90 días para reabrir esta barbería.',
+  TRANSFERENCIA_PENDIENTE: 'Ya existe una solicitud de transferencia pendiente para esta barbería.',
   ANTICIPO_SUPERA_PRECIO:
     'El anticipo ya pagado por el cliente supera el precio del servicio elegido.',
   HORARIO_OCUPADO: 'Ese horario ya está ocupado.',
@@ -39,7 +43,7 @@ const MENSAJES: Record<string, string> = {
   REAUTENTICACION_REQUERIDA:
     'Tu confirmación venció. Vuelve a confirmar tu identidad e intenta de nuevo.',
   PROPIETARIO_CON_BARBERIA_ACTIVA:
-    'Eres propietario de una barbería activa. No puedes eliminar tu cuenta mientras la barbería siga activa.',
+    'Eres propietario de una barbería activa. Primero cierra la barbería o transfiere su propiedad desde Barbería.',
   CUENTA_BARBERO_CON_CITAS:
     'Tienes citas futuras como barbero. Cancélalas o coordina con tu barbería antes de eliminar tu cuenta.',
   CORREO_REGISTRADO: CORREO_EN_USO,
