@@ -49,7 +49,7 @@ describe('Proteccion de rutas y sesion al abrir el panel (HU-AUT-02, AUT-08, D-1
     const api = conSesionGuardada(['PROPIETARIO']);
     const { enrutador } = renderizarPanel('/');
 
-    expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeInTheDocument();
     expect(rutaActual(enrutador)).toBe('/resumen');
     expect(api.solicitudes('POST /autenticacion/panel/renovar')).toHaveLength(1);
     expect(api.solicitudes('POST /autenticacion/panel/renovar')[0]?.credenciales).toBe('include');
@@ -85,7 +85,7 @@ describe('Proteccion de rutas y sesion al abrir el panel (HU-AUT-02, AUT-08, D-1
     expect(localStorage.getItem(CLAVE_METODO_ACCESO)).not.toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
-    expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeInTheDocument();
   });
 
   it('AUT-03: desde el error al abrir se puede cerrar la sesion', async () => {
@@ -150,7 +150,7 @@ describe('Proteccion de rutas y sesion al abrir el panel (HU-AUT-02, AUT-08, D-1
     conSesionGuardada(['PROPIETARIO']);
     const { enrutador } = renderizarPanel('/sin-acceso');
 
-    expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeInTheDocument();
     expect(rutaActual(enrutador)).toBe('/resumen');
   });
 
@@ -166,7 +166,7 @@ describe('Proteccion de rutas y sesion al abrir el panel (HU-AUT-02, AUT-08, D-1
     conSesionGuardada(['PROPIETARIO']);
     const { enrutador } = renderizarPanel('/iniciar-sesion');
 
-    await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
+    await screen.findByRole('heading', { name: 'Hola, Ana' });
     expect(rutaActual(enrutador)).toBe('/resumen');
   });
 
@@ -245,7 +245,7 @@ describe('Inactividad 12 h, /tablero y dos pestañas (D-149, T10.333)', () => {
       () => new Response(null, { status: 204 }),
     );
     const { enrutador } = renderizarPanel('/');
-    await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
+    await screen.findByRole('heading', { name: 'Hola, Ana' });
 
     const futuro = Date.now() + LIMITE_INACTIVIDAD_MS + 1_000;
     const espiaAhora = vi.spyOn(Date, 'now').mockReturnValue(futuro);
@@ -293,7 +293,7 @@ describe('Inactividad 12 h, /tablero y dos pestañas (D-149, T10.333)', () => {
   it('si otra pestaña cierra sesion (BroadcastChannel o evento storage), esta pestaña tambien sale sin aviso', async () => {
     conSesionGuardada(['PROPIETARIO']);
     const { enrutador } = renderizarPanel('/');
-    await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
+    await screen.findByRole('heading', { name: 'Hola, Ana' });
 
     act(() => {
       window.dispatchEvent(
@@ -361,7 +361,7 @@ describe('Sesión terminada y regreso (D-147, T10.330)', () => {
 
     await entrarConCorreoEnPantalla();
 
-    expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeInTheDocument();
     expect(rutaActual(enrutador)).toBe('/resumen');
   });
 
@@ -491,7 +491,7 @@ describe('Sesión terminada y regreso (D-147, T10.330)', () => {
 
     await entrarConCorreoEnPantalla();
 
-    expect(await screen.findByRole('heading', { name: 'Hola, Luis Vega' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Hola, Luis' })).toBeInTheDocument();
     expect(rutaActual(enrutador)).toBe('/resumen');
   });
 
@@ -533,7 +533,7 @@ describe('Sesión terminada y regreso (D-147, T10.330)', () => {
     expect(screen.queryByText('Tu sesión se cerró. Entra de nuevo.')).not.toBeInTheDocument();
 
     await entrarConCorreoEnPantalla();
-    expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeInTheDocument();
     expect(rutaActual(enrutador)).toBe('/resumen');
   });
 
@@ -553,7 +553,7 @@ describe('Sesión terminada y regreso (D-147, T10.330)', () => {
     expect(screen.queryByText('Tu sesión se cerró. Entra de nuevo.')).not.toBeInTheDocument();
 
     await entrarConCorreoEnPantalla();
-    expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeInTheDocument();
     expect(rutaActual(enrutador)).toBe('/resumen');
   });
 
@@ -567,7 +567,7 @@ describe('Sesión terminada y regreso (D-147, T10.330)', () => {
     expect(screen.queryByText('Tu sesión se cerró. Entra de nuevo.')).not.toBeInTheDocument();
 
     await entrarConCorreoEnPantalla();
-    expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeInTheDocument();
     expect(rutaActual(enrutador)).toBe('/resumen');
   });
 });
@@ -685,7 +685,7 @@ describe('Cierre pendiente y cambio de persona entre pestañas (D-149, retoque)'
 
     resolverCanje(canjeCorrecto()());
 
-    expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeInTheDocument();
     expect(rutaActual(enrutador)).toBe('/resumen');
     expect(localStorage.getItem(CLAVE_CIERRE_PENDIENTE)).toBeNull();
     expect(orden).toEqual(['cerrar-antes-canje', 'canje']);
@@ -699,7 +699,7 @@ describe('Cierre pendiente y cambio de persona entre pestañas (D-149, retoque)'
       () => new Response(null, { status: 204 }),
     );
     const { enrutador } = renderizarPanel('/');
-    await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
+    await screen.findByRole('heading', { name: 'Hola, Ana' });
 
     const futuro = Date.now() + LIMITE_INACTIVIDAD_MS + 1_000;
     const espiaAhora = vi.spyOn(Date, 'now').mockReturnValue(futuro);

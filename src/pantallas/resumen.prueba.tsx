@@ -283,22 +283,27 @@ describe('Resumen que decide (D-156, T10.362, T10.363)', () => {
     const todos = ['DATOS', 'SERVICIOS', 'HORARIO', 'EQUIPO'];
     abrir('/resumen', configuracion(todos, true), conCitas);
 
-    // Encabezado con saludo, fecha larga y botón rojo único "Nueva cita".
+    // Encabezado con saludo (solo primer nombre), fecha larga y botón rojo único "Nueva cita".
     expect(await screen.findByText('Sábado 5 de diciembre')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Hola, Ana Pérez' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Hola, Ana' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Nueva cita' })).toHaveAttribute(
       'href',
       '/agenda/citas/nueva',
     );
 
-    // Tarjeta Citas de hoy: 14 - 1 cancelada = 13; 6 atendidas · quedan 5 (6 - 1 por cerrar); 1 por cerrar; 1 no vino.
+    // Tarjeta Citas de hoy: completadas (6) + ausentes (1) + porAtender (6) = 13;
+    // 6 atendidas · quedan 5 (6 - 1 por cerrar); 1 por cerrar; 1 no vino.
     const tarjetaCitas = screen.getByTestId('metrica-citas');
     expect(tarjetaCitas).toHaveTextContent('13');
     expect(tarjetaCitas).toHaveTextContent('6 atendidas · quedan 5');
     expect(tarjetaCitas).toHaveTextContent('1 por cerrar');
     expect(tarjetaCitas).toHaveTextContent('1 no vino');
+    expect(tarjetaCitas.innerHTML).not.toContain('mt-auto');
 
-    // Tarjeta Dinero de hoy: cobrado = 30.00 + 62.50 = 92.50, de $167.50 esperados, 3 líneas y nota.
+    // Tarjeta Dinero de hoy: más ancha en escritorio; cobrado = 30.00 + 62.50 = 92.50, de $167.50 esperados.
+    expect(screen.getByTestId('tarjetas-resumen').className).toContain(
+      'md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)]',
+    );
     const tarjetaDinero = screen.getByTestId('metrica-dinero');
     expect(tarjetaDinero).toHaveTextContent('$92.50');
     expect(tarjetaDinero).toHaveTextContent('de $167.50 esperados');
@@ -310,10 +315,11 @@ describe('Resumen que decide (D-156, T10.362, T10.363)', () => {
     expect(tarjetaDinero).toHaveTextContent('$75.00');
     expect(tarjetaDinero).toHaveTextContent('De las citas de hoy');
 
-    // Tarjeta Ocupación: 62 % y 7 h 30 min de 12 h.
+    // Tarjeta Ocupación: 62 % y 7 h 30 min de 12 h, sin hueco mt-auto.
     const tarjetaOcupacion = screen.getByTestId('metrica-ocupacion');
     expect(tarjetaOcupacion).toHaveTextContent('62 %');
     expect(tarjetaOcupacion).toHaveTextContent('7 h 30 min de 12 h');
+    expect(tarjetaOcupacion.innerHTML).not.toContain('mt-auto');
 
     // Próximas citas: hora, cliente, servicio · barbero, precio, Confirmada + Anticipo pagado.
     const proximas = screen.getByTestId('bloque-proximas');
@@ -328,7 +334,9 @@ describe('Resumen que decide (D-156, T10.362, T10.363)', () => {
       `/agenda/citas/${CITA_1}?vista=dia&fecha=2026-12-05&desde=resumen`,
     );
 
-    // Últimos 7 días: frase comparativa, etiqueta Hoy, barra en curso, fondo deslizante y Ver estadísticas.
+    // Últimos 7 días: frase comparativa, controles en una sola línea, barra Hoy con cobrado arriba
+    // y detalle cobrado/esperado al pasar el ratón o con lector de pantalla.
+    expect(screen.getByTestId('controles-semana').className).toContain('flex-nowrap');
     const grafico = screen.getByTestId('grafico-semanal');
     expect(screen.getByTestId('frase-comparativa-semana')).toHaveTextContent(
       'Llevas $320, $45 más que la semana pasada a esta hora',
@@ -336,18 +344,32 @@ describe('Resumen que decide (D-156, T10.362, T10.363)', () => {
     expect(within(grafico).getByText('Hoy')).toBeInTheDocument();
     expect(within(grafico).getByTestId('barra-hoy-esperado')).toBeInTheDocument();
     expect(within(grafico).getByTestId('barra-hoy-real')).toBeInTheDocument();
+    expect(within(grafico).getByTestId('etiqueta-valor-hoy')).toHaveTextContent('$93');
+    const columnaHoy = within(grafico).getByTestId('columna-hoy');
+    expect(columnaHoy).toHaveAttribute('aria-label', 'Hoy: Cobrado $92.50 · esperado $167.50');
+    expect(columnaHoy.querySelector('title')).toHaveTextContent(
+      'Cobrado $92.50 · esperado $167.50',
+    );
     expect(screen.getByRole('link', { name: 'Ver estadísticas' })).toHaveAttribute(
       'href',
       '/estadisticas',
     );
 
-    // Cambiar a Citas desliza el fondo y muestra la frase de citas.
+    // Cambiar a Citas desliza el fondo, muestra la frase y la barra de Hoy muestra atendidas/esperadas.
     fireEvent.click(screen.getByTestId('grafico-modo-citas'));
     expect(screen.getByTestId('fondo-deslizante-semana')).toHaveStyle({
       transform: 'translateX(100%)',
     });
     expect(screen.getByTestId('frase-comparativa-semana')).toHaveTextContent(
       'Llevas 20 citas, 5 más que la semana pasada a esta hora',
+    );
+    expect(within(grafico).getByTestId('etiqueta-valor-hoy')).toHaveTextContent('7');
+    expect(within(grafico).getByTestId('columna-hoy')).toHaveAttribute(
+      'aria-label',
+      'Hoy: Atendidas 7 · esperadas 13',
+    );
+    expect(within(grafico).getByTestId('columna-hoy').querySelector('title')).toHaveTextContent(
+      'Atendidas 7 · esperadas 13',
     );
   });
 
@@ -467,20 +489,122 @@ describe('Resumen que decide (D-156, T10.362, T10.363)', () => {
     expect(api.solicitudes(`POST /barberias/${ID}/bloqueos/${b1.id}/aprobar`)).toHaveLength(1);
 
     resolverAprobar(json({ datos: { ...b1, estado: 'APROBADO' } }));
+    const fila1 = bloque.querySelector<HTMLElement>(`[data-bloqueo-id="${b1.id}"]`)!;
+    expect(await within(fila1).findByTestId('check-bloqueo-resuelto')).toBeInTheDocument();
     expect(await screen.findByText('Aprobamos el bloqueo.')).toBeInTheDocument();
 
-    // Tras terminar el pliegue desaparece b1 y el foco pasa al botón de b2.
+    // Aunque la recarga ya devolvió [b2], b1 sigue montada hasta plegarse y luego el foco pasa a b2.
+    await waitFor(() =>
+      expect(api.solicitudes(`GET /barberias/${ID}/bloqueos`).length).toBeGreaterThanOrEqual(2),
+    );
+    await waitFor(() => expect(fila1).toHaveAttribute('data-plegando', 'true'), { timeout: 1000 });
     await waitFor(
       () => expect(bloque.querySelector(`[data-bloqueo-id="${b1.id}"]`)).not.toBeInTheDocument(),
       { timeout: 1500 },
     );
 
-    // Si b2 ya fue resuelto en otra pestaña (409), muestra mensaje y actualiza la lista.
     const boton2 = within(bloque).getByRole('button', { name: /^Aprobar el bloqueo/ });
+    expect(document.activeElement).toBe(boton2);
+
+    // Si b2 ya fue resuelto en otra pestaña (409), muestra mensaje y actualiza la lista.
     fireEvent.click(boton2);
     expect(
       await screen.findByText('Ese bloqueo ya no espera aprobación. Actualizamos la lista.'),
     ).toBeInTheDocument();
+  });
+
+  it('Te necesita: rechazar bloqueo mantiene check, aviso, pliegue y foco en el siguiente aunque la recarga ya no lo traiga', async () => {
+    const todos = ['DATOS', 'SERVICIOS', 'HORARIO', 'EQUIPO'];
+    const b1 = bloqueoPendiente(1, 'Médico');
+    const b2 = bloqueoPendiente(2, 'Trámite');
+    const api = conSesionGuardada(propietario);
+    api.responder(`GET /barberias/${ID}/configuracion`, () =>
+      json({ datos: configuracion(todos, true) }),
+    );
+    api.responder(`GET /barberias/${ID}/resumen`, () => json({ datos: sinCitas }));
+    api.responder(`GET /barberias/${ID}`, () =>
+      json({ datos: { id: ID, zonaHoraria: 'America/Guayaquil', publicada: true, horarios: [] } }),
+    );
+    api.responder(`GET /barberias/${ID}/personal`, () =>
+      json({
+        datos: [
+          {
+            membresiaId: MEMBRESIA_BARBERO,
+            rol: 'BARBERO',
+            estado: 'ACTIVO',
+            barbero: { id: BARBERO_MARCO, nombreVisible: 'Marco', urlFoto: null },
+          },
+        ],
+        meta: { pagina: 1, limite: 50, total: 1 },
+      }),
+    );
+    api.responder(
+      `GET /barberias/${ID}/bloqueos`,
+      () => json({ datos: [b1, b2], meta: { pagina: 1, limite: 50, total: 2 } }),
+      () => json({ datos: [b2], meta: { pagina: 1, limite: 50, total: 1 } }),
+    );
+    api.responder(
+      `POST /barberias/${ID}/bloqueos/${b1.id}/rechazar`,
+      () => new Response(null, { status: 204 }),
+    );
+
+    renderizarPanel('/resumen');
+
+    const bloque = await screen.findByTestId('bloque-te-necesita');
+    const fila1 = bloque.querySelector<HTMLElement>(`[data-bloqueo-id="${b1.id}"]`)!;
+    fireEvent.click(within(fila1).getByRole('button', { name: /^Rechazar el bloqueo/ }));
+    const dialogo = await screen.findByRole('alertdialog');
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Rechazar bloqueo' }));
+
+    expect(await within(fila1).findByTestId('check-bloqueo-resuelto')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Rechazamos el bloqueo y le avisamos al barbero.'),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.solicitudes(`GET /barberias/${ID}/bloqueos`).length).toBeGreaterThanOrEqual(2),
+    );
+    await waitFor(() => expect(fila1).toHaveAttribute('data-plegando', 'true'), { timeout: 1000 });
+    await waitFor(
+      () => expect(bloque.querySelector(`[data-bloqueo-id="${b1.id}"]`)).not.toBeInTheDocument(),
+      { timeout: 1500 },
+    );
+
+    const fila2 = bloque.querySelector<HTMLElement>(`[data-bloqueo-id="${b2.id}"]`)!;
+    expect(document.activeElement).toBe(
+      within(fila2).getByRole('button', { name: /^Aprobar el bloqueo/ }),
+    );
+  });
+
+  it('Citas de hoy usa completadas + ausentes + porAtender (excluye anticipos vencidos) y la misma cifra en Próximas y barra de Hoy', async () => {
+    const todos = ['DATOS', 'SERVICIOS', 'HORARIO', 'EQUIPO'];
+    // total: 10, canceladas: 1 -> total - canceladas sería 9, pero hay 1 anticipo vencido;
+    // completadas (4) + ausentes (1) + porAtender (3) = 8.
+    const conAnticipoVencido = {
+      ...conCitas,
+      citas: { total: 10, completadas: 4, porAtender: 3, porCerrar: 0, canceladas: 1, ausentes: 1 },
+    };
+    const primera = abrir('/resumen', configuracion(todos, true), conAnticipoVencido);
+
+    const tarjeta = await screen.findByTestId('metrica-citas');
+    expect(tarjeta).toHaveTextContent('8');
+    expect(tarjeta).toHaveTextContent('4 atendidas · quedan 3');
+    expect(tarjeta).toHaveTextContent('1 no vino');
+
+    fireEvent.click(screen.getByTestId('grafico-modo-citas'));
+    expect(screen.getByTestId('columna-hoy')).toHaveAttribute(
+      'aria-label',
+      'Hoy: Atendidas 5 · esperadas 8',
+    );
+    primera.unmount();
+
+    // Si solo hubo una cita con anticipo vencido (0 vigentes), Próximas dice "Hoy no tienes citas".
+    const soloVencida = {
+      ...sinCitas,
+      citas: { total: 2, completadas: 0, porAtender: 0, porCerrar: 0, canceladas: 1, ausentes: 0 },
+    };
+    abrir('/resumen', configuracion(todos, true), soloVencida);
+    expect(await screen.findByTestId('metrica-citas')).toHaveTextContent('0');
+    expect(screen.getByText('Hoy no tienes citas')).toBeInTheDocument();
   });
 
   it('Próximas: anticipo pendiente se recalcula con reloj local, nunca dice 0 min, al vencer dice Anticipo vencido y refresca una sola vez', async () => {

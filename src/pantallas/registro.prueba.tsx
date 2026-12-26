@@ -200,7 +200,7 @@ describe('Registro con Firebase (HU-AUT-01, AUT-01, D-40)', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Continuar con Google' }));
 
-    expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeInTheDocument();
     expect(rutaActual(enrutador)).toBe('/resumen');
   });
 

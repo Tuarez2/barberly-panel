@@ -91,7 +91,7 @@ export function AgendaLista({ barberiaId, fecha, zona, barberoId, estado, alAbri
     const paginas = Math.max(1, Math.ceil(meta.total / Math.max(meta.limite, 1)));
     cuerpo = (
       <>
-        <div className="overflow-x-auto rounded-tarjeta border border-borde bg-superficie">
+        <div className="min-w-0 max-w-full overflow-x-auto rounded-tarjeta border border-borde bg-superficie">
           <Table>
             <TableHeader>
               <TableRow>
@@ -181,7 +181,7 @@ export function AgendaLista({ barberiaId, fecha, zona, barberoId, estado, alAbri
   }
 
   return (
-    <div className="grid gap-4">
+    <div data-testid="agenda-lista" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
       <Buscador alBuscar={alBuscar} />
       {consulta.isError && datosDisponibles && motivoFallo ? (
         <AvisoActualizacionFallida

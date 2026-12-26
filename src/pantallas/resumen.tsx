@@ -39,7 +39,7 @@ import {
 
 import { destinoPaso } from './configuracion-pasos';
 import { ListaConfiguracion } from './configurar';
-import { TarjetasMetricasResumen } from './resumen-metricas';
+import { contarCitasDelDia, TarjetasMetricasResumen } from './resumen-metricas';
 import { BloqueProximasResumen } from './resumen-proximas';
 import { GraficoSemanalResumen } from './resumen-semana';
 import { BloqueTeNecesita } from './resumen-te-necesita';
@@ -48,6 +48,12 @@ const t = textos.configuracion;
 const r = textos.resumen;
 // El listado admite rangos históricos. Se pide una fila para saber si hubo citas fuera del Resumen.
 const HISTORIAL = { desde: '0100-01-01', hasta: '9999-12-30', limite: 1 };
+
+function primerNombre(nombre: string | null | undefined): string {
+  const limpio = (nombre ?? '').trim();
+  if (!limpio) return '';
+  return limpio.split(/\s+/)[0] ?? limpio;
+}
 
 function fechaLargaLocal(fechaIso: string, zonaHoraria?: string): string {
   const dt = DateTime.fromISO(fechaIso, { zone: zonaHoraria || 'UTC' }).setLocale('es');
@@ -173,7 +179,7 @@ export function Resumen() {
   const barberia = useBarberiaGestion();
   const personal = usePersonal();
   const zonaHoraria = barberia.data?.zonaHoraria;
-  const titulo = textos.inicio.saludo(perfil?.nombre ?? '');
+  const titulo = textos.inicio.saludo(primerNombre(perfil?.nombre));
   const refTituloProximas = useRef<HTMLHeadingElement | null>(null);
 
   const nombresBarberos = useMemo(() => {
@@ -288,10 +294,7 @@ export function Resumen() {
     const publicada = datosConfig.publicada;
     const pausada = datosConfig.visibleParaClientes === false;
     const pausaVencida = datosResumen.avisos.some((aviso) => aviso.tipo === 'BARBERIA_PAUSADA');
-    const citasHoySinCanceladas = Math.max(
-      0,
-      datosResumen.citas.total - datosResumen.citas.canceladas,
-    );
+    const citasDeHoy = contarCitasDelDia(datosResumen.citas);
 
     cuerpo = (
       <>
@@ -329,7 +332,7 @@ export function Resumen() {
             barberiaId={barberiaId}
             fechaHoy={datosResumen.fecha}
             zonaHoraria={zonaHoraria ?? 'America/Guayaquil'}
-            citasHoySinCanceladas={citasHoySinCanceladas}
+            citasHoySinCanceladas={citasDeHoy}
             proximas={datosResumen.proximas}
             alVencerAnticipo={refrescar}
             refTitulo={refTituloProximas}

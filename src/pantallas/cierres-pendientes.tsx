@@ -118,7 +118,8 @@ export interface PropsFilaPendiente {
   alCompletarSalida?: (bloqueoId: string) => void;
 }
 
-type FaseSalida = 'activa' | 'confirmada-aprobar' | 'confirmada-rechazar' | 'plegando';
+type FaseSalida = 'activa' | 'confirmada' | 'plegando';
+type AccionSalida = 'aprobar' | 'rechazar' | null;
 
 export function FilaPendiente({
   bloqueo,
@@ -135,6 +136,7 @@ export function FilaPendiente({
   const [abierto, setAbierto] = useState(false);
   const [errorDialogo, setErrorDialogo] = useState<string | null>(null);
   const [fase, setFase] = useState<FaseSalida>('activa');
+  const [accionSalida, setAccionSalida] = useState<AccionSalida>(null);
   const temporizadores = useRef<ReturnType<typeof setTimeout>[]>([]);
   const aprobar = useAprobarBloqueo(barberiaId);
   const rechazar = useRechazarBloqueo(barberiaId);
@@ -155,7 +157,8 @@ export function FilaPendiente({
       alCompletarSalida?.(bloqueo.id);
       return;
     }
-    setFase(accion === 'aprobar' ? 'confirmada-aprobar' : 'confirmada-rechazar');
+    setAccionSalida(accion);
+    setFase('confirmada');
     const t1 = setTimeout(() => {
       setFase('plegando');
       const t2 = setTimeout(() => {
@@ -237,9 +240,14 @@ export function FilaPendiente({
                   />
                   {t.aprobando}
                 </>
-              ) : fase === 'confirmada-aprobar' || fase === 'plegando' ? (
+              ) : enSalida && accionSalida === 'aprobar' ? (
                 <>
-                  <Check aria-hidden="true" strokeWidth={2} className="size-4 text-exito" />
+                  <Check
+                    aria-hidden="true"
+                    data-testid="check-bloqueo-resuelto"
+                    strokeWidth={2}
+                    className="size-4 text-exito"
+                  />
                   {t.aprobar}
                 </>
               ) : (
@@ -260,9 +268,14 @@ export function FilaPendiente({
                   aria-label={t.rechazarDe(etiqueta)}
                   disabled={ocupado}
                 >
-                  {fase === 'confirmada-rechazar' ? (
+                  {enSalida && accionSalida === 'rechazar' ? (
                     <>
-                      <Check aria-hidden="true" strokeWidth={2} className="size-4 text-exito" />
+                      <Check
+                        aria-hidden="true"
+                        data-testid="check-bloqueo-resuelto"
+                        strokeWidth={2}
+                        className="size-4 text-exito"
+                      />
                       {t.rechazar}
                     </>
                   ) : (

@@ -5,6 +5,7 @@ import { Redireccion } from '@/componentes/redireccion';
 import { textos } from '@/textos';
 import { textosRedesSociales } from '@/textos/redes-sociales';
 
+import { ErrorRuta, ErrorRutaPanel } from '@/componentes/error-ruta';
 import { MarcoPanel } from '@/componentes/marco-panel';
 import { AccionCuenta } from '@/pantallas/accion-cuenta';
 import { Agenda } from '@/pantallas/agenda';
@@ -91,172 +92,190 @@ const REDIRECCIONES: [string, string][] = [
 ];
 
 // Rutas del panel (api/docs/pantallas.md, seccion Propietario; acceso con Firebase, D-40; paginas
-// legales publicas sin sesion y aceptar-terminos, D-53). Van dentro de ProveedorSesion.
+// legales publicas sin sesion y aceptar-terminos, D-53; pantalla de error propia, D-156).
 export const rutas: RouteObject[] = [
-  ...REDIRECCIONES.map(([path, a]): RouteObject => ({
-    path,
-    element: createElement(Redireccion, { a }),
-  })),
-  { path: '/terminos', Component: Terminos },
-  { path: '/privacidad', Component: Privacidad },
-  { path: '/eliminar-cuenta', Component: EliminarCuenta },
-  { path: '/para-barberias', Component: ParaBarberias },
-  { path: '/accion-cuenta', Component: AccionCuenta },
-  { path: '/b/:barberiaId', Component: EnlaceBarberia },
-  { path: '/b/:barberiaId/barbero/:perfilId', Component: EnlaceBarbero },
   {
-    Component: SoloSinSesion,
+    ErrorBoundary: ErrorRuta,
     children: [
-      { path: '/iniciar-sesion', Component: IniciarSesion },
-      { path: '/registro', Component: Registro },
-      { path: '/recuperar-clave', Component: RecuperarClave },
-      { path: RUTA_VERIFICAR_CORREO, Component: VerificarCorreo },
-    ],
-  },
-  {
-    Component: SoloPerfilIncompleto,
-    children: [{ path: RUTA_COMPLETAR_PERFIL, Component: CompletarPerfil }],
-  },
-  {
-    Component: SoloTerminosPendientes,
-    children: [{ path: RUTA_ACEPTAR_TERMINOS, Component: AceptarTerminos }],
-  },
-  {
-    Component: SoloSinPropietario,
-    children: [{ path: '/sin-acceso', Component: SinAcceso }],
-  },
-  {
-    Component: ConSesion,
-    children: [
-      { path: '/registrar-barberia', Component: RegistrarBarberia },
-      { path: '/transferencias', Component: TransferenciasRecibidas },
-      { path: '/cuenta', Component: Cuenta },
-    ],
-  },
-  {
-    Component: SoloPropietario,
-    children: [
-      { path: '/elegir-barberia', Component: ElegirBarberia },
+      ...REDIRECCIONES.map(([path, a]): RouteObject => ({
+        path,
+        element: createElement(Redireccion, { a }),
+      })),
+      { path: '/terminos', Component: Terminos },
+      { path: '/privacidad', Component: Privacidad },
+      { path: '/eliminar-cuenta', Component: EliminarCuenta },
+      { path: '/para-barberias', Component: ParaBarberias },
+      { path: '/accion-cuenta', Component: AccionCuenta },
+      { path: '/b/:barberiaId', Component: EnlaceBarberia },
+      { path: '/b/:barberiaId/barbero/:perfilId', Component: EnlaceBarbero },
       {
-        Component: ConBarberiaActiva,
+        Component: SoloSinSesion,
         children: [
-          { path: '/', element: createElement(Navigate, { to: '/resumen', replace: true }) },
-          // D-82: Tablero para TV a pantalla completa, siempre oscuro, fuera de MarcoPanel.
-          { path: '/tablero', Component: TableroTv },
+          { path: '/iniciar-sesion', Component: IniciarSesion },
+          { path: '/registro', Component: Registro },
+          { path: '/recuperar-clave', Component: RecuperarClave },
+          { path: RUTA_VERIFICAR_CORREO, Component: VerificarCorreo },
+        ],
+      },
+      {
+        Component: SoloPerfilIncompleto,
+        children: [{ path: RUTA_COMPLETAR_PERFIL, Component: CompletarPerfil }],
+      },
+      {
+        Component: SoloTerminosPendientes,
+        children: [{ path: RUTA_ACEPTAR_TERMINOS, Component: AceptarTerminos }],
+      },
+      {
+        Component: SoloSinPropietario,
+        children: [{ path: '/sin-acceso', Component: SinAcceso }],
+      },
+      {
+        Component: ConSesion,
+        children: [
+          { path: '/registrar-barberia', Component: RegistrarBarberia },
+          { path: '/transferencias', Component: TransferenciasRecibidas },
+          { path: '/cuenta', Component: Cuenta },
+        ],
+      },
+      {
+        Component: SoloPropietario,
+        children: [
+          { path: '/elegir-barberia', Component: ElegirBarberia },
           {
-            Component: MarcoPanel,
+            Component: ConBarberiaActiva,
             children: [
-              { path: '/resumen', Component: Resumen },
+              { path: '/', element: createElement(Navigate, { to: '/resumen', replace: true }) },
+              // D-82: Tablero para TV a pantalla completa, siempre oscuro, fuera de MarcoPanel.
+              { path: '/tablero', Component: TableroTv },
               {
-                path: '/devoluciones',
-                Component: Devoluciones,
-                handle: migas(textos.devoluciones.titulo),
-              },
-              {
-                path: '/notificaciones',
-                Component: Notificaciones,
-                handle: migas(m.notificaciones),
-              },
-              {
-                path: '/agenda',
-                Component: Agenda,
+                Component: MarcoPanel,
                 children: [
                   {
-                    path: 'citas/:id',
-                    Component: CitaPanel,
-                    children: [{ path: 'reasignar' }, { path: 'cambiar-servicio' }],
+                    ErrorBoundary: ErrorRutaPanel,
+                    children: [
+                      { path: '/resumen', Component: Resumen },
+                      {
+                        path: '/devoluciones',
+                        Component: Devoluciones,
+                        handle: migas(textos.devoluciones.titulo),
+                      },
+                      {
+                        path: '/notificaciones',
+                        Component: Notificaciones,
+                        handle: migas(m.notificaciones),
+                      },
+                      {
+                        path: '/agenda',
+                        Component: Agenda,
+                        children: [
+                          {
+                            path: 'citas/:id',
+                            Component: CitaPanel,
+                            children: [{ path: 'reasignar' }, { path: 'cambiar-servicio' }],
+                          },
+                        ],
+                      },
+                      {
+                        path: '/agenda/citas/nueva',
+                        Component: RegistrarCita,
+                        handle: migas(m.agenda, '/agenda', textos.agenda.registrar),
+                      },
+                      { path: '/configurar', Component: Configurar },
+                      { path: '/barberia', Component: GestionDatos, handle: migas(m.barberia) },
+                      {
+                        path: '/barberia/propiedad',
+                        Component: BarberiaPropiedad,
+                        handle: migas(m.barberia, '/barberia', textos.propiedad.titulo),
+                      },
+                      {
+                        path: '/servicios',
+                        Component: GestionServicios,
+                        handle: migas(m.servicios),
+                      },
+                      {
+                        path: '/servicios/nuevo',
+                        Component: GestionServicioNuevo,
+                        handle: migas(m.servicios, '/servicios', textos.migas.nuevo),
+                      },
+                      {
+                        path: '/servicios/:servicioId',
+                        Component: GestionServicioEditar,
+                        handle: migas(m.servicios, '/servicios', textos.migas.editar),
+                      },
+                      { path: '/horarios', Component: Horarios, handle: migas(m.horarios) },
+                      {
+                        path: '/horarios/cierres',
+                        Component: Cierres,
+                        handle: migas(m.horarios, '/horarios', textos.cierres.titulo),
+                      },
+                      {
+                        path: '/horarios/cierres/nuevo',
+                        Component: CierresNuevo,
+                        handle: migas(m.horarios, '/horarios', textos.cierres.migaAgregar),
+                      },
+                      {
+                        // D-80: editar un bloqueo (llega en el estado de la navegación desde la lista).
+                        path: '/horarios/cierres/:bloqueoId/editar',
+                        Component: CierresNuevo,
+                        handle: migas(m.horarios, '/horarios', textos.cierres.tituloEditar),
+                      },
+                      { path: '/equipo', Component: GestionPersonal, handle: migas(m.equipo) },
+                      {
+                        path: '/equipo/invitar',
+                        Component: GestionPersonalInvitar,
+                        handle: migas(m.equipo, '/equipo', textos.migas.invitar),
+                      },
+                      {
+                        path: '/equipo/:membresiaId',
+                        Component: GestionPersonalDetalle,
+                        handle: migas(m.equipo, '/equipo', textos.migas.detalle),
+                      },
+                      {
+                        path: '/equipo/:membresiaId/citas',
+                        Component: GestionPersonalCitas,
+                        handle: migas(m.equipo, '/equipo', textos.migas.citas),
+                      },
+                      {
+                        path: '/equipo/:membresiaId/horarios/:dia',
+                        Component: RedireccionHorarioBarbero,
+                      },
+                      {
+                        path: '/estadisticas',
+                        Component: EstadisticasPantalla,
+                        handle: migas(m.estadisticas),
+                      },
+                      { path: '/resenas', Component: GestionResenas, handle: migas(m.resenas) },
+                      {
+                        path: '/clientes-inactivos',
+                        Component: ClientesInactivos,
+                        handle: migas(m.clientesInactivos),
+                      },
+                      {
+                        path: '/clientes/:clave',
+                        Component: FichaCliente,
+                        handle: migas(
+                          m.clientes,
+                          '/clientes-inactivos',
+                          textos.fichaCliente.titulo,
+                        ),
+                      },
+                      {
+                        path: '/suscripcion',
+                        Component: Suscripcion,
+                        handle: migas(textos.suscripcion.titulo),
+                      },
+                      { path: '/reglas', Component: Reglas, handle: migas(m.reglas) },
+                      { path: '/perfil', Component: EditarPerfil, handle: migas(m.perfil) },
+                      {
+                        path: '/perfil/redes',
+                        Component: EditarRedesPropietario,
+                        handle: migas(m.perfil, '/perfil', textosRedesSociales.titulo),
+                      },
+                      { path: '*', Component: NoEncontrada },
+                    ],
                   },
                 ],
               },
-              {
-                path: '/agenda/citas/nueva',
-                Component: RegistrarCita,
-                handle: migas(m.agenda, '/agenda', textos.agenda.registrar),
-              },
-              { path: '/configurar', Component: Configurar },
-              { path: '/barberia', Component: GestionDatos, handle: migas(m.barberia) },
-              {
-                path: '/barberia/propiedad',
-                Component: BarberiaPropiedad,
-                handle: migas(m.barberia, '/barberia', textos.propiedad.titulo),
-              },
-              { path: '/servicios', Component: GestionServicios, handle: migas(m.servicios) },
-              {
-                path: '/servicios/nuevo',
-                Component: GestionServicioNuevo,
-                handle: migas(m.servicios, '/servicios', textos.migas.nuevo),
-              },
-              {
-                path: '/servicios/:servicioId',
-                Component: GestionServicioEditar,
-                handle: migas(m.servicios, '/servicios', textos.migas.editar),
-              },
-              { path: '/horarios', Component: Horarios, handle: migas(m.horarios) },
-              {
-                path: '/horarios/cierres',
-                Component: Cierres,
-                handle: migas(m.horarios, '/horarios', textos.cierres.titulo),
-              },
-              {
-                path: '/horarios/cierres/nuevo',
-                Component: CierresNuevo,
-                handle: migas(m.horarios, '/horarios', textos.cierres.migaAgregar),
-              },
-              {
-                // D-80: editar un bloqueo (llega en el estado de la navegación desde la lista).
-                path: '/horarios/cierres/:bloqueoId/editar',
-                Component: CierresNuevo,
-                handle: migas(m.horarios, '/horarios', textos.cierres.tituloEditar),
-              },
-              { path: '/equipo', Component: GestionPersonal, handle: migas(m.equipo) },
-              {
-                path: '/equipo/invitar',
-                Component: GestionPersonalInvitar,
-                handle: migas(m.equipo, '/equipo', textos.migas.invitar),
-              },
-              {
-                path: '/equipo/:membresiaId',
-                Component: GestionPersonalDetalle,
-                handle: migas(m.equipo, '/equipo', textos.migas.detalle),
-              },
-              {
-                path: '/equipo/:membresiaId/citas',
-                Component: GestionPersonalCitas,
-                handle: migas(m.equipo, '/equipo', textos.migas.citas),
-              },
-              {
-                path: '/equipo/:membresiaId/horarios/:dia',
-                Component: RedireccionHorarioBarbero,
-              },
-              {
-                path: '/estadisticas',
-                Component: EstadisticasPantalla,
-                handle: migas(m.estadisticas),
-              },
-              { path: '/resenas', Component: GestionResenas, handle: migas(m.resenas) },
-              {
-                path: '/clientes-inactivos',
-                Component: ClientesInactivos,
-                handle: migas(m.clientesInactivos),
-              },
-              {
-                path: '/clientes/:clave',
-                Component: FichaCliente,
-                handle: migas(m.clientes, '/clientes-inactivos', textos.fichaCliente.titulo),
-              },
-              {
-                path: '/suscripcion',
-                Component: Suscripcion,
-                handle: migas(textos.suscripcion.titulo),
-              },
-              { path: '/reglas', Component: Reglas, handle: migas(m.reglas) },
-              { path: '/perfil', Component: EditarPerfil, handle: migas(m.perfil) },
-              {
-                path: '/perfil/redes',
-                Component: EditarRedesPropietario,
-                handle: migas(m.perfil, '/perfil', textosRedesSociales.titulo),
-              },
-              { path: '*', Component: NoEncontrada },
             ],
           },
         ],

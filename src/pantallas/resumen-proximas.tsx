@@ -138,14 +138,16 @@ export function BloqueProximasResumen({
       data-testid="bloque-proximas"
       className={cn('grid min-w-0 content-start gap-2', className)}
     >
-      <h2
-        id="titulo-proximas"
-        ref={refTitulo}
-        tabIndex={-1}
-        className={cn(tipografia.subtitulo, 'text-tinta outline-none')}
-      >
-        {r.proximas}
-      </h2>
+      <div className="flex min-h-9 items-center">
+        <h2
+          id="titulo-proximas"
+          ref={refTitulo}
+          tabIndex={-1}
+          className={cn(tipografia.subtitulo, 'text-tinta outline-none')}
+        >
+          {r.proximas}
+        </h2>
+      </div>
 
       <Card className="gap-0 overflow-hidden py-0">
         {citasHoySinCanceladas === 0 ? (

@@ -71,7 +71,9 @@ export function rangoLista(fecha: string): { desde: string; hasta: string } {
 
 // Fechas de calendario puras (sin zona): el formato es solo de presentación.
 export function etiquetaFecha(fecha: string, vista: VistaAgenda): string {
+  if (!fecha) return '';
   const base = DateTime.fromISO(fecha, { zone: 'UTC' }).setLocale('es');
+  if (!base.isValid) return '';
   if (vista === 'LISTA') return base.toFormat('LLLL yyyy');
   if (vista === 'DIA') return base.toFormat('ccc d LLL yyyy');
   const { desde, hasta } = rangoSemana(fecha, 'UTC');

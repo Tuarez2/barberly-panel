@@ -335,9 +335,12 @@ describe('Agenda, vista Lista (ADM-08)', () => {
     );
   });
 
-  it('sin resultados muestra el estado vacío', async () => {
+  it('sin resultados muestra el estado vacío y el contenedor evita desborde horizontal', async () => {
     abrir(`/agenda?vista=lista&fecha=${FECHA}`, respuestaDia(), lista([]));
     expect(await screen.findByText('No hay citas con estos filtros')).toBeInTheDocument();
+    const contenedor = screen.getByTestId('agenda-lista');
+    expect(contenedor.className).toContain('min-w-0');
+    expect(contenedor.className).toContain('grid-cols-[minmax(0,1fr)]');
   });
 });
 
@@ -512,4 +515,83 @@ describe('Agenda, cabecera y URL', () => {
       vi.useRealTimers();
     }
   });
+
+  it.each([
+    { vista: 'dia', query: 'vista=dia', testIdVista: 'agenda-dia', etiqueta: '5 dic 2026' },
+    {
+      vista: 'semana',
+      query: 'vista=semana',
+      testIdVista: 'agenda-semana',
+      etiqueta: '30 nov – 6 dic 2026',
+    },
+    {
+      vista: 'lista',
+      query: 'vista=lista',
+      testIdVista: 'agenda-lista',
+      etiqueta: 'diciembre 2026',
+    },
+    {
+      vista: 'dia (fecha inválida)',
+      query: 'vista=dia&fecha=invalida',
+      testIdVista: 'agenda-dia',
+      etiqueta: '5 dic 2026',
+    },
+    {
+      vista: 'semana (fecha inexistente)',
+      query: 'vista=semana&fecha=2026-02-30',
+      testIdVista: 'agenda-semana',
+      etiqueta: '30 nov – 6 dic 2026',
+    },
+    {
+      vista: 'lista (fecha inválida)',
+      query: 'vista=lista&fecha=no-es-fecha',
+      testIdVista: 'agenda-lista',
+      etiqueta: 'diciembre 2026',
+    },
+  ])(
+    'D-156: $vista sin fecha válida no falla mientras carga la barbería y muestra NavegacionFecha al resolver',
+    async ({ query, testIdVista, etiqueta }) => {
+      let resolverBarberia: (r: Response) => void = () => undefined;
+      const api = conSesionGuardada(propietario);
+      api.responder(
+        `GET /barberias/${ID}`,
+        () =>
+          new Promise<Response>((resolve) => {
+            resolverBarberia = resolve;
+          }),
+      );
+      api.responder(`GET /barberias/${ID}/personal`, () =>
+        json({ datos: personal, meta: { pagina: 1, limite: 50, total: personal.length } }),
+      );
+      api.responder(`GET /barberias/${ID}/agenda`, () =>
+        json({
+          datos: {
+            desde: '2026-11-30',
+            hasta: '2026-12-06',
+            dias: [dia(FECHA, [citaManana])],
+          },
+        }),
+      );
+      api.responder(`GET /barberias/${ID}/citas`, () =>
+        json({ datos: [], meta: { pagina: 1, limite: 20, total: 0 } }),
+      );
+
+      renderizarPanel(`/agenda?${query}`);
+
+      // Antes de cargar la zona horaria: no falla, reserva el hueco con el esqueleto y no monta NavegacionFecha.
+      expect(await screen.findByTestId('esqueleto-navegacion-fecha')).toBeInTheDocument();
+      expect(screen.queryByTestId('etiqueta-fecha')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('pantalla-error-ruta')).not.toBeInTheDocument();
+
+      // Al cargar la barbería: aparece la navegación con la fecha de hoy y renderiza la vista.
+      resolverBarberia(
+        json({
+          datos: { id: ID, zonaHoraria: 'America/Guayaquil', publicada: true, horarios: [] },
+        }),
+      );
+      expect(await screen.findByTestId('etiqueta-fecha')).toHaveTextContent(etiqueta);
+      expect(screen.queryByTestId('esqueleto-navegacion-fecha')).not.toBeInTheDocument();
+      expect(await screen.findByTestId(testIdVista)).toBeInTheDocument();
+    },
+  );
 });

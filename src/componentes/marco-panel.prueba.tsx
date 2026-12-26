@@ -74,7 +74,7 @@ describe('Redirecciones y 404 (PNL-01)', () => {
     expect(await screen.findByText('No encontramos esta página.')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /Notificaciones/ })).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Ir al Resumen' }));
-    await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
+    await screen.findByRole('heading', { name: 'Hola, Ana' });
     expect(rutaActual(enrutador)).toBe('/resumen');
   });
 });
@@ -376,7 +376,7 @@ describe('Pestañas, portal de acciones, título del navegador y bloqueo sin gua
     api.responder(`GET /barberias/${ID}/servicios`, () => json({ datos: [] }));
     const { enrutador, unmount } = renderizarPanel('/resumen');
 
-    await screen.findByRole('heading', { level: 1, name: 'Hola, Ana Pérez' });
+    await screen.findByRole('heading', { level: 1, name: 'Hola, Ana' });
     // Resumen usa el nombre de la sección, no el saludo del h1.
     expect(document.title).toBe('Resumen · Barlis');
 

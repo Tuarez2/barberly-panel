@@ -137,7 +137,7 @@ describe('Aceptar terminos vigentes y guardia de rutas (D-53, RN-CTA-A)', () => 
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(screen.getByRole('button', { name: 'Aceptar y continuar' }));
 
-    expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeInTheDocument();
     expect(rutaActual(enrutador)).toBe('/resumen');
     expect(api.solicitudes('POST /usuarios/yo/aceptar-terminos')[0]?.cuerpo).toEqual({
       version: VERSION_TERMINOS_VIGENTE,
@@ -201,7 +201,7 @@ describe('Completa tu perfil con terminos pendientes: orden estricto de llamadas
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
 
-    expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeInTheDocument();
     expect(rutaActual(enrutador)).toBe('/resumen');
 
     const indiceAceptar = api.orden.indexOf('POST /usuarios/yo/aceptar-terminos');

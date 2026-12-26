@@ -19,7 +19,7 @@ import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { cn } from '@/utilidades/cn';
 
-import { aCentavos, centavosADecimal } from './resumen-metricas';
+import { aCentavos, centavosADecimal, contarCitasDelDia } from './resumen-metricas';
 
 const s = textos.resumen.semana;
 const DIAS_CORTOS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'] as const;
@@ -114,11 +114,20 @@ export function GraficoSemanalResumen({ barberiaId, resumen, className }: Props)
   const serie = resumen.serieSemanal;
   if (!serie || serie.length === 0) return null;
 
-  const cobradoHoy =
-    (aCentavos(resumen.dinero.anticiposCobrados) + aCentavos(resumen.dinero.cobradoEnLocal)) / 100;
-  const esperadoHoy = aCentavos(resumen.dinero.esperado) / 100;
+  const cobradoHoyCentavos =
+    aCentavos(resumen.dinero.anticiposCobrados) + aCentavos(resumen.dinero.cobradoEnLocal);
+  const esperadoHoyCentavos = aCentavos(resumen.dinero.esperado);
+  const cobradoHoy = cobradoHoyCentavos / 100;
+  const esperadoHoy = esperadoHoyCentavos / 100;
   const citasLlenasHoy = resumen.citas.completadas + resumen.citas.ausentes;
-  const citasTotalHoy = citasLlenasHoy + resumen.citas.porAtender;
+  const citasTotalHoy = contarCitasDelDia(resumen.citas);
+  const detalleHoy =
+    modo === 'ingresos'
+      ? s.barraHoyIngresos(
+          formatearMontoFrase(cobradoHoyCentavos),
+          formatearMontoFrase(esperadoHoyCentavos),
+        )
+      : s.barraHoyCitas(citasLlenasHoy, citasTotalHoy);
 
   const puntos = serie.map((punto) => {
     const esHoy = punto.fecha === resumen.fecha;
@@ -145,16 +154,19 @@ export function GraficoSemanalResumen({ barberiaId, resumen, className }: Props)
       aria-labelledby="titulo-semana"
       className={cn('grid min-w-0 content-start gap-2', className)}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <h2 id="titulo-semana" className={cn(tipografia.subtitulo, 'text-tinta')}>
           {s.titulo}
         </h2>
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          data-testid="controles-semana"
+          className="flex w-full flex-nowrap items-center justify-between gap-2 sm:w-auto"
+        >
           <div
             role="group"
             aria-label={s.titulo}
             data-testid="selector-modo-semana"
-            className="relative grid grid-cols-2 rounded-boton border border-borde bg-fondo p-0.5"
+            className="relative grid shrink-0 grid-cols-2 rounded-boton border border-borde bg-fondo p-0.5"
           >
             <span
               aria-hidden="true"
@@ -169,7 +181,7 @@ export function GraficoSemanalResumen({ barberiaId, resumen, className }: Props)
               onClick={() => setModo('ingresos')}
               className={cn(
                 tipografia.textoChico,
-                'relative z-10 min-h-9 cursor-pointer rounded-chico px-3 font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-tinta focus-visible:ring-inset',
+                'relative z-10 min-h-9 cursor-pointer rounded-chico px-2.5 font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-tinta focus-visible:ring-inset sm:px-3',
                 modo === 'ingresos' ? 'text-tinta' : 'text-texto-secundario hover:text-tinta',
               )}
             >
@@ -182,14 +194,19 @@ export function GraficoSemanalResumen({ barberiaId, resumen, className }: Props)
               onClick={() => setModo('citas')}
               className={cn(
                 tipografia.textoChico,
-                'relative z-10 min-h-9 cursor-pointer rounded-chico px-3 font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-tinta focus-visible:ring-inset',
+                'relative z-10 min-h-9 cursor-pointer rounded-chico px-2.5 font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-tinta focus-visible:ring-inset sm:px-3',
                 modo === 'citas' ? 'text-tinta' : 'text-texto-secundario hover:text-tinta',
               )}
             >
               {s.citas}
             </button>
           </div>
-          <Button asChild variant="ghost" size="sm" className="text-tinta">
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="shrink-0 px-2 whitespace-nowrap text-tinta"
+          >
             <Link to="/estadisticas">{s.verEstadisticas}</Link>
           </Button>
         </div>
@@ -227,7 +244,11 @@ export function GraficoSemanalResumen({ barberiaId, resumen, className }: Props)
               const yLlena = margenArriba + altoUtil - alturaLlena;
               const etiqueta = esHoy ? s.hoy : etiquetaDiaCorto(punto.fecha);
               const textoValor =
-                total > 0 ? (modo === 'ingresos' ? `$${Math.round(total)}` : String(total)) : '';
+                total > 0
+                  ? modo === 'ingresos'
+                    ? `$${Math.round(esHoy ? lleno : total)}`
+                    : String(esHoy ? lleno : total)
+                  : '';
 
               return (
                 <svg
@@ -236,9 +257,16 @@ export function GraficoSemanalResumen({ barberiaId, resumen, className }: Props)
                   y={0}
                   width={`${anchoColumnaPct}%`}
                   height={alto}
+                  role={esHoy ? 'img' : undefined}
+                  aria-label={esHoy ? `${s.hoy}: ${detalleHoy}` : undefined}
+                  data-testid={esHoy ? 'columna-hoy' : undefined}
                   className="overflow-visible"
                 >
-                  <title>{`${etiqueta} (${punto.fecha}): $${punto.ingresos} · ${punto.citas} citas`}</title>
+                  <title>
+                    {esHoy
+                      ? detalleHoy
+                      : `${etiqueta} (${punto.fecha}): $${punto.ingresos} · ${punto.citas} citas`}
+                  </title>
                   {esHoy ? (
                     <>
                       {/* Parte hueca hasta lo esperado/porAtender hoy */}
@@ -300,6 +328,7 @@ export function GraficoSemanalResumen({ barberiaId, resumen, className }: Props)
                       textAnchor="middle"
                       fontSize="11"
                       fill="var(--color-texto-secundario)"
+                      data-testid={esHoy ? 'etiqueta-valor-hoy' : undefined}
                     >
                       {textoValor}
                     </text>

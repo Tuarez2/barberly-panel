@@ -398,3 +398,67 @@ describe('T10.141: edición multi-día, medianoche, BLOQUEO_REPETIDO y aprobaci�
     );
   });
 });
+
+describe('D-156: aprobar y rechazar en Cierres cuando la recarga ya no devuelve el bloqueo', () => {
+  const PENDIENTE_2_ID = '6f1c2a40-0000-4000-8000-000000000a08';
+  const PENDIENTE_2 = {
+    ...PENDIENTE,
+    id: PENDIENTE_2_ID,
+    iniciaEn: '2026-12-16T20:00:00.000Z',
+    terminaEn: '2026-12-16T21:00:00.000Z',
+    motivo: 'Trámite',
+  };
+
+  it('al aprobar: muestra check, aviso, pliega la fila y mueve el foco al siguiente bloqueo aunque la recarga ya devolvió la lista sin él', async () => {
+    const api = conPendientes([PENDIENTE, PENDIENTE_2], [PENDIENTE_2]);
+    api.responder(APROBAR, () => json({ datos: { ...PENDIENTE, estado: 'APROBADO' } }));
+    renderizarPanel('/horarios/cierres');
+
+    const lista = await screen.findByRole('list', { name: 'Bloqueos por aprobar' });
+    const fila1 = lista.querySelector<HTMLElement>(`[data-bloqueo-id="${PENDIENTE_ID}"]`)!;
+    fireEvent.click(within(fila1).getByRole('button', { name: /^Aprobar el bloqueo del/ }));
+
+    expect(await within(fila1).findByTestId('check-bloqueo-resuelto')).toBeInTheDocument();
+    expect(await screen.findByText('Aprobamos el bloqueo.')).toBeInTheDocument();
+    await waitFor(() => expect(api.solicitudes(GET_PENDIENTES).length).toBeGreaterThanOrEqual(2));
+
+    // La fila se mantiene montada hasta plegarse aunque el servidor ya devolvió [PENDIENTE_2].
+    await waitFor(() => expect(fila1).toHaveAttribute('data-plegando', 'true'), { timeout: 1000 });
+    await waitFor(
+      () => expect(lista.querySelector(`[data-bloqueo-id="${PENDIENTE_ID}"]`)).toBeNull(),
+      { timeout: 1500 },
+    );
+
+    const fila2 = lista.querySelector<HTMLElement>(`[data-bloqueo-id="${PENDIENTE_2_ID}"]`)!;
+    const botonSiguiente = within(fila2).getByRole('button', { name: /^Aprobar el bloqueo del/ });
+    expect(document.activeElement).toBe(botonSiguiente);
+  });
+
+  it('al rechazar: muestra check, aviso, pliega la fila y mueve el foco al siguiente bloqueo aunque la recarga ya devolvió la lista sin él', async () => {
+    const api = conPendientes([PENDIENTE, PENDIENTE_2], [PENDIENTE_2]);
+    api.responder(RECHAZAR, () => new Response(null, { status: 204 }));
+    renderizarPanel('/horarios/cierres');
+
+    const lista = await screen.findByRole('list', { name: 'Bloqueos por aprobar' });
+    const fila1 = lista.querySelector<HTMLElement>(`[data-bloqueo-id="${PENDIENTE_ID}"]`)!;
+    fireEvent.click(within(fila1).getByRole('button', { name: /^Rechazar el bloqueo del/ }));
+    const dialogo = await screen.findByRole('alertdialog');
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Rechazar bloqueo' }));
+
+    expect(await within(fila1).findByTestId('check-bloqueo-resuelto')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Rechazamos el bloqueo y le avisamos al barbero.'),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(api.solicitudes(GET_PENDIENTES).length).toBeGreaterThanOrEqual(2));
+
+    await waitFor(() => expect(fila1).toHaveAttribute('data-plegando', 'true'), { timeout: 1000 });
+    await waitFor(
+      () => expect(lista.querySelector(`[data-bloqueo-id="${PENDIENTE_ID}"]`)).toBeNull(),
+      { timeout: 1500 },
+    );
+
+    const fila2 = lista.querySelector<HTMLElement>(`[data-bloqueo-id="${PENDIENTE_2_ID}"]`)!;
+    const botonSiguiente = within(fila2).getByRole('button', { name: /^Aprobar el bloqueo del/ });
+    expect(document.activeElement).toBe(botonSiguiente);
+  });
+});

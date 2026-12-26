@@ -39,6 +39,10 @@ export function formatearDuracionMinutos(minutos: number): string {
   return `${horas} h ${resto} min`;
 }
 
+export function contarCitasDelDia(citas: ResumenDia['citas']): number {
+  return citas.completadas + citas.ausentes + citas.porAtender;
+}
+
 interface Props {
   resumen: ResumenDia;
   className?: string;
@@ -46,7 +50,7 @@ interface Props {
 
 export function TarjetasMetricasResumen({ resumen, className }: Props) {
   const { citas, dinero, ocupacion, ocupacionMinutos } = resumen;
-  const totalSinCanceladas = Math.max(0, citas.total - citas.canceladas);
+  const citasDeHoy = contarCitasDelDia(citas);
   const quedan = Math.max(0, citas.porAtender - citas.porCerrar);
 
   const cobradoHoy = centavosADecimal(
@@ -56,11 +60,14 @@ export function TarjetasMetricasResumen({ resumen, className }: Props) {
   return (
     <div
       data-testid="tarjetas-resumen"
-      className={cn('grid min-w-0 grid-cols-1 gap-4 md:grid-cols-3', className)}
+      className={cn(
+        'grid min-w-0 grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)]',
+        className,
+      )}
     >
       {/* 1. Citas de hoy */}
       <Card data-testid="metrica-citas" className="h-full gap-2 py-4">
-        <CardContent className="flex h-full flex-col gap-2">
+        <CardContent className="flex h-full flex-col gap-1.5 px-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className={cn(tipografia.textoChico, 'font-medium text-texto-secundario')}>
               {m.citas}
@@ -71,8 +78,8 @@ export function TarjetasMetricasResumen({ resumen, className }: Props) {
               className="size-4 shrink-0 text-texto-secundario"
             />
           </div>
-          <p className={cn(tipografia.cifra, 'text-tinta')}>{totalSinCanceladas}</p>
-          <div className="mt-auto grid gap-1 pt-1">
+          <p className={cn(tipografia.cifra, 'text-tinta')}>{citasDeHoy}</p>
+          <div className="grid gap-1">
             <p className={cn(tipografia.textoChico, 'text-texto-secundario tabular-nums')}>
               {m.atendidasYQuedan(citas.completadas, quedan)}
             </p>
@@ -97,7 +104,7 @@ export function TarjetasMetricasResumen({ resumen, className }: Props) {
 
       {/* 2. Dinero de hoy */}
       <Card data-testid="metrica-dinero" className="h-full gap-2 py-4">
-        <CardContent className="flex h-full flex-col gap-2">
+        <CardContent className="flex h-full flex-col gap-2 px-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className={cn(tipografia.textoChico, 'font-medium text-texto-secundario')}>
               {m.dinero}
@@ -114,22 +121,39 @@ export function TarjetasMetricasResumen({ resumen, className }: Props) {
               {m.deEsperados(dinero.esperado)}
             </p>
           </div>
-          <dl className="mt-auto grid gap-1 border-t border-borde pt-2 text-texto-secundario">
+          <dl className="grid gap-1 border-t border-borde pt-2 text-texto-secundario">
             <div className="flex items-center justify-between gap-2">
-              <dt className={tipografia.textoChico}>{m.anticiposCobrados}</dt>
-              <dd className={cn(tipografia.textoChico, 'font-medium text-tinta tabular-nums')}>
+              <dt className={cn(tipografia.textoChico, 'whitespace-nowrap')}>
+                {m.anticiposCobrados}
+              </dt>
+              <dd
+                className={cn(
+                  tipografia.textoChico,
+                  'shrink-0 font-medium text-tinta tabular-nums',
+                )}
+              >
                 ${dinero.anticiposCobrados}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <dt className={tipografia.textoChico}>{m.cobradoEnLocal}</dt>
-              <dd className={cn(tipografia.textoChico, 'font-medium text-tinta tabular-nums')}>
+              <dt className={cn(tipografia.textoChico, 'whitespace-nowrap')}>{m.cobradoEnLocal}</dt>
+              <dd
+                className={cn(
+                  tipografia.textoChico,
+                  'shrink-0 font-medium text-tinta tabular-nums',
+                )}
+              >
                 ${dinero.cobradoEnLocal}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <dt className={tipografia.textoChico}>{m.porCobrar}</dt>
-              <dd className={cn(tipografia.textoChico, 'font-medium text-tinta tabular-nums')}>
+              <dt className={cn(tipografia.textoChico, 'whitespace-nowrap')}>{m.porCobrar}</dt>
+              <dd
+                className={cn(
+                  tipografia.textoChico,
+                  'shrink-0 font-medium text-tinta tabular-nums',
+                )}
+              >
                 ${dinero.porCobrar}
               </dd>
             </div>
@@ -142,7 +166,7 @@ export function TarjetasMetricasResumen({ resumen, className }: Props) {
 
       {/* 3. Ocupación */}
       <Card data-testid="metrica-ocupacion" className="h-full gap-2 py-4">
-        <CardContent className="flex h-full flex-col gap-2">
+        <CardContent className="flex h-full flex-col gap-1.5 px-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className={cn(tipografia.textoChico, 'font-medium text-texto-secundario')}>
               {m.ocupacion}
@@ -160,12 +184,7 @@ export function TarjetasMetricasResumen({ resumen, className }: Props) {
           ) : (
             <>
               <p className={cn(tipografia.cifra, 'text-tinta')}>{ocupacion} %</p>
-              <p
-                className={cn(
-                  tipografia.textoChico,
-                  'mt-auto pt-1 text-texto-secundario tabular-nums',
-                )}
-              >
+              <p className={cn(tipografia.textoChico, 'text-texto-secundario tabular-nums')}>
                 {m.deLaborables(
                   formatearDuracionMinutos(ocupacionMinutos.reservados),
                   formatearDuracionMinutos(ocupacionMinutos.laborables),

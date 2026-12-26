@@ -139,7 +139,7 @@ export function BloqueTeNecesita({
       data-testid="bloque-te-necesita"
       className={cn('grid min-w-0 content-start gap-2', className)}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
         <h2
           id="titulo-te-necesita"
           ref={refTitulo}

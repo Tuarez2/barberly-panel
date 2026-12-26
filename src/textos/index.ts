@@ -449,6 +449,10 @@ export const textos = {
       leyendaEsperado: 'Esperado hoy',
       leyendaAtendidas: 'Atendidas',
       leyendaPorAtender: 'Por atender hoy',
+      barraHoyIngresos: (cobrado: string, esperado: string) =>
+        `Cobrado ${cobrado} · esperado ${esperado}`,
+      barraHoyCitas: (atendidas: number, esperadas: number) =>
+        `Atendidas ${atendidas} · esperadas ${esperadas}`,
       fraseIngresosMas: (actual: string, diff: string) =>
         `Llevas ${actual}, ${diff} más que la semana pasada a esta hora`,
       fraseIngresosMenos: (actual: string, diff: string) =>
@@ -836,6 +840,12 @@ export const textos = {
   noEncontrada: {
     texto: 'No encontramos esta página.',
     accion: 'Ir al Resumen',
+  },
+  errorRuta: {
+    titulo: 'Algo salió mal',
+    descripcion: 'No pudimos mostrar esta pantalla. Intenta de nuevo o vuelve al Resumen.',
+    reintentar: 'Reintentar',
+    irAlResumen: 'Ir al Resumen',
   },
   gestion: {
     titulo: 'Gestión',

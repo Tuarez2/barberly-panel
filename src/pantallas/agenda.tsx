@@ -203,13 +203,21 @@ export function Agenda() {
             zonaHoraria={zona}
           />
         ) : null}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <NavegacionFecha
-            fecha={fecha}
-            vista={vista}
-            alMover={(sentido) => cambiar({ fecha: moverFecha(fecha, vista, sentido) })}
-            alIrAHoy={() => cambiar({ fecha: hoy })}
-          />
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-3">
+          {fecha ? (
+            <NavegacionFecha
+              fecha={fecha}
+              vista={vista}
+              alMover={(sentido) => cambiar({ fecha: moverFecha(fecha, vista, sentido) })}
+              alIrAHoy={() => cambiar({ fecha: hoy })}
+            />
+          ) : (
+            <Skeleton
+              aria-hidden="true"
+              data-testid="esqueleto-navegacion-fecha"
+              className="h-11 w-64 max-w-full"
+            />
+          )}
           <BotonFiltros
             barberos={barberos}
             barberoId={barberoId}

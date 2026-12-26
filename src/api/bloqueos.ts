@@ -219,7 +219,11 @@ export function useAprobarBloqueo(barberiaId: string) {
   const cliente = useQueryClient();
   return useMutation({
     mutationFn: (bloqueoId: string) => aprobarBloqueo(barberiaId, bloqueoId),
-    onSuccess: () => invalidarBloqueos(cliente, barberiaId),
+    onSuccess: () => {
+      // No devolver la promesa: permite que el onSuccess local de FilaPendiente inicie check y
+      // pliegue antes de que el refetch retire el bloqueo de la caché.
+      void invalidarBloqueos(cliente, barberiaId);
+    },
   });
 }
 
@@ -227,6 +231,8 @@ export function useRechazarBloqueo(barberiaId: string) {
   const cliente = useQueryClient();
   return useMutation({
     mutationFn: (bloqueoId: string) => rechazarBloqueo(barberiaId, bloqueoId),
-    onSuccess: () => invalidarBloqueos(cliente, barberiaId),
+    onSuccess: () => {
+      void invalidarBloqueos(cliente, barberiaId);
+    },
   });
 }
