@@ -12,6 +12,8 @@ const alertVariants = cva(
       variant: {
         default: 'border-borde bg-superficie text-tinta',
         destructive: 'border-error/40 bg-superficie text-error',
+        success: 'border-exito/40 bg-superficie text-exito',
+        warning: 'border-aviso/40 bg-superficie text-aviso',
       },
     },
     defaultVariants: {

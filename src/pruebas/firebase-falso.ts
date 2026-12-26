@@ -11,6 +11,7 @@ export class ErrorFirebaseFalso extends Error {
 }
 
 export interface UsuarioFalso {
+  uid: string;
   email: string;
   emailVerified: boolean;
   displayName: string | null;
@@ -21,14 +22,23 @@ export interface UsuarioFalso {
 
 // tokens: lo que devuelve getIdToken en cada llamada (el ultimo se repite).
 export function crearUsuarioFalso({
+  uid = 'uid-firebase-1',
   correo = 'ana@correo.com',
   tokens = ['id-token-firebase'],
   proveedores = ['password'],
-}: { correo?: string; tokens?: string[]; proveedores?: string[] } = {}): UsuarioFalso {
+  emailVerified = true,
+}: {
+  uid?: string;
+  correo?: string;
+  tokens?: string[];
+  proveedores?: string[];
+  emailVerified?: boolean;
+} = {}): UsuarioFalso {
   const cola = [...tokens];
   return {
+    uid,
     email: correo,
-    emailVerified: true,
+    emailVerified,
     displayName: null,
     providerData: proveedores.map((providerId) => ({ providerId })),
     getIdToken: vi.fn(async () => (cola.length > 1 ? cola.shift()! : cola[0]!)),

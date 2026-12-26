@@ -1,11 +1,18 @@
 import { StrictMode } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import { crearClienteConsultas } from '@/api/cliente-consultas';
-import { conSesionGuardada, crearApiFalsa, errorApi, perfil } from '@/pruebas/api-falsa';
+import {
+  conSesionGuardada,
+  crearApiFalsa,
+  errorApi,
+  json,
+  perfil,
+  usuario,
+} from '@/pruebas/api-falsa';
 import {
   applyActionCode,
   confirmPasswordReset,
@@ -18,7 +25,9 @@ import {
 } from '@/pruebas/firebase-falso';
 import { renderizarPanel, rutaActual } from '@/pruebas/renderizar';
 import { rutas } from '@/rutas';
+import { almacenSesion } from '@/sesion/almacen-sesion';
 import { ProveedorSesion } from '@/sesion/proveedor-sesion';
+import { CANAL_VERIFICACION_CORREO } from '@/sesion/verificacion-correo';
 
 describe('Acciones de cuenta Firebase en /accion-cuenta (AUT-01, AUT-07, D-40, D-81)', () => {
   it('verifyEmail: aplica applyActionCode con la configuración fija, muestra el mensaje, limpia oobCode de la URL y no guarda ni registra nada', async () => {
@@ -33,8 +42,13 @@ describe('Acciones de cuenta Firebase en /accion-cuenta (AUT-01, AUT-07, D-40, D
     );
 
     expect(
-      await screen.findByText("Tu correo quedó verificado. Vuelve a la app y toca 'Ya verifiqué'."),
+      await screen.findByText(
+        'Vuelve a la pantalla donde creaste tu cuenta; entrarás automáticamente.',
+        {},
+        { timeout: 3_000 },
+      ),
     ).toBeInTheDocument();
+    expect(screen.getByText('Tu correo quedó verificado.')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Barlis' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ir a iniciar sesión' })).toHaveAttribute(
       'href',
@@ -81,9 +95,72 @@ describe('Acciones de cuenta Firebase en /accion-cuenta (AUT-01, AUT-07, D-40, D
     );
 
     expect(
-      await screen.findByText("Tu correo quedó verificado. Vuelve a la app y toca 'Ya verifiqué'."),
+      await screen.findByText(
+        'Vuelve a la pantalla donde creaste tu cuenta; entrarás automáticamente.',
+        {},
+        { timeout: 3_000 },
+      ),
     ).toBeInTheDocument();
     expect(applyActionCode).toHaveBeenCalledTimes(1);
+  });
+
+  it('D-151 (ajuste 2): con dos pestañas y origen registro, muestra "Continuar" que restaura sesión y lleva a /registrar-barberia sin pedir contraseña', async () => {
+    const api = crearApiFalsa();
+    api.responder('POST /autenticacion/panel/renovar', () =>
+      json({ datos: { tokenAcceso: 'acceso-restaurado' } }),
+    );
+    api.responder('GET /usuarios/yo', () =>
+      json({ datos: { ...perfil([]), telefono: null, perfilCompleto: false } }),
+    );
+
+    // Simula la pestaña original respondiendo en BroadcastChannel (solo valores fijos).
+    const recibidos: unknown[] = [];
+    const canalOriginal = new BroadcastChannel(CANAL_VERIFICACION_CORREO);
+    canalOriginal.onmessage = (evento) => {
+      recibidos.push(evento.data);
+      if ((evento.data as { tipo?: string })?.tipo === 'correo_verificado') {
+        // La pestaña original ya canjeó y dejó la cookie + indicio en localStorage.
+        almacenSesion.guardarMetodoAcceso(usuario.id, 'correo');
+        canalOriginal.postMessage({ tipo: 'sesion_lista', origen: 'registro' });
+      }
+    };
+
+    try {
+      const { enrutador } = renderizarPanel('/accion-cuenta?mode=verifyEmail&oobCode=OOB-2TABS');
+
+      const botonContinuar = await screen.findByRole('button', { name: 'Continuar' });
+      expect(screen.getByRole('heading', { name: 'Correo verificado' })).toBeInTheDocument();
+      expect(recibidos).toEqual([{ tipo: 'correo_verificado' }]);
+
+      fireEvent.click(botonContinuar);
+
+      await screen.findByRole('heading', { name: 'Registra tu barbería' });
+      expect(rutaActual(enrutador)).toBe('/registrar-barberia');
+      expect(api.solicitudes('POST /autenticacion/panel/renovar')).toHaveLength(1);
+    } finally {
+      canalOriginal.close();
+    }
+  });
+
+  it('D-151: sin BroadcastChannel (otro navegador) muestra el mensaje de respaldo de inmediato', async () => {
+    crearApiFalsa();
+    const original = globalThis.BroadcastChannel;
+    vi.stubGlobal('BroadcastChannel', undefined);
+    try {
+      renderizarPanel('/accion-cuenta?mode=verifyEmail&oobCode=OOB-NO-BC');
+
+      expect(
+        await screen.findByText(
+          'Vuelve a la pantalla donde creaste tu cuenta; entrarás automáticamente.',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Ir a iniciar sesión' })).toHaveAttribute(
+        'href',
+        '/iniciar-sesion',
+      );
+    } finally {
+      vi.stubGlobal('BroadcastChannel', original);
+    }
   });
 
   it.each([
@@ -320,7 +397,7 @@ describe('Acciones de cuenta Firebase en /accion-cuenta (AUT-01, AUT-07, D-40, D
     renderizarPanel('/accion-cuenta?mode=verifyAndChangeEmail&oobCode=OOB-CAMBIO-1');
 
     expect(
-      await screen.findByText('Tu correo quedó cambiado. Vuelve a la app y toca «Ya lo confirmé».'),
+      await screen.findByText('Tu correo quedó cambiado. Vuelve a Barlis y toca «Ya lo confirmé».'),
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Confirma tu correo nuevo' })).toBeInTheDocument();
     expect(applyActionCode).toHaveBeenCalledTimes(1);
@@ -336,7 +413,7 @@ describe('Acciones de cuenta Firebase en /accion-cuenta (AUT-01, AUT-07, D-40, D
 
       expect(
         await screen.findByText(
-          'Para pedir otro, en la app abre Editar perfil y toca «Cambiar» junto a tu correo.',
+          'Para pedir otro, abre Editar perfil en Barlis y toca «Cambiar» junto a tu correo.',
         ),
       ).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
@@ -380,9 +457,8 @@ describe('Acciones de cuenta Firebase en /accion-cuenta (AUT-01, AUT-07, D-40, D
 
     const { enrutador } = renderizarPanel('/accion-cuenta?mode=verifyEmail&oobCode=OOB-PUBLICA');
 
-    expect(
-      await screen.findByText("Tu correo quedó verificado. Vuelve a la app y toca 'Ya verifiqué'."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Tu correo quedó verificado.')).toBeInTheDocument();
     expect(rutaActual(enrutador)).toBe('/accion-cuenta');
+    await act(async () => undefined);
   });
 });

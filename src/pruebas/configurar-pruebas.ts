@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { firebaseFalso } from '@/pruebas/firebase-falso';
 import { almacenSesion } from '@/sesion/almacen-sesion';
 import { reiniciarEstadoInactividad } from '@/sesion/inactividad';
+import { reiniciarEstadoVerificacionPruebas } from '@/sesion/verificacion-correo';
 
 // D-40: ninguna prueba habla con Firebase; todas usan el falso.
 vi.mock('firebase/app', () => import('@/pruebas/firebase-falso'));
@@ -30,6 +31,7 @@ afterEach(() => {
   almacenSesion.limpiar();
   almacenSesion.limpiarCierrePendiente();
   reiniciarEstadoInactividad();
+  reiniciarEstadoVerificacionPruebas();
   localStorage.clear();
   sessionStorage.clear();
   firebaseFalso.reiniciar();

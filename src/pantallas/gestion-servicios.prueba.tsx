@@ -166,7 +166,7 @@ describe('Servicios (ADM-02, ADM-14, Hueco 3)', () => {
     const api = conSesionGuardada(perfilCon([membresia('BARBERO', 'Corte Fino', 1)]));
     const { enrutador } = renderizarPanel('/servicios/nuevo');
 
-    await screen.findByRole('heading', { name: 'Este panel es para propietarios' });
+    await screen.findByRole('heading', { name: '¿Cómo usas Barlis?' });
     expect(rutaActual(enrutador)).toBe('/sin-acceso');
     expect(api.solicitudes(GET_SERVICIOS)).toHaveLength(0);
   });

@@ -20,6 +20,7 @@ import { entrarConCorreo, entrarConGoogle } from '@/firebase/acceso';
 import { useAccesoFirebase } from '@/sesion/acceso-firebase';
 import { leerEstadoAcceso } from '@/sesion/estado-acceso';
 import { useSesion } from '@/sesion/proveedor-sesion';
+import { limpiarOrigenRegistro } from '@/sesion/verificacion-correo';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { codigoFirebase, mensajeDeAcceso } from '@/textos/errores';
@@ -61,6 +62,10 @@ export function IniciarSesion() {
   const codigoErrorCorreo = codigoFirebase(acceso.errorCorreoVisible);
   const credencialesIncorrectas =
     codigoErrorCorreo !== null && CREDENCIALES_INCORRECTAS.has(codigoErrorCorreo);
+
+  useEffect(() => {
+    limpiarOrigenRegistro();
+  }, []);
 
   useEffect(() => {
     if (sesionPerdida !== null) consumirSesionPerdida();

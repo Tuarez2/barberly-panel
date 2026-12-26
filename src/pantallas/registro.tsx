@@ -1,11 +1,11 @@
-// /registro (HU-AUT-01, AUT-01, D-40, D-53, E4D.BN D-147 T10.329; nodo 67:286, con errores
-// 67:324): crea la cuenta en Firebase (o entra con Google) y canjea el ID token. Con correo y
-// contraseña el correo nace sin verificar: la API responde CORREO_NO_VERIFICADO y se pasa a
-// "Verifica tu correo". El telefono se pide despues, en "Completa tu perfil".
+// /registro (HU-AUT-01, AUT-01, D-40, D-53, E4D.BN D-147 T10.329, E4D.BS D-151): crea la cuenta
+// en Firebase (o entra con Google) y canjea el ID token. Con correo y contraseña el correo nace sin
+// verificar: la API responde CORREO_NO_VERIFICADO y se pasa a "Verifica tu correo". Quien viene de
+// aquí sin barbería va directo a /registrar-barberia tras completar nombre/términos si faltan.
 import { Loader2, Lock, Mail, User } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { z } from 'zod';
 
 import { esquemaClave, esquemaCorreo, esquemaNombre, NOMBRE_MAXIMO } from '@/api/contrato';
@@ -13,6 +13,7 @@ import { AvisoError } from '@/componentes/aviso-error';
 import { CampoTexto } from '@/componentes/campo-texto';
 import { CasillaTerminos } from '@/componentes/casilla-terminos';
 import { MarcoAcceso } from '@/componentes/marco-acceso';
+import { PasosRegistro } from '@/componentes/pasos-registro';
 import { RequisitosClave } from '@/componentes/requisitos-clave';
 import { Button } from '@/componentes/ui/button';
 import { Form } from '@/componentes/ui/form';
@@ -36,66 +37,22 @@ const esquemaFormulario = z.object({
 type Entrada = z.input<typeof esquemaFormulario>;
 type Salida = z.output<typeof esquemaFormulario>;
 
-function PasosRegistro({ variante }: { variante: 'portada' | 'bajo-formulario' }) {
-  const t = textos.registro;
-  const sobreFoto = variante === 'portada';
-
-  return (
-    <section
-      className={cn(
-        'grid gap-4',
-        sobreFoto
-          ? 'max-w-md text-sobre-primario'
-          : 'rounded-tarjeta border border-borde bg-superficie p-5 text-tinta',
-      )}
-    >
-      <h2 className={cn(sobreFoto ? tipografia.titulo : tipografia.subtitulo)}>
-        {t.portadaTitulo}
-      </h2>
-      <ol className="grid gap-2.5">
-        {t.portadaPasos.map((paso, indice) => (
-          <li key={paso} className="flex items-start gap-3">
-            <span
-              aria-hidden="true"
-              className={cn(
-                tipografia.textoChico,
-                'grid size-6 shrink-0 place-items-center rounded-total border font-semibold tabular-nums',
-                sobreFoto
-                  ? 'border-sobre-primario/45 bg-velo/40 text-sobre-primario'
-                  : 'border-borde-secundario text-tinta',
-              )}
-            >
-              {indice + 1}
-            </span>
-            <span
-              className={cn(
-                sobreFoto ? tipografia.cuerpo : tipografia.textoChico,
-                sobreFoto ? 'text-sobre-primario' : 'text-tinta',
-              )}
-            >
-              {paso}
-            </span>
-          </li>
-        ))}
-      </ol>
-      <p
-        className={cn(
-          tipografia.textoChico,
-          'font-semibold',
-          sobreFoto ? 'text-sobre-primario/95' : 'text-texto-secundario',
-        )}
-      >
-        {t.portadaPro}
-      </p>
-    </section>
-  );
+function nombreDesdeEstado(estado: unknown): string {
+  const nombre = (estado as { nombre?: unknown } | null)?.nombre;
+  return typeof nombre === 'string' ? nombre : '';
 }
 
 export function Registro() {
   const acceso = useAccesoFirebase();
+  const ubicacion = useLocation();
   const formulario = useForm<Entrada, unknown, Salida>({
     resolver: zodResolver(esquemaFormulario),
-    defaultValues: { nombre: '', correo: '', clave: '', aceptarTerminos: false },
+    defaultValues: {
+      nombre: nombreDesdeEstado(ubicacion.state),
+      correo: '',
+      clave: '',
+      aceptarTerminos: false,
+    },
   });
   const claveActual = useWatch({ control: formulario.control, name: 'clave' }) ?? '';
   const t = textos.registro;
@@ -122,6 +79,8 @@ export function Registro() {
             acceso.entrarConCorreo({
               iniciar: () => crearCuenta(nombre, correo, clave),
               aceptarTerminos: true,
+              desdeRegistro: true,
+              nombreRegistro: nombre,
             }),
           )}
         >
@@ -191,7 +150,7 @@ export function Registro() {
             texto={t.google}
             separador={t.separador}
             ocupado={acceso.googleOcupado || acceso.correoPendiente}
-            alPulsar={() => acceso.entrarConGoogle(entrarConGoogle)}
+            alPulsar={() => acceso.entrarConGoogle(entrarConGoogle, { desdeRegistro: true })}
           />
           <p className={cn(tipografia.textoChico, 'text-center text-texto-secundario')}>
             {t.notaGoogle}

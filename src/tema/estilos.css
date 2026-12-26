@@ -216,6 +216,20 @@
     font-family: var(--font-cuerpo);
     -webkit-font-smoothing: antialiased;
   }
+
+  /* E4D.BS (D-151, T10.343): autocompletado del navegador en superficie y tinta, sin fondo azul. */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  textarea:-webkit-autofill:hover,
+  textarea:-webkit-autofill:focus,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: var(--color-tinta);
+    caret-color: var(--color-tinta);
+    box-shadow: 0 0 0 1000px var(--color-superficie) inset;
+    transition: background-color 999999s ease-in-out 0s;
+  }
 }
 
 /* §6.1: con reducir movimiento todo pasa a desvanecido simple de duracionRapida (150 ms). */

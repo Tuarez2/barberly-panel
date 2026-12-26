@@ -18,6 +18,7 @@ import {
   type EntradaEdicionPersonal,
   esquemaNombreVisible,
   type HorarioAtencion,
+  type RespuestaPersonal,
   type ServicioGestion,
 } from '@/api/contrato';
 import { useBarberiaGestion } from '@/api/gestion';
@@ -455,16 +456,50 @@ function HorarioPropio({
   );
 }
 
+// D-151 (T10.343, ajuste 4): misma regla que publicacion.ts de la API. Solo aplica si la barbería
+// está publicada y la persona es un barbero activo (o propietario que atiende). Otro barbero cuenta
+// solo si está ACTIVO, tiene perfil de barbero y al menos un servicio activo.
+function calcularAvisoDespublicacion(opciones: {
+  publicada?: boolean;
+  elemento: ElementoPersonal;
+  personal?: RespuestaPersonal;
+  servicios?: ServicioGestion[];
+}): string | null {
+  const { publicada, elemento, personal, servicios } = opciones;
+  if (publicada !== true) return null;
+  if (elemento.estado !== 'ACTIVO' || elemento.barbero === null) return null;
+  if (!personal || !servicios) return t.avisoDespublicacionPosible;
+
+  const serviciosActivosIds = new Set(
+    servicios.filter((servicio) => servicio.activo).map((servicio) => servicio.id),
+  );
+  const hayOtroBarberoConServicioActivo = personal.datos.some(
+    (otro) =>
+      otro.membresiaId !== elemento.membresiaId &&
+      otro.estado === 'ACTIVO' &&
+      otro.barbero !== null &&
+      otro.barbero.servicios.some((servicioId) => serviciosActivosIds.has(servicioId)),
+  );
+  if (hayOtroBarberoConServicioActivo) return null;
+
+  return personal.meta.total > personal.datos.length
+    ? t.avisoDespublicacionPosible
+    : t.avisoDespublicacionSeguro;
+}
+
 function TarjetaAtencionPropietario({
   barberiaId,
   elemento,
+  zonaHoraria,
+  avisoDespublicacion,
 }: {
   barberiaId: string;
   elemento: ElementoPersonal;
+  zonaHoraria?: string;
+  avisoDespublicacion: string | null;
 }) {
   const clienteConsultas = useQueryClient();
   const { recargarPerfil } = useSesion();
-  const zonaHoraria = useBarberiaGestion().data?.zonaHoraria;
   const suscripcion = useSuscripcion(barberiaId);
   const [errorAtencion, setErrorAtencion] = useState<unknown>(null);
   const [conflictos, setConflictos] = useState<CitaConflictoPersonal[]>([]);
@@ -554,7 +589,8 @@ function TarjetaAtencionPropietario({
           ) : (
             <Button
               type="button"
-              variant="secondary"
+              variant="outline"
+              className="border-borde-secundario"
               disabled={mutacion.isPending}
               aria-busy={mutacion.isPending}
               onClick={() => cambiarAtencion(true)}
@@ -570,6 +606,7 @@ function TarjetaAtencionPropietario({
             <AlertDialogTitle>{t.dejarDeAtenderTitulo}</AlertDialogTitle>
             <AlertDialogDescription>
               {t.dejarDeAtenderDescripcion}
+              {avisoDespublicacion ? ` ${avisoDespublicacion}` : ''}
               {elemento.citasFuturas > 0 ? ` ${t.desactivarCitas(elemento.citasFuturas)}` : ''}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -588,12 +625,15 @@ function TarjetaAtencionPropietario({
 function EstadoMembresia({
   barberiaId,
   elemento,
+  zonaHoraria,
+  avisoDespublicacion,
 }: {
   barberiaId: string;
   elemento: ElementoPersonal;
+  zonaHoraria?: string;
+  avisoDespublicacion: string | null;
 }) {
   const clienteConsultas = useQueryClient();
-  const zonaHoraria = useBarberiaGestion().data?.zonaHoraria;
   const suscripcion = useSuscripcion(barberiaId);
   const [errorEstado, setErrorEstado] = useState<unknown>(null);
   const [conflictos, setConflictos] = useState<CitaConflictoPersonal[]>([]);
@@ -731,6 +771,7 @@ function EstadoMembresia({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {invitado ? t.cancelarInvitacionDescripcion : t.desactivarDescripcion}
+              {!invitado && avisoDespublicacion ? ` ${avisoDespublicacion}` : ''}
               {!invitado && elemento.citasFuturas > 0
                 ? ` ${t.desactivarCitas(elemento.citasFuturas)}`
                 : ''}
@@ -752,11 +793,21 @@ export function GestionPersonalDetalle() {
   const { membresiaId } = useParams();
   const { state } = useLocation();
   const { barberiaId, membresia } = useBarberiaActiva();
+  const consultaBarberia = useBarberiaGestion();
   const consultaPersonal = usePersonal(paginaInicial(state));
   const consultaServicios = useServiciosGestion();
   const consultaHorarios = useHorarios();
 
   const elemento = consultaPersonal.data?.datos.find((item) => item.membresiaId === membresiaId);
+  const avisoDespublicacion = elemento
+    ? calcularAvisoDespublicacion({
+        publicada: consultaBarberia.data?.publicada,
+        elemento,
+        personal: consultaPersonal.data,
+        servicios: consultaServicios.data,
+      })
+    : null;
+  const zonaHoraria = consultaBarberia.data?.zonaHoraria;
   const titulo = elemento ? (elemento.barbero?.nombreVisible ?? elemento.usuario.nombre) : t.titulo;
   const esPropioPropietario =
     elemento !== undefined &&
@@ -839,9 +890,19 @@ export function GestionPersonalDetalle() {
                   <HorarioPropio barberoId={elemento.barbero.id} horarios={consultaHorarios.data} />
                 ) : null}
                 {esPropioPropietario ? (
-                  <TarjetaAtencionPropietario barberiaId={barberiaId} elemento={elemento} />
+                  <TarjetaAtencionPropietario
+                    barberiaId={barberiaId}
+                    elemento={elemento}
+                    zonaHoraria={zonaHoraria}
+                    avisoDespublicacion={avisoDespublicacion}
+                  />
                 ) : null}
-                <EstadoMembresia barberiaId={barberiaId} elemento={elemento} />
+                <EstadoMembresia
+                  barberiaId={barberiaId}
+                  elemento={elemento}
+                  zonaHoraria={zonaHoraria}
+                  avisoDespublicacion={avisoDespublicacion}
+                />
               </TabsContent>
               <TabsContent value="trabajos">
                 <TrabajosBarbero barberiaId={barberiaId} barbero={elemento.barbero} />
@@ -850,9 +911,19 @@ export function GestionPersonalDetalle() {
           ) : (
             <>
               {esPropioPropietario ? (
-                <TarjetaAtencionPropietario barberiaId={barberiaId} elemento={elemento} />
+                <TarjetaAtencionPropietario
+                  barberiaId={barberiaId}
+                  elemento={elemento}
+                  zonaHoraria={zonaHoraria}
+                  avisoDespublicacion={avisoDespublicacion}
+                />
               ) : null}
-              <EstadoMembresia barberiaId={barberiaId} elemento={elemento} />
+              <EstadoMembresia
+                barberiaId={barberiaId}
+                elemento={elemento}
+                zonaHoraria={zonaHoraria}
+                avisoDespublicacion={avisoDespublicacion}
+              />
             </>
           )}
         </div>

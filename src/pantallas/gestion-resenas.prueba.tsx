@@ -268,8 +268,6 @@ describe('T8.17 y T8.63 (/resenas, E4B.F, E4B.P, D-57)', () => {
     conSesionGuardada(perfilCon([membresia('BARBERO', 'Corte Fino', 1)]));
     renderizarPanel('/resenas');
 
-    expect(
-      await screen.findByRole('heading', { name: 'Este panel es para propietarios' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '¿Cómo usas Barlis?' })).toBeInTheDocument();
   });
 });

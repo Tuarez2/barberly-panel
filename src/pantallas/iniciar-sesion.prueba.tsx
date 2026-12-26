@@ -114,9 +114,7 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
 
     await iniciar();
 
-    expect(
-      await screen.findByRole('heading', { name: 'Este panel es para propietarios' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '¿Cómo usas Barlis?' })).toBeInTheDocument();
     expect(rutaActual(enrutador)).toBe('/sin-acceso');
   });
 
