@@ -297,10 +297,63 @@
     animation: none !important;
   }
 
-  /* D-155: subrayado de pestañas y ancho del menú cambian directo con reducir movimiento. */
+  /* D-155 y D-156: subrayado, ancho de menú, pliegue y barras cambian directo con reducir movimiento. */
   .sin-transicion-reducida {
     transition: none !important;
   }
+
+  .resumen-barra-entrada,
+  .resumen-cita-nueva {
+    animation: none !important;
+  }
+}
+
+/* D-156 (T10.363): pliegue de fila al resolver un bloqueo, entrada de barras y resalte de cita nueva. */
+@keyframes resumen-barra-crecer {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes resumen-cita-resaltar {
+  0% {
+    background-color: color-mix(in srgb, var(--color-acento) 22%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.resumen-barra-entrada {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: resumen-barra-crecer var(--duracion-base) var(--curva-salida) both;
+}
+
+.resumen-cita-nueva {
+  animation: resumen-cita-resaltar 1100ms var(--curva-salida) both;
+}
+
+.fila-pendiente-contenedor {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows var(--duracion-base) var(--curva-salida),
+    opacity var(--duracion-base) var(--curva-salida);
+}
+
+.fila-pendiente-contenedor[data-plegando='true'] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.fila-pendiente-interior {
+  overflow: hidden;
+  min-height: 0;
 }
 
 /* D-155: oculta la barra nativa del scroll horizontal de pestañas conservando el gesto y foco. */

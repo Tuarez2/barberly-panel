@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 
 import type { EstadoCita } from '@/api/contrato';
 import { useCitas } from '@/api/citas';
+import { AvisoActualizacionFallida } from '@/componentes/aviso-actualizacion-fallida';
 import { EstadoError } from '@/componentes/estado-error';
 import { EstadoVacio } from '@/componentes/estado-vacio';
 import { MarcaClienteInsignia } from '@/componentes/marca-cliente';
@@ -21,6 +22,7 @@ import {
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { cn } from '@/utilidades/cn';
+import { clasificarFalloActualizacion } from '@/utilidades/usar-actualizacion-visible';
 import { aFechaHoraLocal } from '@/utilidades/zona-horaria';
 
 import { Buscador } from './agenda-controles';
@@ -61,8 +63,12 @@ export function AgendaLista({ barberiaId, fecha, zona, barberoId, estado, alAbri
     pagina,
   });
 
+  const motivoFallo = consulta.isError ? clasificarFalloActualizacion(consulta.error) : null;
+  const datosDisponibles =
+    consulta.data && (!consulta.isError || motivoFallo !== null) ? consulta.data : undefined;
+
   let cuerpo: React.ReactNode;
-  if (consulta.isError) {
+  if (consulta.isError && !datosDisponibles) {
     cuerpo = (
       <EstadoError
         mensaje={t.error}
@@ -70,7 +76,7 @@ export function AgendaLista({ barberiaId, fecha, zona, barberoId, estado, alAbri
         alReintentar={() => void consulta.refetch()}
       />
     );
-  } else if (!consulta.data) {
+  } else if (!datosDisponibles) {
     cuerpo = (
       <div className="grid gap-2" role="status" aria-label={t.cargando}>
         {Array.from({ length: 6 }, (_, i) => (
@@ -78,10 +84,10 @@ export function AgendaLista({ barberiaId, fecha, zona, barberoId, estado, alAbri
         ))}
       </div>
     );
-  } else if (consulta.data.datos.length === 0) {
+  } else if (datosDisponibles.datos.length === 0) {
     cuerpo = <EstadoVacio icono={CalendarX} texto={t.sinCitasLista} />;
   } else {
-    const { datos, meta } = consulta.data;
+    const { datos, meta } = datosDisponibles;
     const paginas = Math.max(1, Math.ceil(meta.total / Math.max(meta.limite, 1)));
     cuerpo = (
       <>
@@ -177,6 +183,13 @@ export function AgendaLista({ barberiaId, fecha, zona, barberoId, estado, alAbri
   return (
     <div className="grid gap-4">
       <Buscador alBuscar={alBuscar} />
+      {consulta.isError && datosDisponibles && motivoFallo ? (
+        <AvisoActualizacionFallida
+          motivo={motivoFallo}
+          actualizadoEn={consulta.dataUpdatedAt}
+          zonaHoraria={zona}
+        />
+      ) : null}
       {cuerpo}
     </div>
   );

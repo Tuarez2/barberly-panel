@@ -419,37 +419,67 @@ export const textos = {
         : String(n),
   },
   resumen: {
-    // D-80: tarjeta de bloqueos por aprobar.
-    porAprobarTexto: 'Tu equipo pidió bloquear horarios. Apruébalos o recházalos.',
-    revisarBloqueos: 'Revisar',
+    // D-156: bloque "Te necesita", tres tarjetas, Próximas y Últimos 7 días.
+    nuevaCita: 'Nueva cita',
+    teNecesita: 'Te necesita',
+    verTodosBloqueos: (total: number) => `Ver los ${total}`,
     metricas: {
-      citas: 'Citas hoy',
-      ingresos: 'Cobrado hoy',
-      esperado: (monto: string) => `esperado $${monto}`,
+      citas: 'Citas de hoy',
+      atendidasYQuedan: (completadas: number, quedan: number) =>
+        `${completadas === 1 ? '1 atendida' : `${completadas} atendidas`} · ${quedan === 1 ? 'queda 1' : `quedan ${quedan}`}`,
+      porCerrar: (cantidad: number) => (cantidad === 1 ? '1 por cerrar' : `${cantidad} por cerrar`),
+      noVino: (cantidad: number) => (cantidad === 1 ? '1 no vino' : `${cantidad} no vinieron`),
+      dinero: 'Dinero de hoy',
+      deEsperados: (monto: string) => `de $${monto} esperados`,
+      anticiposCobrados: 'Anticipos cobrados',
+      cobradoEnLocal: 'Cobrado en el local',
+      porCobrar: 'Por cobrar',
+      notaDinero: 'De las citas de hoy',
       ocupacion: 'Ocupación',
-      porAtender: 'Por atender',
+      sinHorarioHoy: 'Sin horario hoy',
+      deLaborables: (reservados: string, laborables: string) => `${reservados} de ${laborables}`,
     },
     semana: {
       titulo: 'Últimos 7 días',
-      subtitulo: 'Comparado con los 7 días anteriores',
+      verEstadisticas: 'Ver estadísticas',
       citas: 'Citas',
       ingresos: 'Ingresos',
-      ocupacion: 'Ocupación',
-      igual: 'Sin cambios vs. semana anterior',
-      arriba: (delta: string) => `+${delta} vs. semana anterior`,
-      abajo: (delta: string) => `-${delta} vs. semana anterior`,
-      sinDatos: 'Aún no hay actividad registrada esta semana.',
+      hoy: 'Hoy',
+      leyendaCobrado: 'Cobrado',
+      leyendaEsperado: 'Esperado hoy',
+      leyendaAtendidas: 'Atendidas',
+      leyendaPorAtender: 'Por atender hoy',
+      fraseIngresosMas: (actual: string, diff: string) =>
+        `Llevas ${actual}, ${diff} más que la semana pasada a esta hora`,
+      fraseIngresosMenos: (actual: string, diff: string) =>
+        `Llevas ${actual}, ${diff} menos que la semana pasada a esta hora`,
+      fraseIngresosIgual: (actual: string) =>
+        `Llevas ${actual}, igual que la semana pasada a esta hora`,
+      fraseIngresosSinAnterior: (actual: string) => `Llevas ${actual} en los últimos 7 días`,
+      fraseCitasMas: (actual: number, diff: number) =>
+        `Llevas ${actual === 1 ? '1 cita' : `${actual} citas`}, ${diff} más que la semana pasada a esta hora`,
+      fraseCitasMenos: (actual: number, diff: number) =>
+        `Llevas ${actual === 1 ? '1 cita' : `${actual} citas`}, ${diff} menos que la semana pasada a esta hora`,
+      fraseCitasIgual: (actual: number) =>
+        `Llevas ${actual === 1 ? '1 cita' : `${actual} citas`}, igual que la semana pasada a esta hora`,
+      fraseCitasSinAnterior: (actual: number) =>
+        `Llevas ${actual === 1 ? '1 cita' : `${actual} citas`} en los últimos 7 días`,
+      sinDatos: 'Aún no hay actividad registrada en los últimos 7 días.',
       etiquetaGrafico: (metrica: string) => `Gráfico de ${metrica} de los últimos 7 días`,
     },
-    vacio: 'Aún no tienes citas hoy',
-    completarConfiguracion: 'Completar configuración',
-    verHorarios: 'Ver horarios',
-    avisos: 'Avisos',
-    sinAvisos: 'Todo en orden.',
-    proximas: 'Próximas',
+    proximas: 'Próximas citas',
+    hoySinCitas: 'Hoy no tienes citas',
+    siguienteCita: 'Siguiente cita',
     sinProximas: 'No hay más citas por atender.',
     sinNombre: 'Cliente',
+    estadoConfirmada: 'Confirmada',
+    anticipoPagado: 'Anticipo pagado',
+    anticipoPendiente: 'Anticipo pendiente',
+    anticipoPendienteVence: (minutos: number) => `Anticipo pendiente · vence en ${minutos} min`,
+    anticipoVencido: 'Anticipo vencido',
     aviso: {
+      DEVOLUCIONES_PENDIENTES: (cantidad: number) =>
+        cantidad === 1 ? '1 devolución pendiente' : `${cantidad} devoluciones pendientes`,
       INVITACION_PENDIENTE: (nombre?: string) =>
         nombre ? `Invitación pendiente: ${nombre}` : 'Invitación pendiente',
       BARBERO_SIN_HORARIO: (nombre?: string) =>
@@ -459,9 +489,7 @@ export const textos = {
       CITAS_FUERA_DE_HORARIO: (cantidad: number) =>
         cantidad === 1 ? '1 cita fuera de horario' : `${cantidad} citas fuera de horario`,
       CLIENTES_INACTIVOS: (cantidad: number) =>
-        cantidad === 1
-          ? '1 cliente no vuelve hace tiempo'
-          : `${cantidad} clientes no vuelven hace tiempo`,
+        cantidad === 1 ? '1 cliente por recuperar' : `${cantidad} clientes por recuperar`,
       BARBERIA_PAUSADA: () => 'Tu barbería sigue pausada',
     },
     pausada: {
@@ -503,6 +531,10 @@ export const textos = {
     // D-80, D-155: contador de bloqueos por aprobar.
     porAprobar: (cantidad: number) =>
       cantidad === 1 ? '1 bloqueo por aprobar' : `${cantidad} bloqueos por aprobar`,
+    sinConexionDatos: (hora: string) =>
+      hora ? `Sin conexión · datos de las ${hora}` : 'Sin conexión',
+    errorActualizarDatos: (hora: string) =>
+      hora ? `No pudimos actualizar · datos de las ${hora}` : 'No pudimos actualizar',
     equipo: 'Equipo',
     reglas: 'Reglas y anticipo',
     cuenta: 'Cuenta',
@@ -550,7 +582,7 @@ export const textos = {
   // Agenda (panel-2.md, Agenda 17:1068; AGE-01 a AGE-05, AGE-11, ADM-08).
   agenda: {
     titulo: 'Agenda',
-    registrar: 'Registrar cita',
+    registrar: 'Nueva cita',
     modoTv: 'Modo TV',
     vistas: { etiqueta: 'Vista', DIA: 'Día', SEMANA: 'Semana', LISTA: 'Lista' },
     fecha: {
@@ -624,9 +656,9 @@ export const textos = {
     volver: 'Volver a la agenda',
     detalleTitulo: 'Detalle de cita',
   },
-  // Registrar cita (panel-2.md, 23:1981; RES-16, D-66, D-67).
+  // Nueva cita (panel-2.md, 23:1981; RES-16, D-66, D-67, D-156).
   registrarCita: {
-    titulo: 'Registrar cita',
+    titulo: 'Nueva cita',
     cargando: 'Cargando el formulario',
     error: 'No pudimos cargar los datos para registrar la cita.',
     reintentar: 'Reintentar',
@@ -664,7 +696,7 @@ export const textos = {
     notas: 'Notas (opcional)',
     ayudaNotas: (maximo: number) => `Hasta ${maximo} caracteres.`,
     notasLargas: (maximo: number) => `Las notas deben tener como máximo ${maximo} caracteres`,
-    registrar: 'Registrar cita',
+    registrar: 'Nueva cita',
     registrando: 'Registrando…',
     registrada: 'Cita registrada',
     salirTitulo: '¿Salir sin registrar la cita?',
@@ -681,7 +713,7 @@ export const textos = {
         'El cliente ya tiene una cita que se cruza con esa hora. Elige otro horario.',
       DATOS_INVALIDOS: 'Revisa los datos de la cita: alguno no es válido.',
       SIN_CONEXION:
-        'No hay conexión. Revisa tu internet y vuelve a pulsar Registrar cita: no se duplicará.',
+        'No hay conexión. Revisa tu internet y vuelve a pulsar Nueva cita: no se duplicará.',
       DEFECTO: 'No pudimos registrar la cita. Inténtalo de nuevo.',
     } as Record<string, string>,
   },

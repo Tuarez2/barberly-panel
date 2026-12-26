@@ -39,13 +39,21 @@ function migasDeRuta(handle: unknown): Miga[] | undefined {
 
 interface Props {
   titulo: string;
+  subtitulo?: string;
   migas?: Miga[];
   acciones?: ReactNode;
   ancho?: 'formulario' | 'ancho';
   children?: ReactNode;
 }
 
-export function Pagina({ titulo, migas, acciones, ancho = 'formulario', children }: Props) {
+export function Pagina({
+  titulo,
+  subtitulo,
+  migas,
+  acciones,
+  ancho = 'formulario',
+  children,
+}: Props) {
   const coincidencias = useMatches();
   const seccion = useContextoSeccion();
   const marco = useOutletContext<ContextoMarcoPanel | null>() ?? null;
@@ -105,9 +113,14 @@ export function Pagina({ titulo, migas, acciones, ancho = 'formulario', children
             </Breadcrumb>
           ) : null}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className={cn(tipografia.tituloGrande, 'min-w-0 wrap-anywhere text-tinta')}>
-              {titulo}
-            </h1>
+            <div className="grid min-w-0 gap-0.5">
+              <h1 className={cn(tipografia.tituloGrande, 'min-w-0 wrap-anywhere text-tinta')}>
+                {titulo}
+              </h1>
+              {subtitulo ? (
+                <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{subtitulo}</p>
+              ) : null}
+            </div>
             {acciones || mostrarCampana ? (
               <div className="ml-auto flex flex-wrap items-center gap-2">
                 {acciones}

@@ -1,5 +1,6 @@
 // Ruta /agenda (AGE-01 a AGE-05, ADM-08, AGE-11; Figma 17:1068): vistas Día, Semana y Lista con la
 // fecha y los filtros en la URL (?vista=&fecha=&barbero=&estado=). Todo en la zona de la barbería.
+import { useQueryClient } from '@tanstack/react-query';
 import { CalendarX, Monitor, Plus } from 'lucide-react';
 import { DateTime } from 'luxon';
 import { Link, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -7,6 +8,7 @@ import { Link, Outlet, useLocation, useNavigate, useSearchParams } from 'react-r
 import { useAgenda } from '@/api/citas';
 import { useBarberiaGestion } from '@/api/gestion';
 import { usePersonal } from '@/api/personal';
+import { AvisoActualizacionFallida } from '@/componentes/aviso-actualizacion-fallida';
 import { EstadoError } from '@/componentes/estado-error';
 import { EstadoVacio } from '@/componentes/estado-vacio';
 import { Pagina } from '@/componentes/pagina';
@@ -14,6 +16,10 @@ import { Button } from '@/componentes/ui/button';
 import { Skeleton } from '@/componentes/ui/skeleton';
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
 import { textos } from '@/textos';
+import {
+  clasificarFalloActualizacion,
+  useActualizacionVisible,
+} from '@/utilidades/usar-actualizacion-visible';
 import { hoyEnBarberia, rangoSemana } from '@/utilidades/zona-horaria';
 
 import { type BarberoColumna, BotonFiltros, NavegacionFecha } from './agenda-controles';
@@ -40,6 +46,7 @@ function Esqueleto() {
 
 export function Agenda() {
   const { barberiaId } = useBarberiaActiva();
+  const clienteConsultas = useQueryClient();
   const navegar = useNavigate();
   const { search } = useLocation();
   const [params, setParams] = useSearchParams();
@@ -56,6 +63,26 @@ export function Agenda() {
   const consultaAgenda =
     vista === 'LISTA' || !zona ? null : vista === 'DIA' ? { fecha } : rangoSemana(fecha, zona);
   const agenda = useAgenda(consultaAgenda ? barberiaId : null, consultaAgenda ?? {});
+
+  // D-156 (ajuste 2): refresco cada 30 s solo con pestaña visible, limitado a agenda/citas de la
+  // barbería (nunca invalida ['citas', id] ni solapa peticiones en curso).
+  useActualizacionVisible(
+    () => {
+      if (!barberiaId) return;
+      if (vista === 'LISTA') {
+        const clave = ['barberias', barberiaId, 'citas'] as const;
+        if (clienteConsultas.isFetching({ queryKey: clave }) === 0) {
+          void clienteConsultas.refetchQueries({ queryKey: clave, type: 'active' });
+        }
+      } else {
+        const clave = ['barberias', barberiaId, 'agenda'] as const;
+        if (clienteConsultas.isFetching({ queryKey: clave }) === 0) {
+          void clienteConsultas.refetchQueries({ queryKey: clave, type: 'active' });
+        }
+      }
+    },
+    { activo: Boolean(barberiaId && zona) },
+  );
 
   const barberos: BarberoColumna[] = (personal.data?.datos ?? [])
     .filter((p) => p.estado === 'ACTIVO' && p.barbero !== null)
@@ -77,12 +104,23 @@ export function Agenda() {
     if (consultaAgenda) void agenda.refetch();
   };
 
+  // Ajuste 1: conserva los datos visibles de Agenda solo ante fallo de red, 5xx o 429.
+  const motivoFalloAgenda =
+    consultaAgenda && agenda.isError ? clasificarFalloActualizacion(agenda.error) : null;
+  const conservarAgenda = Boolean(agenda.data && (!agenda.isError || motivoFalloAgenda !== null));
+  const datosAgenda = conservarAgenda ? agenda.data : undefined;
+
   let cuerpo: React.ReactNode;
-  if (!barberiaId || barberia.isError || personal.isError || (consultaAgenda && agenda.isError)) {
+  if (
+    !barberiaId ||
+    barberia.isError ||
+    personal.isError ||
+    (consultaAgenda && agenda.isError && !datosAgenda)
+  ) {
     cuerpo = (
       <EstadoError mensaje={t.error} textoReintentar={t.reintentar} alReintentar={reintentar} />
     );
-  } else if (!zona || !personal.data || (consultaAgenda && !agenda.data)) {
+  } else if (!zona || !personal.data || (consultaAgenda && !datosAgenda)) {
     cuerpo = <Esqueleto />;
   } else if (vista === 'LISTA') {
     cuerpo = (
@@ -106,7 +144,7 @@ export function Agenda() {
         varianteAccion="outline"
       />
     );
-  } else if (vista === 'DIA' && agenda.data) {
+  } else if (vista === 'DIA' && datosAgenda) {
     const columnas = barberoId ? barberos.filter((b) => b.id === barberoId) : barberos;
     const diaSemana = DateTime.fromISO(fecha, { zone: 'UTC' }).weekday % 7;
     const horarioDia = barberia.data?.horarios?.find((h) => h.diaSemana === diaSemana) ?? null;
@@ -115,7 +153,7 @@ export function Agenda() {
         fecha={fecha}
         zona={zona}
         barberos={columnas}
-        dia={agenda.data.dias.find((d) => d.fecha === fecha)}
+        dia={datosAgenda.dias.find((d) => d.fecha === fecha)}
         horarioDia={horarioDia}
         estado={estado}
         esHoy={fecha === hoy}
@@ -123,13 +161,13 @@ export function Agenda() {
         alAbrirCita={irACita}
       />
     );
-  } else if (agenda.data) {
+  } else if (datosAgenda) {
     cuerpo = (
       <AgendaSemana
         fecha={fecha}
         zona={zona}
         hoy={hoy}
-        agenda={agenda.data}
+        agenda={datosAgenda}
         barberoId={barberoId}
         estado={estado}
         alAbrirDia={(dia) => cambiar({ vista: 'DIA', fecha: dia })}
@@ -158,6 +196,13 @@ export function Agenda() {
           </div>
         }
       >
+        {consultaAgenda && agenda.isError && datosAgenda && motivoFalloAgenda ? (
+          <AvisoActualizacionFallida
+            motivo={motivoFalloAgenda}
+            actualizadoEn={agenda.dataUpdatedAt}
+            zonaHoraria={zona}
+          />
+        ) : null}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <NavegacionFecha
             fecha={fecha}
