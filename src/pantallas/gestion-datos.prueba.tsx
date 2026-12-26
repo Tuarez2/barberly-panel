@@ -117,8 +117,8 @@ describe('Datos de la barberia (ADM-01)', () => {
     api.responder(GET_BARBERIA, () => json({ datos: detalleBarberia() }));
     const { enrutador } = renderizarPanel('/resumen');
 
-    fireEvent.click(await screen.findByRole('link', { name: 'Barbería' }));
-    await screen.findByRole('heading', { name: 'Barbería' });
+    fireEvent.click(await screen.findByRole('link', { name: 'Mi barbería' }));
+    await screen.findByRole('heading', { level: 1, name: 'Mi barbería: Datos' });
     expect(rutaActual(enrutador)).toBe('/barberia');
     expect(await screen.findByLabelText('Nombre')).toHaveValue('Corte Fino');
     expect(screen.getByLabelText('Descripción (opcional)')).toHaveValue(

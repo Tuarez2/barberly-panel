@@ -296,6 +296,27 @@
   .indicador-espera {
     animation: none !important;
   }
+
+  /* D-155: subrayado de pestañas y ancho del menú cambian directo con reducir movimiento. */
+  .sin-transicion-reducida {
+    transition: none !important;
+  }
+}
+
+/* D-155: oculta la barra nativa del scroll horizontal de pestañas conservando el gesto y foco. */
+.barra-pestanas-scroll {
+  scrollbar-width: none;
+}
+
+.barra-pestanas-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* D-155: barra de cambios alineada con el menú plegado desde 1024 px (de 768 a 1023 px no cambia). */
+@media (min-width: 64rem) {
+  :root[data-menu-plegado='1'] .barra-cambios-panel {
+    left: 4rem;
+  }
 }
 
 .portada-acceso {

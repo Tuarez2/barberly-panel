@@ -398,4 +398,82 @@ describe('Agenda, cabecera y URL', () => {
     expect(primarios).toHaveLength(1);
     expect(primarios[0]).toHaveTextContent('Registrar cita');
   });
+
+  it('D-155: Día, Semana y Lista viven en pestañas del encabezado, conservan filtros, soportan historial y se ven antes de cargar', async () => {
+    const { enrutador, unmount } = abrir(
+      `/agenda?vista=dia&fecha=${FECHA}&barbero=${LUIS}&estado=CONFIRMADA`,
+      () => new Promise<Response>(() => {}),
+    );
+
+    // Las pestañas se muestran de inmediato sin esperar los datos de la barbería.
+    const navPestanas = await screen.findByRole('navigation', { name: 'Pestañas de Agenda' });
+    expect(within(navPestanas).getByRole('link', { name: 'Día' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    const enlaceSemana = within(navPestanas).getByRole('link', { name: 'Semana' });
+    expect(enlaceSemana).toHaveAttribute(
+      'href',
+      `/agenda?vista=semana&fecha=${FECHA}&barbero=${LUIS}&estado=CONFIRMADA`,
+    );
+
+    fireEvent.click(enlaceSemana);
+    await waitFor(() =>
+      expect(new URLSearchParams(enrutador.state.location.search).get('vista')).toBe('semana'),
+    );
+    expect(new URLSearchParams(enrutador.state.location.search).get('fecha')).toBe(FECHA);
+    expect(new URLSearchParams(enrutador.state.location.search).get('barbero')).toBe(LUIS);
+    expect(new URLSearchParams(enrutador.state.location.search).get('estado')).toBe('CONFIRMADA');
+    expect(within(navPestanas).getByRole('link', { name: 'Semana' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+
+    fireEvent.click(within(navPestanas).getByRole('link', { name: 'Lista' }));
+    await waitFor(() =>
+      expect(new URLSearchParams(enrutador.state.location.search).get('vista')).toBe('lista'),
+    );
+
+    // Atrás y adelante del navegador funcionan entre vistas.
+    await enrutador.navigate(-1);
+    await waitFor(() =>
+      expect(new URLSearchParams(enrutador.state.location.search).get('vista')).toBe('semana'),
+    );
+    await enrutador.navigate(1);
+    await waitFor(() =>
+      expect(new URLSearchParams(enrutador.state.location.search).get('vista')).toBe('lista'),
+    );
+    unmount();
+
+    // Sin vista o con vista inválida queda activa Día.
+    abrir('/agenda?vista=otra', () => new Promise<Response>(() => {}));
+    const navInvalida = await screen.findByRole('navigation', { name: 'Pestañas de Agenda' });
+    expect(within(navInvalida).getByRole('link', { name: 'Día' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  it('D-155: el panel lateral de cita (/agenda/citas/:id) mantiene las pestañas detrás', async () => {
+    const api = conSesionGuardada(propietario);
+    api.responder(`GET /barberias/${ID}`, () =>
+      json({ datos: { id: ID, zonaHoraria: 'America/Guayaquil', publicada: true, horarios: [] } }),
+    );
+    api.responder(`GET /barberias/${ID}/personal`, () =>
+      json({ datos: personal, meta: { pagina: 1, limite: 50, total: personal.length } }),
+    );
+    api.responder(`GET /barberias/${ID}/agenda`, respuestaDia());
+    api.responder(`GET /citas/${CITA}`, () => json({ datos: citaManana }));
+    renderizarPanel(`/agenda/citas/${CITA}?vista=dia&fecha=${FECHA}`);
+
+    await screen.findByRole('dialog');
+    const navPestanas = screen.getByRole('navigation', {
+      name: 'Pestañas de Agenda',
+      hidden: true,
+    });
+    expect(within(navPestanas).getByRole('link', { name: 'Día', hidden: true })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
 });

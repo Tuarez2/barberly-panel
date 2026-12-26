@@ -1,8 +1,14 @@
-// Página del panel (panel-2.md, Principios de UI 2 y 6): un h1, migas (por prop o por el `handle` de
-// la ruta), acciones en la cabecera y ancho según el tipo de página.
-import { Fragment, type ReactNode } from 'react';
-import { Link, useMatches } from 'react-router';
+// Página del panel (panel-2.md, Principios de UI 2 y 6; D-155):
+// - Fuera de sección con pestañas: pinta migas (si > 1), h1, acciones y la campana en escritorio.
+// - Dentro de EncabezadoSeccion: omite el encabezado para mantener un único h1, proyecta `acciones`
+//   en el slot del encabezado vía portal y alinea el contenido a la izquierda (sin mx-auto).
+import { Fragment, type ReactNode, useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { Link, useLocation, useMatches, useOutletContext } from 'react-router';
 
+import { BotonCampana } from '@/componentes/boton-campana';
+import { useContextoSeccion } from '@/componentes/encabezado-seccion';
+import type { ContextoMarcoPanel } from '@/componentes/marco-panel';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -11,6 +17,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/componentes/ui/breadcrumb';
+import { resolverRutaPanel } from '@/navegacion/secciones-panel';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { cn } from '@/utilidades/cn';
@@ -40,14 +47,46 @@ interface Props {
 
 export function Pagina({ titulo, migas, acciones, ancho = 'formulario', children }: Props) {
   const coincidencias = useMatches();
+  const seccion = useContextoSeccion();
+  const marco = useOutletContext<ContextoMarcoPanel | null>() ?? null;
+  const { pathname, search } = useLocation();
+
+  // Título del navegador en páginas hijas (las principales lo fijan desde secciones-panel.ts).
+  useEffect(() => {
+    const resolucion = resolverRutaPanel(pathname, search);
+    if (resolucion.tituloDocumento !== null) return;
+    if (titulo) {
+      document.title = textos.panel.tituloDocumento(titulo);
+    }
+  }, [pathname, search, titulo]);
+
+  if (seccion) {
+    return (
+      <>
+        {acciones && seccion.contenedorAcciones
+          ? createPortal(acciones, seccion.contenedorAcciones)
+          : null}
+        <div className={cn('grid w-full min-w-0 gap-6', ancho === 'formulario' && 'max-w-5xl')}>
+          {children}
+        </div>
+      </>
+    );
+  }
+
   const deRuta = [...coincidencias]
     .reverse()
     .map((coincidencia) => migasDeRuta(coincidencia.handle))
     .find(Boolean);
   const lista = migas ?? deRuta ?? [];
+  const mostrarCampana = Boolean(marco?.mostrarCampanaEnEncabezado);
 
   return (
-    <div className={cn('mx-auto grid w-full gap-6', ancho === 'ancho' ? 'max-w-7xl' : 'max-w-5xl')}>
+    <div
+      className={cn(
+        'mx-auto grid w-full min-w-0 gap-6',
+        ancho === 'ancho' ? 'max-w-7xl' : 'max-w-5xl',
+      )}
+    >
       <header className="grid gap-2">
         {lista.length > 1 ? (
           <Breadcrumb etiqueta={textos.panel.migas}>
@@ -73,7 +112,14 @@ export function Pagina({ titulo, migas, acciones, ancho = 'formulario', children
           <h1 className={cn(tipografia.tituloGrande, 'min-w-0 wrap-anywhere text-tinta')}>
             {titulo}
           </h1>
-          {acciones ? <div className="ml-auto flex items-center gap-2">{acciones}</div> : null}
+          {acciones || mostrarCampana ? (
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              {acciones}
+              {mostrarCampana ? (
+                <BotonCampana noLeidas={marco?.notificacionesNoLeidas ?? 0} />
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </header>
       {children}
