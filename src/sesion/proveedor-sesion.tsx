@@ -475,15 +475,22 @@ export function ProveedorSesion({
     };
   }, [estado, perderSesion]);
 
-  // AUT-08: las membresias deciden a donde entra.
+  // AUT-08, D-154: las membresias deciden a donde entra. Se pausa cuando errorPerfilPendiente esta
+  // activo para retirar el perfil cacheado sin lanzar una recarga automatica antes de "Reintentar".
   const consultaPerfil = useQuery({
     queryKey: CLAVE_PERFIL,
     queryFn: consultarPerfil,
-    enabled: estado === 'con-sesion',
+    enabled: estado === 'con-sesion' && errorPerfilPendiente === null,
   });
   const { refetch: volverAConsultarPerfil } = consultaPerfil;
   const perfil =
     estado === 'con-sesion' && errorPerfilPendiente === null ? consultaPerfil.data : undefined;
+
+  useEffect(() => {
+    if (errorPerfilPendiente !== null) {
+      clienteConsultas.removeQueries({ queryKey: CLAVE_PERFIL });
+    }
+  }, [clienteConsultas, errorPerfilPendiente]);
 
   useEffect(() => {
     if (perfil?.id) usuarioActivoIdRef.current = perfil.id;
@@ -556,7 +563,7 @@ export function ProveedorSesion({
 
   const descartarPerfilPorFallo = useCallback(
     (error: unknown) => {
-      clienteConsultas.setQueryData(CLAVE_PERFIL, undefined);
+      void clienteConsultas.cancelQueries({ queryKey: CLAVE_PERFIL });
       setErrorPerfilPendiente(error);
     },
     [clienteConsultas],
@@ -579,9 +586,13 @@ export function ProveedorSesion({
       setIntento((valor) => valor + 1);
       return;
     }
-    setErrorPerfilPendiente(null);
+    if (errorPerfilPendiente !== null) {
+      clienteConsultas.removeQueries({ queryKey: CLAVE_PERFIL });
+      setErrorPerfilPendiente(null);
+      return;
+    }
     void volverAConsultarPerfil();
-  }, [estado, olvidarBarberia, volverAConsultarPerfil]);
+  }, [clienteConsultas, errorPerfilPendiente, estado, olvidarBarberia, volverAConsultarPerfil]);
 
   const esPropietario = perfil?.membresias.some((m) => m.rol === 'PROPIETARIO') ?? false;
   const errorPerfil =

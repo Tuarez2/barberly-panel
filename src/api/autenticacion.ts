@@ -9,12 +9,16 @@ import type {
   SesionAbierta,
 } from './contrato';
 
-// D-40, D-149: canjea el ID token de Firebase por la sesion del panel (cookie HttpOnly + tokenAcceso).
-export async function canjearFirebase(entrada: EntradaCanjeFirebase): Promise<DatosSesionPanel> {
+// D-40, D-149, D-154: canjea el ID token de Firebase por la sesion del panel (cookie HttpOnly + tokenAcceso).
+export async function canjearFirebase(
+  entrada: EntradaCanjeFirebase,
+  senal?: AbortSignal,
+): Promise<DatosSesionPanel> {
   const { datos } = await pedir<DatosSesionPanel>('/autenticacion/panel/firebase', {
     metodo: 'POST',
     cuerpo: entrada,
     conCredenciales: true,
+    senal,
   });
   return datos;
 }
@@ -35,11 +39,12 @@ export async function solicitarRecuperacionClave(correo: string): Promise<void> 
   });
 }
 
-// AUT-04, D-17, D-149: rota la cookie HttpOnly y devuelve un token de acceso nuevo.
-export async function renovar(): Promise<DatosRenovacionPanel> {
+// AUT-04, D-17, D-149, D-154: rota la cookie HttpOnly y devuelve un token de acceso nuevo.
+export async function renovar(senal?: AbortSignal): Promise<DatosRenovacionPanel> {
   const { datos } = await pedir<DatosRenovacionPanel>('/autenticacion/panel/renovar', {
     metodo: 'POST',
     conCredenciales: true,
+    senal,
   });
   return datos;
 }

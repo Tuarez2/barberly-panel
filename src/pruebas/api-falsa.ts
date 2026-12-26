@@ -8,6 +8,7 @@ export interface Solicitud {
   autorizacion: string | undefined;
   contentType: string | undefined;
   credenciales: RequestCredentials | undefined;
+  senal: AbortSignal | undefined;
 }
 
 type Manejador = (solicitud: Solicitud) => Response | Promise<Response>;
@@ -53,6 +54,7 @@ export function crearApiFalsa() {
       autorizacion: cabeceras.Authorization,
       contentType: cabeceras['Content-Type'],
       credenciales: init?.credentials,
+      senal: init?.signal ?? undefined,
     };
     orden.push(clave);
     solicitudes.set(clave, [...(solicitudes.get(clave) ?? []), solicitud]);
