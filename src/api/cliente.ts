@@ -76,6 +76,9 @@ export interface ConfiguracionCliente {
   // D-53, RN-CTA-A: la API respondio TERMINOS_PENDIENTES (403); quien provee la sesion recarga el
   // perfil para redirigir a "Aceptar terminos" sin borrar la sesion ni mostrar el error en pantalla.
   alTerminosPendientes?: () => void;
+  // D-153 (T10.350): una ruta /barberias/:id/... respondio 404 NO_ENCONTRADO (p. ej. cerrada o
+  // transferida desde otra pestana u otro dueno); quien provee la sesion recarga el perfil una vez.
+  alBarberiaNoEncontrada?: (barberiaId: string) => void;
 }
 
 let configuracion: ConfiguracionCliente = {};
@@ -178,6 +181,8 @@ async function enviarRenovando<T>(
   }
 }
 
+const PATRON_BARBERIA_ACTIVA = /^\/barberias\/([0-9a-f-]{36})(?:\/(?!reabrir(?:$|[/?]))|$|[?])/i;
+
 export async function pedir<T>(
   ruta: string,
   opciones: OpcionesPedido = {},
@@ -192,6 +197,18 @@ export async function pedir<T>(
     // D-53: TERMINOS_PENDIENTES no cierra sesion; avisa para redirigir a "Aceptar terminos".
     const terminosPendientes = error instanceof ErrorApi && error.codigo === 'TERMINOS_PENDIENTES';
     if (opciones.autenticado && terminosPendientes) configuracion.alTerminosPendientes?.();
+    // D-153: 404 en una ruta de barberia puede significar cierre o transferencia en otra pestana.
+    if (
+      opciones.autenticado &&
+      error instanceof ErrorApi &&
+      error.http === 404 &&
+      error.codigo === 'NO_ENCONTRADO'
+    ) {
+      const coincidencia = PATRON_BARBERIA_ACTIVA.exec(ruta);
+      if (coincidencia?.[1]) {
+        configuracion.alBarberiaNoEncontrada?.(coincidencia[1].toLowerCase());
+      }
+    }
     throw error;
   }
 }

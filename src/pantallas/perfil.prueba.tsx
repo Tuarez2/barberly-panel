@@ -390,8 +390,11 @@ describe('Eliminar cuenta en /perfil (D-56, RNF-22)', () => {
     );
 
     expect(await within(dialogo).findByRole('alert')).toHaveTextContent(
-      'Eres propietario de una barbería activa. No puedes eliminar tu cuenta mientras la barbería siga activa.',
+      'Eres propietario de una barbería activa. Primero cierra la barbería o transfiere su propiedad desde Barbería.',
     );
+    expect(
+      within(dialogo).getByRole('link', { name: 'Cerrar o transferir la barbería' }),
+    ).toHaveAttribute('href', '/barberia/propiedad');
     expect(signInWithPopup).toHaveBeenCalledTimes(1);
     expect(deleteUser).not.toHaveBeenCalled();
     expect(signOut).toHaveBeenCalled();

@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 
 import type { PerfilUsuario } from '@/api/contrato';
+import { useMisTransferencias } from '@/api/propiedad';
 import { EstadoCarga } from '@/pantallas/estado-carga';
 import { EstadoError } from '@/pantallas/estado-error';
 import { nombreInicialPerfil } from '@/utilidades/nombre-perfil';
@@ -14,7 +15,12 @@ import { nombreInicialPerfil } from '@/utilidades/nombre-perfil';
 import { useBarberiaActiva } from './barberia-activa';
 import { crearEstadoSesionCerrada, leerEstadoAcceso } from './estado-acceso';
 import { useSesion } from './proveedor-sesion';
-import { limpiarOrigenRegistro, tieneOrigenRegistro } from './verificacion-correo';
+import {
+  limpiarOrigenRegistro,
+  marcarDestinoTransferencias,
+  tieneDestinoTransferencias,
+  tieneOrigenRegistro,
+} from './verificacion-correo';
 
 type Acceso =
   | 'cargando'
@@ -78,6 +84,11 @@ function useAcceso(): { acceso: Acceso; error: unknown; reintentar: () => void }
 function RedireccionSinSesion() {
   const { sesionPerdida } = useSesion();
   const ubicacion = useLocation();
+  useEffect(() => {
+    if (ubicacion.pathname === '/transferencias') {
+      marcarDestinoTransferencias();
+    }
+  }, [ubicacion.pathname]);
   const estado = sesionPerdida
     ? crearEstadoSesionCerrada(ubicacion, sesionPerdida.usuarioId)
     : undefined;
@@ -87,6 +98,7 @@ function RedireccionSinSesion() {
 // Rutas de administracion: solo propietarios.
 export function SoloPropietario() {
   const { acceso, error, reintentar } = useAcceso();
+  const transferencias = useMisTransferencias(acceso === 'sin-propietario');
   useEffect(() => {
     if (acceso === 'propietario') limpiarOrigenRegistro();
   }, [acceso]);
@@ -95,7 +107,14 @@ export function SoloPropietario() {
   if (acceso === 'sin-sesion') return <RedireccionSinSesion />;
   if (acceso === 'perfil-incompleto') return <Navigate to={RUTA_COMPLETAR_PERFIL} replace />;
   if (acceso === 'terminos-pendientes') return <Navigate to={RUTA_ACEPTAR_TERMINOS} replace />;
+  if (tieneDestinoTransferencias()) return <Navigate to="/transferencias" replace />;
   if (acceso === 'sin-propietario') {
+    if (transferencias.isPending) return <EstadoCarga />;
+    // D-153 (ajuste 4): si hay una transferencia pendiente, tiene prioridad sobre registrar
+    // barberia y sobre /sin-acceso. Si falla, sigue el acceso normal.
+    if ((transferencias.data?.length ?? 0) > 0) {
+      return <Navigate to="/transferencias" replace />;
+    }
     const destino = tieneOrigenRegistro() ? '/registrar-barberia' : '/sin-acceso';
     return <Navigate to={destino} replace />;
   }
@@ -131,12 +150,18 @@ export function ConSesion() {
 // /sin-acceso: con sesion y sin membresia PROPIETARIO.
 export function SoloSinPropietario() {
   const { acceso, error, reintentar } = useAcceso();
+  const transferencias = useMisTransferencias(acceso === 'sin-propietario');
   if (acceso === 'cargando') return <EstadoCarga />;
   if (acceso === 'error') return <EstadoError error={error} alReintentar={reintentar} />;
   if (acceso === 'sin-sesion') return <RedireccionSinSesion />;
   if (acceso === 'perfil-incompleto') return <Navigate to={RUTA_COMPLETAR_PERFIL} replace />;
   if (acceso === 'terminos-pendientes') return <Navigate to={RUTA_ACEPTAR_TERMINOS} replace />;
+  if (tieneDestinoTransferencias()) return <Navigate to="/transferencias" replace />;
   if (acceso === 'propietario') return <Navigate to="/" replace />;
+  if (transferencias.isPending) return <EstadoCarga />;
+  if ((transferencias.data?.length ?? 0) > 0) {
+    return <Navigate to="/transferencias" replace />;
+  }
   return <Outlet />;
 }
 
@@ -147,7 +172,9 @@ export function SoloPerfilIncompleto() {
   if (acceso === 'cargando') return <EstadoCarga />;
   if (acceso === 'error') return <EstadoError error={error} alReintentar={reintentar} />;
   if (acceso === 'sin-sesion') return <RedireccionSinSesion />;
-  if (acceso !== 'perfil-incompleto') return <Navigate to="/" replace />;
+  if (acceso !== 'perfil-incompleto') {
+    return <Navigate to={tieneDestinoTransferencias() ? '/transferencias' : '/'} replace />;
+  }
   return <Outlet />;
 }
 
@@ -157,7 +184,9 @@ export function SoloTerminosPendientes() {
   if (acceso === 'cargando') return <EstadoCarga />;
   if (acceso === 'error') return <EstadoError error={error} alReintentar={reintentar} />;
   if (acceso === 'sin-sesion') return <RedireccionSinSesion />;
-  if (acceso !== 'terminos-pendientes') return <Navigate to="/" replace />;
+  if (acceso !== 'terminos-pendientes') {
+    return <Navigate to={tieneDestinoTransferencias() ? '/transferencias' : '/'} replace />;
+  }
   return <Outlet />;
 }
 
@@ -171,6 +200,9 @@ export function SoloSinSesion() {
   const ubicacion = useLocation();
   if (estado === 'cargando') return <EstadoCarga />;
   if (estado === 'con-sesion') {
+    if (tieneDestinoTransferencias()) {
+      return <Navigate to="/transferencias" replace />;
+    }
     const estadoAcceso = leerEstadoAcceso(ubicacion.state);
     const destino =
       estadoAcceso?.sesionCerrada &&

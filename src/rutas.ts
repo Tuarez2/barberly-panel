@@ -8,12 +8,14 @@ import { textosRedesSociales } from '@/textos/redes-sociales';
 import { MarcoPanel } from '@/componentes/marco-panel';
 import { AccionCuenta } from '@/pantallas/accion-cuenta';
 import { Agenda } from '@/pantallas/agenda';
+import { BarberiaPropiedad } from '@/pantallas/barberia-propiedad';
 import { CitaPanel } from '@/pantallas/cita-panel';
 import { AceptarTerminos } from '@/pantallas/aceptar-terminos';
 import { Cierres } from '@/pantallas/cierres';
 import { CierresNuevo } from '@/pantallas/cierres-nuevo';
 import { ClientesInactivos } from '@/pantallas/clientes-inactivos';
 import { CompletarPerfil } from '@/pantallas/completar-perfil';
+import { Cuenta } from '@/pantallas/cuenta';
 import { Devoluciones } from '@/pantallas/devoluciones';
 import { EditarPerfil } from '@/pantallas/editar-perfil';
 import { EditarRedesPropietario } from '@/pantallas/editar-redes-propietario';
@@ -48,6 +50,7 @@ import { RegistrarBarberia } from '@/pantallas/registrar-barberia';
 import { SinAcceso } from '@/pantallas/sin-acceso';
 import { Suscripcion } from '@/pantallas/suscripcion';
 import { TableroTv } from '@/pantallas/tablero-tv';
+import { TransferenciasRecibidas } from '@/pantallas/transferencias';
 import { VerificarCorreo } from '@/pantallas/verificar-correo';
 import {
   ConBarberiaActiva,
@@ -124,7 +127,11 @@ export const rutas: RouteObject[] = [
   },
   {
     Component: ConSesion,
-    children: [{ path: '/registrar-barberia', Component: RegistrarBarberia }],
+    children: [
+      { path: '/registrar-barberia', Component: RegistrarBarberia },
+      { path: '/transferencias', Component: TransferenciasRecibidas },
+      { path: '/cuenta', Component: Cuenta },
+    ],
   },
   {
     Component: SoloPropietario,
@@ -168,6 +175,11 @@ export const rutas: RouteObject[] = [
               },
               { path: '/configurar', Component: Configurar },
               { path: '/barberia', Component: GestionDatos, handle: migas(m.barberia) },
+              {
+                path: '/barberia/propiedad',
+                Component: BarberiaPropiedad,
+                handle: migas(m.barberia, '/barberia', textos.propiedad.titulo),
+              },
               { path: '/servicios', Component: GestionServicios, handle: migas(m.servicios) },
               {
                 path: '/servicios/nuevo',

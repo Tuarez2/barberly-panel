@@ -66,7 +66,8 @@ describe('Paginas legales publicas (/terminos y /privacidad, D-53)', () => {
       await screen.findByRole('heading', { level: 1, name: 'Eliminar tu cuenta' }),
     ).toBeInTheDocument();
     expect(screen.getByText(/Escribe la palabra/)).toBeInTheDocument();
-    expect(screen.getByText(/propietario activo/)).toBeInTheDocument();
+    expect(screen.getByText('propietario activo')).toBeInTheDocument();
+    expect(screen.getByText(/cerrar la barbería o transferir la propiedad/)).toBeInTheDocument();
     expect(screen.queryByText(/\[privacidad@dominio\.ec\]/)).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /@/ })).not.toBeInTheDocument();
     expect(rutaActual(enrutador)).toBe('/eliminar-cuenta');

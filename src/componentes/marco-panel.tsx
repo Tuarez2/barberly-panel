@@ -3,6 +3,7 @@
 // barbería activa (AUT-09) se cambia desde el conmutador. El ítem activo lleva fondo, barra y
 // aria-current (no solo color).
 import {
+  ArrowRightLeft,
   CalendarDays,
   ChartColumn,
   CircleDollarSign,
@@ -22,10 +23,11 @@ import {
   Users,
 } from 'lucide-react';
 import { useId, useState } from 'react';
-import { type Blocker, NavLink, Outlet, useLocation } from 'react-router';
+import { type Blocker, Link, NavLink, Outlet, useLocation } from 'react-router';
 
 import { usePendientes } from '@/api/bloqueos';
 import { useContadorNotificaciones } from '@/api/notificaciones';
+import { useMisTransferencias } from '@/api/propiedad';
 import { useSuscripcion } from '@/api/suscripcion';
 import { AvisoSuscripcion } from '@/pantallas/suscripcion';
 import { useConfiguracion } from '@/api/panel';
@@ -39,6 +41,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/componentes/ui/toolti
 import { WordmarkBarlis } from '@/componentes/wordmark-barlis';
 import { etiquetaContadorNotificaciones } from '@/pantallas/notificaciones-utilidades';
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
+import {
+  leerAvisoTransferenciaAceptada,
+  limpiarAvisoTransferenciaAceptada,
+} from '@/sesion/verificacion-correo';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { cn } from '@/utilidades/cn';
@@ -392,12 +398,63 @@ export interface ContextoMarcoPanel {
   notificacionesNoLeidas: number;
 }
 
+function AvisoTransferenciaAceptada({ barberiaId }: { barberiaId: string }) {
+  const [nombre, setNombre] = useState<string | null>(() =>
+    leerAvisoTransferenciaAceptada(barberiaId),
+  );
+  if (!nombre) return null;
+  const tr = textos.transferenciasRecibidas;
+  return (
+    <div
+      role="status"
+      className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-tarjeta border border-acento/40 bg-superficie px-4 py-3"
+    >
+      <div className="grid gap-0.5">
+        <p className={cn(tipografia.cuerpoFuerte, 'text-tinta')}>
+          {tr.avisoPostAceptarTitulo(nombre)}
+        </p>
+        <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
+          {tr.avisoPostAceptarCuerpo}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button asChild size="sm" variant="outline">
+          <Link
+            to="/reglas"
+            onClick={() => {
+              limpiarAvisoTransferenciaAceptada(barberiaId);
+              setNombre(null);
+            }}
+          >
+            {tr.irAReglas}
+          </Link>
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            limpiarAvisoTransferenciaAceptada(barberiaId);
+            setNombre(null);
+          }}
+        >
+          {tr.cerrarAviso}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function MarcoPanel() {
   const modo = useModoMenu();
   const [hojaAbierta, setHojaAbierta] = useState(false);
   const { barberiaId } = useBarberiaActiva();
   const { noLeidas } = useContadorNotificaciones(barberiaId);
   const suscripcion = useSuscripcion(barberiaId);
+  // Ajuste 4: quien ya es dueno de otra barberia ve un aviso no bloqueante si tiene una transferencia pendiente.
+  const transferencias = useMisTransferencias(true);
+  const pendientesTransferencia = transferencias.data ?? [];
+  const primeraTransferencia = pendientesTransferencia[0];
 
   return (
     <div className={cn('min-h-dvh bg-fondo', modo !== 'movil' && 'flex')}>
@@ -444,6 +501,30 @@ export function MarcoPanel() {
         </aside>
       )}
       <main id="contenido" className="min-w-0 flex-1 px-5 py-8 md:px-8 md:py-10">
+        {primeraTransferencia ? (
+          <div
+            role="status"
+            className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-tarjeta border border-borde-secundario bg-superficie px-4 py-3"
+          >
+            <p className={cn(tipografia.textoChico, 'flex items-center gap-2 text-tinta')}>
+              <ArrowRightLeft
+                aria-hidden="true"
+                strokeWidth={1.75}
+                className="size-4 shrink-0 text-acento-texto"
+              />
+              {textos.transferenciasRecibidas.avisoPanelPendiente(
+                pendientesTransferencia.length,
+                primeraTransferencia.barberia.nombre,
+              )}
+            </p>
+            <Button asChild size="sm" variant="outline">
+              <Link to="/transferencias">{textos.transferenciasRecibidas.revisarSolicitud}</Link>
+            </Button>
+          </div>
+        ) : null}
+        {barberiaId ? (
+          <AvisoTransferenciaAceptada key={`tr-${barberiaId}`} barberiaId={barberiaId} />
+        ) : null}
         <AvisoSuscripcion datos={suscripcion.data} />
         {barberiaId ? (
           <AvisosConfiguracion

@@ -5,9 +5,11 @@ import { ExternalLink, Smartphone, Store } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
+import { ListaBarberiasCerradas } from '@/componentes/barberias-cerradas';
 import { BotonCerrarSesion } from '@/componentes/boton-cerrar-sesion';
 import { MarcoAcceso } from '@/componentes/marco-acceso';
 import { Button } from '@/componentes/ui/button';
+import { useSesion } from '@/sesion/proveedor-sesion';
 import { limpiarOrigenRegistro } from '@/sesion/verificacion-correo';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
@@ -21,8 +23,10 @@ function urlGooglePlay(): string {
 }
 
 export function SinAcceso() {
+  const { perfil } = useSesion();
   const [mostrarApp, setMostrarApp] = useState(false);
   const t = textos.sinAcceso;
+  const cerradas = perfil?.barberiasCerradas ?? [];
 
   useEffect(() => {
     limpiarOrigenRegistro();
@@ -31,6 +35,7 @@ export function SinAcceso() {
   return (
     <MarcoAcceso titulo={t.titulo} subtitulo={t.mensaje}>
       <div className="grid gap-3" data-testid="acciones-sin-acceso">
+        <ListaBarberiasCerradas barberias={cerradas} />
         <Link
           to="/registrar-barberia"
           className="flex min-h-14 items-start gap-3 rounded-boton border border-borde-secundario bg-fondo p-4 text-left text-tinta transition-colors hover:bg-superficie focus-visible:ring-3 focus-visible:ring-tinta/25 focus-visible:outline-none"
@@ -90,6 +95,18 @@ export function SinAcceso() {
         ) : null}
 
         <BotonCerrarSesion variante="outline" />
+
+        <div className="pt-1 text-center">
+          <Link
+            to="/cuenta"
+            className={cn(
+              tipografia.textoChico,
+              'inline-flex min-h-10 items-center justify-center px-3 text-texto-secundario underline underline-offset-4 transition-colors hover:text-tinta focus-visible:rounded-chico focus-visible:ring-3 focus-visible:ring-tinta/25 focus-visible:outline-none',
+            )}
+          >
+            {t.eliminarCuenta}
+          </Link>
+        </div>
       </div>
     </MarcoAcceso>
   );

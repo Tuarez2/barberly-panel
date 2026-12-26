@@ -323,14 +323,17 @@ export function EliminarCuenta() {
       otraRuta="/privacidad"
       textoOtraRuta={t.verPrivacidad}
     >
-      <SeccionLegal titulo="1. Cómo eliminar tu cuenta desde la app Barlis">
+      <SeccionLegal titulo="1. Cómo eliminar tu cuenta desde la app Barlis o el panel web">
         <ol className="list-decimal space-y-1.5 pl-5">
-          <li>Abre Barlis e inicia sesión con tu cuenta.</li>
+          <li>Abre Barlis o inicia sesión en el panel web con tu cuenta.</li>
           <li>
-            Ve a la pestaña <strong>Perfil</strong> y desplázate hasta el final.
+            En la app, ve a la pestaña <strong>Perfil</strong> y desplázate hasta el final; en el
+            panel web, entra a <strong>Perfil</strong> (si administras una barbería) o a{' '}
+            <strong>Eliminar mi cuenta</strong> desde la pantalla inicial si no tienes barberías
+            activas.
           </li>
           <li>
-            Toca <strong>Eliminar mi cuenta</strong>.
+            Toca o haz clic en <strong>Eliminar mi cuenta</strong>.
           </li>
           <li>
             Escribe la palabra <strong>ELIMINAR</strong> y confirma tu identidad volviendo a
@@ -355,8 +358,10 @@ export function EliminarCuenta() {
       <SeccionLegal titulo="2. Condiciones previas">
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
-            Si eres <strong>propietario activo</strong> de una barbería activa, primero debes
-            desactivar la barbería o transferir la propiedad a otro propietario desde el panel web.
+            Si eres <strong>propietario activo</strong> de una barbería activa, primero debes cerrar
+            la barbería o transferir la propiedad a otro propietario desde <strong>Barbería</strong>{' '}
+            en el panel web. Si cierras la barbería y luego eliminas tu cuenta sin que quede otro
+            propietario activo, no se podrá reabrir.
           </li>
           <li>
             Si eres <strong>barbero</strong> con citas futuras asignadas, primero deben completarse,

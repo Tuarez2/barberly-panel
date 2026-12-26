@@ -12,6 +12,8 @@ export const ESPERA_RESPUESTA_PESTANA_MS = 1_500;
 
 const CLAVE_ENVIO_VERIFICACION = 'barlis.verificacionEnvio';
 const CLAVE_ORIGEN_REGISTRO = 'barlis.origenRegistro';
+const CLAVE_DESTINO_TRANSFERENCIAS = 'barlis.destinoTransferencias';
+const PREFIJO_TRANSFERENCIA_ACEPTADA = 'barlis.transferenciaAceptada.';
 
 export type OrigenVerificacion = 'registro' | 'acceso';
 
@@ -20,6 +22,8 @@ export type MensajeVerificacionCorreo =
 
 const enviosMemoria = new Map<string, number>();
 let origenRegistroMemoria = false;
+let destinoTransferenciasMemoria = false;
+const avisosTransferenciaAceptadaMemoria = new Map<string, string>();
 
 function leerMapaEnvios(ahora: number): Record<string, number> {
   const resultado: Record<string, number> = {};
@@ -105,6 +109,65 @@ export function limpiarOrigenRegistro(): void {
   }
 }
 
+// D-153 (T10.351): marca fija de esta pestana para que /transferencias sobreviva a iniciar sesion,
+// crear cuenta, verificar correo y completar perfil (nunca guarda una ruta libre).
+export function marcarDestinoTransferencias(): void {
+  destinoTransferenciasMemoria = true;
+  try {
+    sessionStorage.setItem(CLAVE_DESTINO_TRANSFERENCIAS, '1');
+  } catch {
+    // Queda en memoria de esta pestana.
+  }
+}
+
+export function tieneDestinoTransferencias(): boolean {
+  try {
+    const guardado = sessionStorage.getItem(CLAVE_DESTINO_TRANSFERENCIAS);
+    if (guardado !== null) return guardado === '1';
+  } catch {
+    // Usa respaldo en memoria.
+  }
+  return destinoTransferenciasMemoria;
+}
+
+export function limpiarDestinoTransferencias(): void {
+  destinoTransferenciasMemoria = false;
+  try {
+    sessionStorage.removeItem(CLAVE_DESTINO_TRANSFERENCIAS);
+  } catch {
+    // Nada que limpiar.
+  }
+}
+
+// Aviso unico tras aceptar una transferencia: recuerda conectar cuenta de cobro para anticipos.
+export function marcarAvisoTransferenciaAceptada(barberiaId: string, nombreBarberia: string): void {
+  avisosTransferenciaAceptadaMemoria.set(barberiaId, nombreBarberia);
+  try {
+    sessionStorage.setItem(PREFIJO_TRANSFERENCIA_ACEPTADA + barberiaId, nombreBarberia);
+  } catch {
+    // Queda en memoria de esta pestana.
+  }
+}
+
+export function leerAvisoTransferenciaAceptada(barberiaId: string): string | null {
+  try {
+    const guardado = sessionStorage.getItem(PREFIJO_TRANSFERENCIA_ACEPTADA + barberiaId);
+    if (guardado !== null) return guardado;
+  } catch {
+    // Usa respaldo en memoria.
+  }
+  return avisosTransferenciaAceptadaMemoria.get(barberiaId) ?? null;
+}
+
+export function limpiarAvisoTransferenciaAceptada(barberiaId: string): void {
+  avisosTransferenciaAceptadaMemoria.delete(barberiaId);
+  try {
+    sessionStorage.removeItem(PREFIJO_TRANSFERENCIA_ACEPTADA + barberiaId);
+  } catch {
+    // Nada que limpiar.
+  }
+}
+
 export function esMensajeVerificacionCorreo(dato: unknown): dato is MensajeVerificacionCorreo {
   if (!dato || typeof dato !== 'object' || Array.isArray(dato)) return false;
   const claves = Object.keys(dato);
@@ -145,4 +208,6 @@ export function emitirMensajeVerificacion(mensaje: MensajeVerificacionCorreo): b
 export function reiniciarEstadoVerificacionPruebas(): void {
   enviosMemoria.clear();
   origenRegistroMemoria = false;
+  destinoTransferenciasMemoria = false;
+  avisosTransferenciaAceptadaMemoria.clear();
 }
