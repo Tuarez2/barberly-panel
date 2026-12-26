@@ -242,7 +242,7 @@ export const rutas: RouteObject[] = [
               {
                 path: '/clientes/:clave',
                 Component: FichaCliente,
-                handle: migas(m.agenda, '/agenda', textos.fichaCliente.titulo),
+                handle: migas(m.clientes, '/clientes-inactivos', textos.fichaCliente.titulo),
               },
               {
                 path: '/suscripcion',

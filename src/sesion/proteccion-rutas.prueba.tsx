@@ -190,6 +190,7 @@ describe('Cerrar sesion con cookie HttpOnly (AUT-03, D-149)', () => {
     );
     const { enrutador } = renderizarPanel('/');
 
+    fireEvent.click(await screen.findByTestId('boton-cuenta'));
     fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
 
     await screen.findByRole('heading', { name: 'Hola de nuevo' });
@@ -215,6 +216,7 @@ describe('Cerrar sesion con cookie HttpOnly (AUT-03, D-149)', () => {
     const api = conSesionGuardada(['PROPIETARIO']);
     api.responder('POST /autenticacion/panel/cerrar-sesion', () => new Promise<Response>(() => {}));
     const { enrutador } = renderizarPanel('/');
+    fireEvent.click(await screen.findByTestId('boton-cuenta'));
     const boton = await screen.findByRole('button', { name: 'Cerrar sesión' });
 
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -524,6 +526,7 @@ describe('Sesión terminada y regreso (D-147, T10.330)', () => {
     api.responder('POST /autenticacion/panel/firebase', canjeCorrecto());
     const { enrutador } = renderizarPanel('/servicios');
 
+    fireEvent.click(await screen.findByTestId('boton-cuenta'));
     fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
 
     await screen.findByRole('heading', { name: 'Hola de nuevo' });
@@ -543,6 +546,7 @@ describe('Sesión terminada y regreso (D-147, T10.330)', () => {
     api.responder('POST /autenticacion/panel/firebase', canjeCorrecto());
     const { enrutador } = renderizarPanel('/servicios');
 
+    fireEvent.click(await screen.findByTestId('boton-cuenta'));
     fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
 
     await screen.findByRole('heading', { name: 'Hola de nuevo' });
@@ -588,6 +592,7 @@ describe('Cierre pendiente y cambio de persona entre pestañas (D-149, retoque)'
     );
     const { enrutador } = renderizarPanel('/');
 
+    fireEvent.click(await screen.findByTestId('boton-cuenta'));
     fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
 
     await screen.findByRole('heading', { name: 'Hola de nuevo' });

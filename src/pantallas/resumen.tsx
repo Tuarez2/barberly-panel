@@ -2,7 +2,6 @@
 // día (con cobrado y esperado), comparativa semanal y gráfico de barras puro en SVG, avisos
 // enlazados a su destino (incluyendo citas sin cerrar → Agenda filtrada) y próximas citas.
 import {
-  Bell,
   Calendar,
   CalendarClock,
   CalendarX,
@@ -18,7 +17,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { DateTime } from 'luxon';
 import { useState } from 'react';
-import { Link, useNavigate, useOutletContext } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 import { actualizarVisibilidadBarberia, claveBarberia } from '@/api/barberias';
 import { usePendientes } from '@/api/bloqueos';
@@ -39,9 +38,7 @@ import { Chip } from '@/componentes/chip';
 import { EstadoError } from '@/componentes/estado-error';
 import { EstadoVacio } from '@/componentes/estado-vacio';
 import { FilaOpcion } from '@/componentes/fila-opcion';
-import type { ContextoMarcoPanel } from '@/componentes/marco-panel';
 import { Pagina } from '@/componentes/pagina';
-import { SelectorTema } from '@/componentes/selector-tema';
 import { formatearInstanteRegreso } from '@/componentes/tarjeta-visibilidad-barberia';
 import { Button } from '@/componentes/ui/button';
 import { Card, CardContent } from '@/componentes/ui/card';
@@ -53,8 +50,6 @@ import { textos } from '@/textos';
 import { mensajeDeError } from '@/textos/errores';
 import { cn } from '@/utilidades/cn';
 import { aFechaHoraLocal } from '@/utilidades/zona-horaria';
-
-import { etiquetaContadorNotificaciones } from './notificaciones-utilidades';
 
 import { destinoPaso } from './configuracion-pasos';
 import { ListaConfiguracion } from './configurar';
@@ -607,33 +602,8 @@ function TarjetaPorAprobar({ total, primario }: { total: number; primario: boole
   );
 }
 
-function AccionesResumen({ noLeidas }: { noLeidas: number }) {
-  const { notificaciones, notificacionesSinLeer } = textos.panel;
-  const etiqueta =
-    noLeidas > 0 ? `${notificaciones}, ${notificacionesSinLeer(noLeidas)}` : notificaciones;
-  return (
-    <>
-      <Button asChild variant="outline" size="icon" className="relative">
-        <Link to="/notificaciones" aria-label={etiqueta} title={notificaciones}>
-          <Bell aria-hidden="true" strokeWidth={1.75} className="size-5" />
-          {noLeidas > 0 ? (
-            <span
-              aria-hidden="true"
-              className="absolute top-0.5 right-0.5 inline-flex min-w-4 items-center justify-center rounded-total bg-primario px-1 text-xs leading-4 font-semibold text-sobre-primario"
-            >
-              {etiquetaContadorNotificaciones(noLeidas)}
-            </span>
-          ) : null}
-        </Link>
-      </Button>
-      <SelectorTema />
-    </>
-  );
-}
-
 export function Resumen() {
   const { perfil } = useSesion();
-  const { notificacionesNoLeidas } = useOutletContext<ContextoMarcoPanel>();
   const { barberiaId } = useBarberiaActiva();
   const navegar = useNavigate();
   const configuracion = useConfiguracion();
@@ -745,11 +715,7 @@ export function Resumen() {
   }
 
   return (
-    <Pagina
-      titulo={mostrarLista ? t.titulo : titulo}
-      ancho={mostrarLista ? undefined : 'ancho'}
-      acciones={<AccionesResumen noLeidas={notificacionesNoLeidas} />}
-    >
+    <Pagina titulo={mostrarLista ? t.titulo : titulo} ancho={mostrarLista ? undefined : 'ancho'}>
       {cuerpo}
     </Pagina>
   );

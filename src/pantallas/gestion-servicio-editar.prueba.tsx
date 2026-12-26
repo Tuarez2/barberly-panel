@@ -66,7 +66,7 @@ describe('Editar servicio (ADM-02, ADM-14, RN-21, D-49)', () => {
 
     const migas = screen.getByRole('navigation', { name: 'Migas de pan' });
     fireEvent.click(within(migas).getByRole('link', { name: 'Servicios' }));
-    await screen.findByRole('heading', { name: 'Servicios' });
+    await screen.findByRole('heading', { level: 1, name: 'Mi barbería: Servicios' });
   });
 
   it('ADM-02: PATCH solo con lo que cambio; las etiquetas reemplazan el conjunto y la descripcion vacia se borra', async () => {

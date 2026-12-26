@@ -84,7 +84,7 @@ function ubicacionDe({
   latitud,
   longitud,
 }: Pick<DetalleBarberia, 'latitud' | 'longitud'>): Ubicacion | null {
-  return latitud === null || longitud === null ? null : { latitud, longitud };
+  return latitud == null || longitud == null ? null : { latitud, longitud };
 }
 
 function mensajePortada(error: unknown): string {

@@ -1,12 +1,12 @@
 // E4D.G, T10.31 (D-82): pruebas de chips de marca del cliente en el panel (sin rojo primario en
 // Ausencias) y de la ficha del cliente (/clientes/:clave) con historial, 404 y sin correo ni CSV.
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { FichaCliente } from '@/api/contrato';
 import { MarcaClienteInsignia } from '@/componentes/marca-cliente';
 import { conSesionGuardada, json, membresia, perfilCon } from '@/pruebas/api-falsa';
-import { renderizarPanel } from '@/pruebas/renderizar';
+import { renderizarPanel, rutaActual } from '@/pruebas/renderizar';
 
 const corteFino = membresia('PROPIETARIO', 'Corte Fino', 1);
 const propietario = perfilCon([corteFino]);
@@ -94,6 +94,11 @@ describe('T10.31 (D-82): Ficha del cliente (/clientes/:clave)', () => {
     renderizarPanel(`/clientes/${encodeURIComponent(CLAVE)}`);
 
     expect(await screen.findByRole('heading', { name: 'Diego Vera' })).toBeInTheDocument();
+    const migas = screen.getByRole('navigation', { name: 'Migas de pan' });
+    expect(within(migas).getByRole('link', { name: 'Clientes' })).toHaveAttribute(
+      'href',
+      '/clientes-inactivos',
+    );
     expect(screen.getByText('0991112233')).toBeInTheDocument();
     expect(screen.getByTestId('marca-cliente-frecuente')).toHaveTextContent('Frecuente');
     expect(screen.getByText('6')).toBeInTheDocument();
@@ -114,10 +119,12 @@ describe('T10.31 (D-82): Ficha del cliente (/clientes/:clave)', () => {
       json({ error: { codigo: 'NO_ENCONTRADO', mensaje: 'Cliente no encontrado' } }, 404),
     );
 
-    renderizarPanel(`/clientes/${encodeURIComponent(CLAVE)}`);
+    const { enrutador } = renderizarPanel(`/clientes/${encodeURIComponent(CLAVE)}`);
 
     expect(
       await screen.findByText('No encontramos historial de este cliente en tu barbería.'),
     ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a Clientes' }));
+    await waitFor(() => expect(rutaActual(enrutador)).toBe('/clientes-inactivos'));
   });
 });

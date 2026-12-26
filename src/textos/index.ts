@@ -478,31 +478,40 @@ export const textos = {
       configurar: 'Ver visibilidad',
     },
   },
-  // Marco 2.0 del panel (panel-2.md, Arquitectura de información).
+  // Marco 2.0 del panel (panel-2.md, Arquitectura de información, D-155).
   panel: {
     menu: 'Menú del panel',
     abrirMenu: 'Abrir menú',
+    cerrarMenu: 'Cerrar menú',
     saltar: 'Saltar al contenido',
     conmutador: 'Barbería activa',
-    negocio: 'Negocio',
-    configuracion: 'Configuración',
     resumen: 'Resumen',
     notificaciones: 'Notificaciones',
     notificacionesSinLeer: (cantidad: number) =>
       cantidad === 1 ? '1 notificación sin leer' : `${cantidad} notificaciones sin leer`,
     agenda: 'Agenda',
+    devoluciones: 'Devoluciones',
+    clientes: 'Clientes',
     resenas: 'Reseñas',
     clientesInactivos: 'Por recuperar',
     estadisticas: 'Estadísticas',
+    miBarberia: 'Mi barbería',
+    datos: 'Datos',
     barberia: 'Barbería',
     servicios: 'Servicios',
-    horarios: 'Horarios y cierres',
-    // D-80: contador junto a Horarios y cierres.
+    horarios: 'Horarios',
+    // D-80, D-155: contador de bloqueos por aprobar.
     porAprobar: (cantidad: number) =>
       cantidad === 1 ? '1 bloqueo por aprobar' : `${cantidad} bloqueos por aprobar`,
     equipo: 'Equipo',
     reglas: 'Reglas y anticipo',
+    cuenta: 'Cuenta',
     perfil: 'Perfil',
+    miPlan: 'Mi plan',
+    pestanasDe: (seccion: string) => `Pestañas de ${seccion}`,
+    tituloDocumento: (pagina: string) => `${pagina} · Barlis`,
+    tituloDocumentoDefecto: 'Barlis · Panel',
+    aparienciaAnuncio: (modo: string) => `Apariencia: ${modo}`,
     migas: 'Migas de pan',
   },
   notificaciones: {
@@ -1106,6 +1115,8 @@ export const textos = {
     cerrado: 'Cerrado',
     rango: (desde: string, hasta: string) => `${desde} – ${hasta}`,
     pausa: (desde: string, hasta: string) => `Pausa ${desde} – ${hasta}`,
+    selectorEtiqueta: 'Horario de',
+    todaBarberia: 'Toda la barbería',
     pestanas: 'Horarios por persona',
     barberia: 'Barbería',
     sinHorarioBarberia:
@@ -1346,7 +1357,7 @@ export const textos = {
     limitePlan: 'Alcanzaste el límite de barberos activos de tu plan.',
     suscripcionSuspendida:
       'Tu suscripción está suspendida. Reactívala para sumar barberos activos.',
-    verSuscripcion: 'Ir a Suscripción',
+    verSuscripcion: 'Ir a Mi plan',
     estados: {
       ACTIVO: 'Activo',
       INVITADO: 'Invitado',
@@ -1496,7 +1507,7 @@ export const textos = {
   },
   // Reglas de reserva y anticipo (ADM-10, ADM-15, D-61 a D-65, RN-PNL-A; nodos 18:1450 y 19:1459).
   suscripcion: {
-    titulo: 'Suscripción',
+    titulo: 'Mi plan',
     planes: { BASICO: 'Básico', PRO: 'Pro' },
     estados: {
       PRUEBA: 'En prueba',
@@ -1505,7 +1516,7 @@ export const textos = {
       ACTIVA: 'Activa',
     },
     disponiblePro: 'Disponible en Pro',
-    verSuscripcion: 'Ver suscripción',
+    verSuscripcion: 'Ver mi plan',
     enGracia: (dias: number) => `Te quedan ${dias} días de gracia para activar un plan.`,
     suspendida:
       'La barbería está cerrada para nuevas reservas. Puedes seguir gestionando las citas existentes y las devoluciones.',
@@ -1643,7 +1654,7 @@ export const textos = {
     seccionBloqueos: 'Bloqueos de tu equipo',
     modoBloqueos: 'Cuando un barbero bloquea su agenda',
     ayudaModoBloqueos:
-      'Con «Avisarme», el bloqueo se aplica de inmediato y te avisamos. Con «Pedir mi aprobación», el horario queda apartado hasta que lo apruebes o rechaces en Horarios y cierres.',
+      'Con «Avisarme», el bloqueo se aplica de inmediato y te avisamos. Con «Pedir mi aprobación», el horario queda apartado hasta que lo apruebes o rechaces en Mi barbería → Horarios.',
     opcionesModoBloqueos: {
       AVISAR: 'Avisarme',
       APROBAR: 'Pedir mi aprobación',
@@ -1863,7 +1874,7 @@ export const textos = {
     error: 'No pudimos cargar la ficha del cliente.',
     reintentar: 'Reintentar',
     noEncontrado: 'No encontramos historial de este cliente en tu barbería.',
-    volverAgenda: 'Volver a la agenda',
+    volverClientes: 'Volver a Clientes',
     sinTelefono: 'Sin teléfono',
     llamar: 'Llamar',
     llamarA: (numero: string) => `Llamar al ${numero}`,
