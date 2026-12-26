@@ -13,6 +13,8 @@ import {
   intentarCerrarPendiente,
   limpiarTokenRenovacionHeredado,
   NOMBRE_BLOQUEO_SESION,
+  PLAZO_CIERRE_HTTP_MS,
+  PLAZO_SESION_HTTP_MS,
   renovarTokens,
 } from './almacen-sesion';
 import {
@@ -364,5 +366,210 @@ describe('Sesion del panel con cookie HttpOnly (D-12, AUT-04, D-149)', () => {
     expect(almacenSesion.usuarioGuardadoId()).toBeNull();
     expect(almacenSesion.metodoAcceso('u1')).toBeNull();
     expect(localStorage.getItem(CLAVE_METODO_ACCESO)).toBeNull();
+  });
+
+  it('D-154 (T10.355): servidor colgado al cerrar vence a los 5 s, aborta antes de soltar el bloqueo y conserva cierrePendiente', async () => {
+    vi.useFakeTimers();
+    try {
+      const api = crearApiFalsa();
+      const eventos: string[] = [];
+      let senalCierre: AbortSignal | undefined;
+
+      api.responder('POST /autenticacion/panel/cerrar-sesion', (solicitud) => {
+        senalCierre = solicitud.senal;
+        solicitud.senal?.addEventListener('abort', () => eventos.push('abort-cerrar'));
+        return new Promise<Response>(() => undefined);
+      });
+
+      const requestLock = vi.fn(async <R>(_nombre: string, fn: () => Promise<R>) => {
+        try {
+          return await fn();
+        } finally {
+          eventos.push(`soltar-bloqueo:aborted=${String(senalCierre?.aborted)}`);
+        }
+      });
+      Object.defineProperty(navigator, 'locks', {
+        value: { request: requestLock },
+        configurable: true,
+      });
+
+      try {
+        almacenSesion.marcarCierrePendiente();
+        const promesa = intentarCerrarPendiente();
+        await vi.advanceTimersByTimeAsync(PLAZO_CIERRE_HTTP_MS);
+
+        await expect(promesa).resolves.toBe(false);
+        expect(senalCierre?.aborted).toBe(true);
+        expect(eventos).toEqual(['abort-cerrar', 'soltar-bloqueo:aborted=true']);
+        expect(almacenSesion.tieneCierrePendiente()).toBe(true);
+      } finally {
+        Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true });
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('D-154 (T10.355): servidor colgado en renovar vence a los 15 s, aborta antes de soltar el bloqueo, no borra la sesion y una respuesta tardia no pisa la siguiente', async () => {
+    vi.useFakeTimers();
+    try {
+      const api = crearApiFalsa();
+      almacenSesion.guardarMetodoAcceso('u1', 'correo');
+      almacenSesion.guardarTokenAcceso('acceso-u1-anterior');
+      const eventos: string[] = [];
+      let senalRenovar: AbortSignal | undefined;
+      let resolverRenovarTardio!: (respuesta: Response) => void;
+
+      api.responder('POST /autenticacion/panel/renovar', (solicitud) => {
+        senalRenovar = solicitud.senal;
+        solicitud.senal?.addEventListener('abort', () => eventos.push('abort-renovar'));
+        return new Promise<Response>((resolver) => {
+          resolverRenovarTardio = resolver;
+        });
+      });
+      api.responder('POST /autenticacion/panel/firebase', () => {
+        eventos.push(`canje-u2:renovarAborted=${String(senalRenovar?.aborted)}`);
+        return json({
+          datos: {
+            tokenAcceso: 'acceso-u2-nuevo',
+            usuario: {
+              id: 'u2',
+              nombre: 'Luis',
+              correo: 'luis@correo.com',
+              telefono: null,
+              urlFoto: null,
+              perfilCompleto: true,
+              terminosVigentes: true,
+              versionTerminosVigente: '2026-12',
+            },
+          },
+        });
+      });
+
+      let colaLock: Promise<void> = Promise.resolve();
+      const requestLock = vi.fn(<R>(_nombre: string, fn: () => Promise<R>): Promise<R> => {
+        const turno = colaLock.then(async () => {
+          try {
+            return await fn();
+          } finally {
+            eventos.push('soltar-bloqueo');
+          }
+        });
+        colaLock = turno.then(
+          () => undefined,
+          () => undefined,
+        );
+        return turno;
+      });
+      Object.defineProperty(navigator, 'locks', {
+        value: { request: requestLock },
+        configurable: true,
+      });
+
+      try {
+        const promesaRenovar = renovarTokens();
+        // Mientras renovar tiene el bloqueo, otra persona intenta entrar y queda esperando el bloqueo.
+        const promesaCanjeU2 = canjearPanelSeguro({
+          idToken: 'id-u2',
+          dispositivo: 'Chrome en Linux',
+        });
+        const resultadoRenovar = promesaRenovar.catch((error: unknown) => error);
+
+        await vi.advanceTimersByTimeAsync(PLAZO_SESION_HTTP_MS);
+
+        const errorRenovar = await resultadoRenovar;
+        expect(errorRenovar).toMatchObject({ codigo: 'SIN_CONEXION' });
+        // Timeout tratado como red: nunca borra la sesion local.
+        expect(localStorage.getItem(CLAVE_METODO_ACCESO)).not.toBeNull();
+        expect(almacenSesion.tieneIndicioSesion()).toBe(true);
+
+        const datosU2 = await promesaCanjeU2;
+        expect(datosU2.tokenAcceso).toBe('acceso-u2-nuevo');
+        almacenSesion.guardarTokenAcceso(datosU2.tokenAcceso);
+
+        // La peticion vieja fue abortada ANTES de soltar el bloqueo y antes de iniciar el canje de u2.
+        expect(eventos).toEqual([
+          'abort-renovar',
+          'soltar-bloqueo',
+          'canje-u2:renovarAborted=true',
+          'soltar-bloqueo',
+        ]);
+
+        // Aunque el transporte ignorara el abort y resolviera tarde, nunca pisa el token de u2.
+        resolverRenovarTardio(json({ datos: { tokenAcceso: 'acceso-u1-tardio' } }));
+        await Promise.resolve();
+        expect(almacenSesion.tokenAcceso()).toBe('acceso-u2-nuevo');
+      } finally {
+        Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true });
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('D-154 (T10.355): canjearPanelSeguro con cierre colgado (> 5 s) y canje colgado (> 15 s) aborta ambos y conserva cierrePendiente', async () => {
+    vi.useFakeTimers();
+    try {
+      const api = crearApiFalsa();
+      let senalCierre: AbortSignal | undefined;
+      let senalCanje: AbortSignal | undefined;
+      almacenSesion.marcarCierrePendiente();
+
+      api.responder('POST /autenticacion/panel/cerrar-sesion', (solicitud) => {
+        senalCierre = solicitud.senal;
+        return new Promise<Response>(() => undefined);
+      });
+      api.responder('POST /autenticacion/panel/firebase', (solicitud) => {
+        senalCanje = solicitud.senal;
+        return new Promise<Response>(() => undefined);
+      });
+
+      const promesa = canjearPanelSeguro({
+        idToken: 'id-colgado',
+        dispositivo: 'Chrome en Linux',
+      }).catch((error: unknown) => error);
+
+      // Primero vence el cierre pendiente (5 s) y avanza al canje.
+      await vi.advanceTimersByTimeAsync(PLAZO_CIERRE_HTTP_MS);
+      expect(senalCierre?.aborted).toBe(true);
+      expect(almacenSesion.tieneCierrePendiente()).toBe(true);
+
+      // Luego vence el canje (15 s): aborta el canje, rechaza con SIN_CONEXION y mantiene cierrePendiente.
+      await vi.advanceTimersByTimeAsync(PLAZO_SESION_HTTP_MS);
+      const error = await promesa;
+      expect(error).toMatchObject({ codigo: 'SIN_CONEXION' });
+      expect(senalCanje?.aborted).toBe(true);
+      expect(almacenSesion.tieneCierrePendiente()).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('D-154 (T10.355): renovarTokens con cierrePendiente y servidor colgado vence a los 5 s sin renovar ni limpiar cierrePendiente', async () => {
+    vi.useFakeTimers();
+    try {
+      const api = crearApiFalsa();
+      let senalCierre: AbortSignal | undefined;
+      almacenSesion.guardarMetodoAcceso('u1', 'correo');
+      almacenSesion.marcarCierrePendiente();
+
+      api.responder('POST /autenticacion/panel/cerrar-sesion', (solicitud) => {
+        senalCierre = solicitud.senal;
+        return new Promise<Response>(() => undefined);
+      });
+      api.responder('POST /autenticacion/panel/renovar', () =>
+        json({ datos: { tokenAcceso: 'no-debe-llamarse' } }),
+      );
+
+      const promesa = renovarTokens();
+      await vi.advanceTimersByTimeAsync(PLAZO_CIERRE_HTTP_MS);
+
+      await expect(promesa).resolves.toBe(false);
+      expect(senalCierre?.aborted).toBe(true);
+      expect(api.solicitudes('POST /autenticacion/panel/renovar')).toHaveLength(0);
+      expect(almacenSesion.tieneCierrePendiente()).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

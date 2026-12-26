@@ -269,7 +269,7 @@ function ContenidoPropiedad({ barberiaId, membresiaId, zonaHoraria, estado }: Pr
                 <Button
                   type="button"
                   variant="outline"
-                  className="w-full whitespace-normal text-center sm:w-auto"
+                  className="h-auto w-full whitespace-normal py-3 text-center sm:w-auto"
                   disabled={mutacionCancelar.isPending}
                   aria-busy={mutacionCancelar.isPending}
                   onClick={() => {
@@ -349,7 +349,7 @@ function ContenidoPropiedad({ barberiaId, membresiaId, zonaHoraria, estado }: Pr
                 <Button
                   type="button"
                   variant="outline"
-                  className="w-full whitespace-normal text-center sm:w-auto"
+                  className="h-auto w-full whitespace-normal py-3 text-center sm:w-auto"
                   disabled={!transferibleAhora}
                   onClick={abrirTransferencia}
                 >
@@ -411,7 +411,7 @@ function ContenidoPropiedad({ barberiaId, membresiaId, zonaHoraria, estado }: Pr
             <Button
               type="button"
               variant="destructive"
-              className="w-full whitespace-normal text-center sm:w-auto"
+              className="h-auto w-full whitespace-normal py-3 text-center sm:w-auto"
               disabled={!cerrableAhora}
               onClick={() => setDialogoCerrar(true)}
             >

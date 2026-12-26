@@ -591,6 +591,8 @@ describe('T10.350 y T10.351 (D-153): cerrar, reabrir y transferir en el panel', 
       name: 'Enviar solicitud de transferencia',
     });
     expect(botonEnviar).toHaveAttribute('data-variant', 'outline');
+    expect(botonEnviar.className).toContain('h-auto');
+    expect(botonEnviar.className).toContain('py-3');
     const botonCerrar = screen.getByRole('button', { name: 'Cerrar barbería' });
     expect(botonCerrar).toHaveAttribute('data-variant', 'destructive');
 
@@ -881,5 +883,155 @@ describe('T10.350 y T10.351 (D-153): cerrar, reabrir y transferir en el panel', 
     });
     expect(screen.queryByRole('button', { name: 'Reabrir' })).not.toBeInTheDocument();
     vistaReabrir.unmount();
+  });
+
+  it('D-154 (T10.355): si ya tiene otra barbería, acepta transferencia y falla GET /usuarios/yo, tras Reintentar entra a la barbería recibida', async () => {
+    reautenticarConCorreoMock.mockResolvedValue({
+      idToken: 'tok-reauth',
+      cerrarSesionFirebase: vi.fn().mockResolvedValue(undefined),
+      eliminarCuentaFirebase: vi.fn().mockResolvedValue(undefined),
+    });
+
+    let falloPerfil = false;
+    let aceptadaYa = false;
+    const rutasResumenConsultadas: string[] = [];
+
+    const membresiaExistente = {
+      id: MEMBRESIA_1,
+      rol: 'PROPIETARIO' as const,
+      barberoId: null,
+      puedeEditarHorario: null,
+      barberia: { id: BARBERIA_1, nombre: 'Barbería Existente' },
+    };
+    const membresiaRecibida = {
+      id: MEMBRESIA_2,
+      rol: 'PROPIETARIO' as const,
+      barberoId: null,
+      puedeEditarHorario: null,
+      barberia: { id: BARBERIA_2, nombre: 'Barbería Recibida' },
+    };
+    const pendiente: TransferenciaRecibida = {
+      id: TRANSFERENCIA_1,
+      barberia: { id: BARBERIA_2, nombre: 'Barbería Recibida' },
+      transferidaPor: { nombre: 'Ana Propietaria' },
+      venceEn: '2027-01-02T15:00:00.000Z',
+      creadaEn: '2026-12-26T15:00:00.000Z',
+    };
+
+    almacenBarberiaActiva.guardar(MEMBRESIA_1);
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.endsWith('/autenticacion/panel/renovar')) {
+        return respuestaJson({ datos: { tokenAcceso: 'tok-acceso' } });
+      }
+      if (url.endsWith('/usuarios/yo')) {
+        if (falloPerfil) {
+          return respuestaJson({ error: { codigo: 'INTERNO', mensaje: 'fallo temporal' } }, 500);
+        }
+        return respuestaJson({
+          datos: crearPerfil({
+            membresias: aceptadaYa ? [membresiaExistente, membresiaRecibida] : [membresiaExistente],
+          }),
+        });
+      }
+      if (url.endsWith('/transferencias/mias')) {
+        return respuestaJson({ datos: aceptadaYa ? [] : [pendiente] });
+      }
+      if (url.endsWith(`/transferencias/${TRANSFERENCIA_1}/aceptar`) && init?.method === 'POST') {
+        aceptadaYa = true;
+        falloPerfil = true;
+        return respuestaJson({
+          datos: {
+            id: TRANSFERENCIA_1,
+            barberia: { id: BARBERIA_2, nombre: 'Barbería Recibida' },
+            membresiaId: MEMBRESIA_2,
+            publicada: true,
+            anticipoDesactivado: true,
+          },
+        });
+      }
+      if (url.includes('/resumen')) {
+        rutasResumenConsultadas.push(url);
+        return respuestaJson({
+          datos: {
+            fecha: '2026-12-26',
+            citasHoy: 0,
+            pendientesHoy: 0,
+            completadasHoy: 0,
+            canceladasHoy: 0,
+            ausentesHoy: 0,
+            ingresosHoy: '0.00',
+            proximasCitas: [],
+            barberosActivosHoy: 1,
+            citasSinCerrar: 0,
+          },
+        });
+      }
+      if (url.includes('/notificaciones')) {
+        return respuestaJson({
+          datos: [],
+          meta: { limite: 1, siguienteCursor: null, noLeidas: 0 },
+        });
+      }
+      if (url.includes('/suscripcion')) {
+        return respuestaJson({
+          datos: {
+            plan: 'PRO',
+            estado: 'PRUEBA',
+            pruebaVenceEn: '2027-01-25T15:00:00.000Z',
+            graciaVenceEn: '2027-01-30T15:00:00.000Z',
+            periodoVenceEn: null,
+            suspendidaEn: null,
+            retenerHastaEn: null,
+            barberosActivos: 1,
+            limiteBarberos: 10,
+            precios: { BASICO: '10.00', PRO: '20.00' },
+            pagoSimuladoDisponible: true,
+          },
+        });
+      }
+      if (url.includes('/configuracion')) {
+        return respuestaJson({
+          datos: {
+            publicada: true,
+            visibleParaClientes: true,
+            fechaRegresoEn: null,
+            activo: true,
+            progreso: { completos: 6, total: 6 },
+            pasos: [],
+          },
+        });
+      }
+      if (url.includes('/agenda') || url.includes('/bloqueos')) {
+        return respuestaJson({ datos: [] });
+      }
+      return respuestaJson({ datos: {} });
+    });
+
+    const vista = montar('/transferencias');
+    fireEvent.click(await screen.findByRole('button', { name: 'Aceptar propiedad' }));
+    fireEvent.change(screen.getByLabelText('Confirma con tu contraseña'), {
+      target: { value: 'ClaveSegura1' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar y aceptar' }));
+
+    await waitFor(() => {
+      expect(vista.router.state.location.pathname).toBe('/');
+      expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+    });
+    expect(almacenBarberiaActiva.leer()).toBe(MEMBRESIA_2);
+
+    // Al reintentar cuando /usuarios/yo responde 200 con ambas barberías, entra a la recibida (BARBERIA_2).
+    falloPerfil = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    await waitFor(() => {
+      expect(vista.router.state.location.pathname).toBe('/resumen');
+      expect(rutasResumenConsultadas.some((u) => u.includes(BARBERIA_2))).toBe(true);
+    });
+    expect(almacenBarberiaActiva.leer()).toBe(MEMBRESIA_2);
+    expect(rutasResumenConsultadas.some((u) => u.includes(BARBERIA_1))).toBe(false);
+    vista.unmount();
   });
 });
