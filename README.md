@@ -44,6 +44,19 @@ Luego configura `EXPO_PUBLIC_URL_PANEL` en `frontend/.env` con la IP local de tu
 
 `src/api/contrato.ts` es una copia byte a byte de `src/compartido/contrato.ts` de `barberly-api`.
 
+## Seguridad y cabeceras del hosting (CSP y HSTS, D-154)
+
+Al compilar (`npm run build`), `vite.config.ts` inyecta `<meta http-equiv="Content-Security-Policy">` justo después de `<meta charset="UTF-8" />` usando únicamente el origen de `VITE_URL_API` (si falta, compila con advertencia y omite ese origen; si es inválida, falla). `vite preview` añade además las cabeceras que no funcionan en `<meta>`.
+
+En producción, el hosting (Cloudflare Pages, Vercel, Nginx, etc.) **debe** enviar estas cabeceras HTTP en todas las respuestas HTML del panel:
+
+- `Content-Security-Policy: frame-ancestors 'none'` (o la política completa en cabecera HTTP; si se activa almacenamiento externo S3/R2 para fotos, añadir su origen exacto a `img-src`).
+- `Strict-Transport-Security: max-age=31536000; includeSubDomains` (solo sobre HTTPS).
+- `X-Frame-Options: DENY`
+- `X-Content-Type-Options: nosniff`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=()`
+
 ## Verificación
 
 Desde la carpeta raíz `Barberly/`:
