@@ -1,26 +1,20 @@
-// Ícono y pantalla de cada paso de "Configura tu barbería" (panel-2.md, PNL-03).
-import {
-  CalendarClock,
-  Clock,
-  Image,
-  type LucideIcon,
-  MapPin,
-  Scissors,
-  Store,
-  Users,
-} from 'lucide-react';
-
 import type { PasoConfiguracion } from '@/api/contrato';
 
-export const DESTINO_PASO: Record<
-  PasoConfiguracion['codigo'],
-  { ruta: string; Icono: LucideIcon }
-> = {
-  DATOS: { ruta: '/barberia', Icono: Store },
-  SERVICIOS: { ruta: '/servicios/nuevo', Icono: Scissors },
-  HORARIO: { ruta: '/horarios', Icono: Clock },
-  EQUIPO: { ruta: '/equipo', Icono: Users },
-  HORARIO_BARBEROS: { ruta: '/equipo', Icono: CalendarClock },
-  PORTADA: { ruta: '/barberia', Icono: Image },
-  UBICACION: { ruta: '/barberia', Icono: MapPin },
-};
+export function destinoPaso(paso: PasoConfiguracion): string | undefined {
+  switch (paso.codigo) {
+    case 'DATOS':
+      return '/barberia#datos';
+    case 'UBICACION':
+      return '/barberia#ubicacion';
+    case 'PORTADA':
+      return '/barberia#portada';
+    case 'SERVICIOS':
+      return paso.completo ? '/servicios' : '/servicios/nuevo';
+    case 'HORARIO':
+      return '/horarios';
+    case 'EQUIPO':
+      return paso.membresiaId ? `/equipo/${paso.membresiaId}#servicios` : '/equipo/invitar';
+    case 'HORARIO_BARBEROS':
+      return paso.membresiaId ? `/equipo/${paso.membresiaId}#horario` : undefined;
+  }
+}

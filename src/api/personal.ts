@@ -106,6 +106,49 @@ export function usePersonal(pagina = 1) {
   });
 }
 
+async function buscarPaginaPersonal(
+  barberiaId: string,
+  coincide: (item: ElementoPersonal) => boolean,
+  senal: AbortSignal,
+  primeraPagina = 1,
+) {
+  const inicial = await listarPersonal(barberiaId, primeraPagina, senal);
+  if (inicial.datos.some(coincide)) return inicial;
+  const paginas = Math.ceil(inicial.meta.total / inicial.meta.limite);
+  for (let indice = 1; indice <= paginas; indice += 1) {
+    if (indice === primeraPagina) continue;
+    const resultado = await listarPersonal(barberiaId, indice, senal);
+    if (resultado.datos.some(coincide)) return resultado;
+  }
+  return inicial;
+}
+
+export function usePersonalDetalle(membresiaId: string | undefined, pagina: number) {
+  const { barberiaId } = useBarberiaActiva();
+  const id = barberiaId ?? '';
+  return useQuery({
+    queryKey: [...clavePersonal(id), 'detalle', membresiaId, pagina],
+    queryFn: ({ signal }) =>
+      buscarPaginaPersonal(id, (item) => item.membresiaId === membresiaId, signal, pagina),
+    enabled: barberiaId !== null && membresiaId !== undefined,
+  });
+}
+
+export function useInvitacionPendiente() {
+  const { barberiaId } = useBarberiaActiva();
+  const id = barberiaId ?? '';
+  const esInvitacion = (item: ElementoPersonal) =>
+    item.rol === 'BARBERO' && item.estado === 'INVITADO';
+  return useQuery({
+    queryKey: [...clavePersonal(id), 'invitacion-pendiente'],
+    queryFn: async ({ signal }) => {
+      const pagina = await buscarPaginaPersonal(id, esInvitacion, signal);
+      return pagina.datos.find(esInvitacion) ?? null;
+    },
+    enabled: barberiaId !== null,
+  });
+}
+
 export async function invalidarTrasCambioPersonal(
   clienteConsultas: QueryClient,
   barberiaId: string,

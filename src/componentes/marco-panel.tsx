@@ -30,6 +30,7 @@ import { useSuscripcion } from '@/api/suscripcion';
 import { AvisoSuscripcion } from '@/pantallas/suscripcion';
 import { useConfiguracion } from '@/api/panel';
 import { ConfirmarSalida, useHayCambiosPendientes } from '@/componentes/barra-cambios';
+import { AvisosConfiguracion } from '@/componentes/avisos-configuracion';
 import { BotonCerrarSesion } from '@/componentes/boton-cerrar-sesion';
 import { Button } from '@/componentes/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/componentes/ui/popover';
@@ -260,7 +261,7 @@ function ItemMenu({
             ) : (
               <span
                 aria-hidden="true"
-                className="ml-auto inline-flex min-w-5 items-center justify-center rounded-total bg-acento px-1.5 text-xs font-semibold text-tinta"
+                className="ml-auto inline-flex min-w-5 items-center justify-center rounded-total bg-acento px-1.5 text-xs font-semibold text-velo"
               >
                 {textoNumero}
               </span>
@@ -336,7 +337,7 @@ function Menu({ compacto, alNavegar }: { compacto: boolean; alNavegar?: () => vo
                 {grupo.clave === 'configuracion' && pendientes > 0 && !compacto ? (
                   <>
                     <span className="sr-only">{textos.configuracion.pendientes(pendientes)}</span>
-                    <span aria-hidden="true" className="rounded-total bg-acento px-1.5 text-tinta">
+                    <span aria-hidden="true" className="rounded-total bg-acento px-1.5 text-velo">
                       {pendientes}
                     </span>
                   </>
@@ -444,6 +445,13 @@ export function MarcoPanel() {
       )}
       <main id="contenido" className="min-w-0 flex-1 px-5 py-8 md:px-8 md:py-10">
         <AvisoSuscripcion datos={suscripcion.data} />
+        {barberiaId ? (
+          <AvisosConfiguracion
+            key={barberiaId}
+            barberiaId={barberiaId}
+            consultarSuscripcion={suscripcion.refetch}
+          />
+        ) : null}
         <Outlet context={{ notificacionesNoLeidas: noLeidas } satisfies ContextoMarcoPanel} />
       </main>
     </div>

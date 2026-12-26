@@ -9,11 +9,9 @@ import {
   Clock,
   Clock3,
   DollarSign,
-  Eye,
   EyeOff,
   Gauge,
   type LucideIcon,
-  Rocket,
   UserPlus,
   UserRoundX,
 } from 'lucide-react';
@@ -24,6 +22,7 @@ import { Link, useNavigate, useOutletContext } from 'react-router';
 
 import { actualizarVisibilidadBarberia, claveBarberia } from '@/api/barberias';
 import { usePendientes } from '@/api/bloqueos';
+import { useCitas } from '@/api/citas';
 import type {
   AvisoResumen,
   ComparacionSemanaAnterior,
@@ -47,7 +46,6 @@ import { formatearInstanteRegreso } from '@/componentes/tarjeta-visibilidad-barb
 import { Button } from '@/componentes/ui/button';
 import { Card, CardContent } from '@/componentes/ui/card';
 import { Skeleton } from '@/componentes/ui/skeleton';
-import { PREFIJO_VISIBLE_OCULTA } from '@/sesion/almacen-barberia-activa';
 import { useBarberiaActiva } from '@/sesion/barberia-activa';
 import { useSesion } from '@/sesion/proveedor-sesion';
 import { tipografia } from '@/tema';
@@ -58,87 +56,26 @@ import { aFechaHoraLocal } from '@/utilidades/zona-horaria';
 
 import { etiquetaContadorNotificaciones } from './notificaciones-utilidades';
 
-import { DESTINO_PASO } from './configuracion-pasos';
+import { destinoPaso } from './configuracion-pasos';
+import { ListaConfiguracion } from './configurar';
 
 const t = textos.configuracion;
 const r = textos.resumen;
+// El listado admite rangos históricos. Se pide una fila para saber si hubo citas fuera del Resumen.
+const HISTORIAL = { desde: '0100-01-01', hasta: '9999-12-30', limite: 1 };
 
-const claveOculta = (barberiaId: string) => `${PREFIJO_VISIBLE_OCULTA}${barberiaId}`;
-
-function leerOculta(barberiaId: string): boolean {
-  try {
-    return localStorage.getItem(claveOculta(barberiaId)) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function TarjetaConfiguracion({
-  configuracion,
-  barberiaId,
-}: {
-  configuracion: ConfiguracionBarberia;
-  barberiaId: string;
-}) {
-  const [oculta, setOculta] = useState(() => leerOculta(barberiaId));
-  const { progreso, pasos, publicada, visibleParaClientes } = configuracion;
-  const completa = progreso.completos >= progreso.total;
-
-  if (completa) {
-    if (oculta || !visibleParaClientes) return null;
-    // Solo cierra este aviso en este navegador: la barbería sigue visible para los clientes.
-    const cerrarAviso = () => {
-      try {
-        localStorage.setItem(claveOculta(barberiaId), '1');
-      } catch {
-        // Sin almacenamiento solo se oculta en esta visita.
-      }
-      setOculta(true);
-    };
-    return (
-      <div
-        role="status"
-        data-testid="aviso-visible"
-        className="flex flex-wrap items-center justify-between gap-2 rounded-tarjeta border border-borde bg-superficie px-4 py-2.5"
-      >
-        <div className="flex min-w-0 items-center gap-2.5">
-          <Eye aria-hidden="true" strokeWidth={1.75} className="size-4 shrink-0 text-exito" />
-          <p className={cn(tipografia.textoChico, 'text-tinta')}>
-            <strong className="font-semibold">{t.visibleTitulo}</strong>
-            <span className="text-texto-secundario"> · {t.visibleTexto}</span>
-          </p>
-        </div>
-        <Button type="button" variant="ghost" size="sm" onClick={cerrarAviso}>
-          {t.entendido}
-        </Button>
-      </div>
-    );
-  }
-
+function TarjetaConfiguracion({ configuracion }: { configuracion: ConfiguracionBarberia }) {
+  const { progreso, pasos } = configuracion;
   const siguiente = pasos.find((paso) => paso.requerido && !paso.completo);
+  if (!siguiente) return null;
   return (
-    <Card
-      data-testid="tarjeta-configuracion"
-      className={cn('py-4', !publicada && 'border-2 border-acento')}
-    >
+    <Card data-testid="tarjeta-configuracion" className="py-4">
       <CardContent className="grid gap-3">
-        <div className="flex items-center gap-3">
-          <Rocket aria-hidden="true" strokeWidth={1.75} className="size-6 shrink-0 text-primario" />
-          <div className="min-w-0 flex-1">
-            <h2 className={cn(tipografia.cuerpoFuerte, 'text-tinta')}>{t.titulo}</h2>
-            {publicada ? null : (
-              <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{t.noVisible}</p>
-            )}
-          </div>
-          <Link
-            to="/configurar"
-            className={cn(
-              tipografia.textoChico,
-              'font-semibold text-tinta underline underline-offset-4',
-            )}
-          >
-            {t.verTodo}
-          </Link>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className={cn(tipografia.subtitulo, 'text-tinta')}>{t.titulo}</h2>
+          <Button asChild variant="outline">
+            <Link to="/configurar">{t.verTodo}</Link>
+          </Button>
         </div>
         <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
           {t.progreso(progreso.completos, progreso.total)}
@@ -148,19 +85,11 @@ function TarjetaConfiguracion({
           total={progreso.total}
           etiqueta={t.progresoEtiqueta}
         />
-        {siguiente ? (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className={cn(tipografia.cuerpo, 'text-tinta')}>
-              <span className="text-texto-secundario">{t.siguiente}: </span>
-              {t.pasos[siguiente.codigo].titulo}
-            </p>
-            <Button asChild>
-              <Link to={DESTINO_PASO[siguiente.codigo].ruta}>
-                {t.pasos[siguiente.codigo].boton}
-              </Link>
-            </Button>
-          </div>
-        ) : null}
+        <Button asChild className="justify-self-start">
+          <Link to={destinoPaso(siguiente) ?? '/configurar'}>
+            {t.pasos[siguiente.codigo].boton}
+          </Link>
+        </Button>
       </CardContent>
     </Card>
   );
@@ -168,7 +97,6 @@ function TarjetaConfiguracion({
 
 const DIAS_CORTOS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'] as const;
 
-// Si la cita es hoy muestra solo la hora ("15:30"); otro día agrega el día corto ("Dom 6 · 09:15").
 function etiquetaProxima(iso: string, fechaHoy: string, zonaHoraria: string): string {
   const local = aFechaHoraLocal(iso, zonaHoraria);
   if (local.fecha === fechaHoy) return local.hora;
@@ -720,11 +648,29 @@ export function Resumen() {
   };
 
   let cuerpo: React.ReactNode;
-  if (configuracion.isError || resumen.isError) {
+  const tieneCitasEnResumen =
+    resumen.data &&
+    (resumen.data.citas.total > 0 ||
+      resumen.data.proximas.length > 0 ||
+      resumen.data.serieSemanal?.some((dia) => dia.citas > 0));
+  const consultarHistorial =
+    configuracion.data?.publicada === false &&
+    Boolean(resumen.data) &&
+    !resumen.isError &&
+    !tieneCitasEnResumen;
+  const historial = useCitas(consultarHistorial ? barberiaId : null, HISTORIAL);
+  const cargandoHistorial = consultarHistorial && historial.isPending;
+  const tieneCitas = tieneCitasEnResumen || (historial.data?.meta.total ?? 0) > 0;
+  const mostrarLista =
+    configuracion.data?.publicada === false &&
+    (resumen.isError || (resumen.data && !cargandoHistorial && !tieneCitas));
+  if (mostrarLista && configuracion.data) {
+    cuerpo = <ListaConfiguracion configuracion={configuracion.data} />;
+  } else if (configuracion.isError || resumen.isError) {
     cuerpo = (
       <EstadoError mensaje={t.error} textoReintentar={t.reintentar} alReintentar={reintentar} />
     );
-  } else if (!configuracion.data || !resumen.data || !barberiaId) {
+  } else if (!configuracion.data || !resumen.data || !barberiaId || cargandoHistorial) {
     cuerpo = (
       <div className="grid gap-4" aria-hidden="true">
         <Skeleton className="h-28 w-full" />
@@ -743,13 +689,14 @@ export function Resumen() {
     const { progreso, pasos } = configuracion.data;
     const tieneAccionConfig =
       progreso.completos < progreso.total && pasos.some((paso) => paso.requerido && !paso.completo);
-    // Un solo botón principal por pantalla (E4B.N): pausa vencida → configuración → por aprobar → vacío.
-    const pausadaPrimario = pausada && pausaVencida;
+    // Un solo botón principal por pantalla (E4B.N): configuración → pausa vencida → por aprobar → vacío.
+    const pausadaPrimario = pausada && pausaVencida && !tieneAccionConfig;
     const porAprobarPrimario = !pausadaPrimario && !tieneAccionConfig && pendientesPorAprobar > 0;
     const vacioPrimario = !pausadaPrimario && !tieneAccionConfig && !porAprobarPrimario;
     const tieneActividadSemanal = resumen.data.serieSemanal?.some((dia) => dia.citas > 0) ?? false;
     cuerpo = (
       <>
+        {!publicada ? <TarjetaConfiguracion configuracion={configuracion.data} /> : null}
         {pausada ? (
           <TarjetaBarberiaPausada
             barberiaId={barberiaId}
@@ -760,7 +707,6 @@ export function Resumen() {
           />
         ) : null}
         <TarjetaPorAprobar total={pendientesPorAprobar} primario={porAprobarPrimario} />
-        <TarjetaConfiguracion configuracion={configuracion.data} barberiaId={barberiaId} />
         {resumen.data.citas.total === 0 ? (
           <>
             <EstadoVacio
@@ -800,8 +746,8 @@ export function Resumen() {
 
   return (
     <Pagina
-      titulo={titulo}
-      ancho="ancho"
+      titulo={mostrarLista ? t.titulo : titulo}
+      ancho={mostrarLista ? undefined : 'ancho'}
       acciones={<AccionesResumen noLeidas={notificacionesNoLeidas} />}
     >
       {cuerpo}

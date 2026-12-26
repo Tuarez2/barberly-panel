@@ -23,6 +23,7 @@ const MENSAJES: Record<string, string> = {
   ULTIMO_PROPIETARIO: 'La barbería necesita al menos un propietario activo.',
   ANTICIPO_NO_DISPONIBLE:
     'El anticipo aún no está disponible. Se habilitará cuando activemos los pagos en línea.',
+  UBICACION_REQUERIDA: 'Puedes mover el pin para ajustar la ubicación de tu barbería.',
   BARBERIA_PAUSADA: 'La barbería está pausada y no admite reservas nuevas.',
   ANTICIPO_SUPERA_PRECIO:
     'El anticipo ya pagado por el cliente supera el precio del servicio elegido.',

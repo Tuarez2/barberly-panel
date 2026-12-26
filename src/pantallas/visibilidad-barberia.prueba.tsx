@@ -1,5 +1,5 @@
 // O4 "Visible para clientes" en /barberia y /resumen (E4D.H, T10.38, D-83, RN-PAU-A, RN-PAU-B).
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { Settings } from 'luxon';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -235,7 +235,10 @@ describe('O4 — Visible para clientes en /barberia y /resumen (D-83)', () => {
 
     fireEvent.click(within(tarjeta).getByRole('button', { name: 'Reactivar barbería' }));
 
-    await screen.findByTestId('aviso-visible');
+    await waitFor(() =>
+      expect(screen.queryByTestId('tarjeta-barberia-pausada')).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText('Tu barbería ya está publicada')).not.toBeInTheDocument();
     expect(cuerposPatch).toEqual([{ visibleParaClientes: true }]);
   });
 });

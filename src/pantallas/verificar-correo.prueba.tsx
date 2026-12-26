@@ -149,6 +149,7 @@ describe('Verifica tu correo (D-40, AUT-01, D-151)', () => {
     const { api } = await llegarAVerificar([], { fallarEnvioInicial: 'red' });
 
     expect(screen.getByRole('alert')).toHaveTextContent('No pudimos enviarte el correo');
+    expect(screen.queryByText(/Te enviamos un enlace a/)).not.toBeInTheDocument();
     expect(localStorage.length).toBe(0);
     const botonReenviar = screen.getByRole('button', { name: 'Reenviar correo' });
     expect(botonReenviar).toBeEnabled();

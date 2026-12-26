@@ -150,7 +150,7 @@ describe('Horarios, grilla y pestañas (ADM-05, D-44)', () => {
     const { api } = await abrir(`/horarios?barbero=${PEDRO}`);
 
     expect(screen.getByText(/sin horario no trabaja/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Copiar el de la barbería' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Usar el horario del local' }));
     expect(screen.getByLabelText('Apertura del lunes')).toHaveValue('09:00');
     expect(interruptor('Pausa del lunes')).toBeChecked();
 
@@ -164,6 +164,27 @@ describe('Horarios, grilla y pestañas (ADM-05, D-44)', () => {
         { diaSemana: 6, horaApertura: '10:00', horaCierre: '14:00' },
       ],
     });
+  });
+
+  it('confirma antes de reemplazar el horario propio, copia pausas y espera a Guardar', async () => {
+    const { api } = await abrir(`/horarios?barbero=${LUIS}`);
+    const copiar = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Usar el horario del local' }));
+    copiar();
+    const primera = await screen.findByRole('alertdialog');
+    fireEvent.click(within(primera).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.getByLabelText('Apertura del lunes')).toHaveValue('10:00');
+    copiar();
+    const segunda = await screen.findByRole('alertdialog');
+    fireEvent.click(within(segunda).getByRole('button', { name: 'Copiar horario' }));
+    expect(screen.getByLabelText('Apertura del lunes')).toHaveValue('09:00');
+    expect(screen.getByLabelText('Inicio de la pausa del lunes')).toHaveValue('13:00');
+    expect(
+      screen.queryByRole('button', { name: 'Usar el horario del local' }),
+    ).not.toBeInTheDocument();
+    expect(api.solicitudes(PUT_HORARIOS)).toHaveLength(0);
+    guardar();
+    await waitFor(() => expect(api.solicitudes(PUT_HORARIOS)).toHaveLength(2));
   });
 });
 
