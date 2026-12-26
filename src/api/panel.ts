@@ -30,11 +30,12 @@ export async function obtenerResumen(barberiaId: string, senal?: AbortSignal): P
   return datos;
 }
 
-export function useConfiguracion() {
+export function useConfiguracion(intervalo?: number) {
   const { barberiaId } = useBarberiaActiva();
   const id = barberiaId ?? '';
-  return useQuery({
+  return useQuery<ConfiguracionBarberia>({
     queryKey: claveConfiguracion(id),
+    refetchInterval: ({ state }) => (state.data?.publicada ? false : intervalo),
     queryFn: ({ signal }) => obtenerConfiguracion(id, signal),
     enabled: barberiaId !== null,
   });

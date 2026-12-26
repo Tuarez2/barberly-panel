@@ -47,16 +47,20 @@ interface Props {
   valor: Ubicacion | null;
   alCambiar: (ubicacion: Ubicacion | null) => void;
   ayuda?: string;
+  etiqueta?: string;
   mostrarUbicacionActual?: boolean;
   alturaMapaClase?: string;
+  puedeQuitar?: boolean;
 }
 
 export function SelectorUbicacion({
   valor,
   alCambiar,
   ayuda = t.ayudaUbicacion,
+  etiqueta = t.ubicacionOpcional,
   mostrarUbicacionActual = false,
   alturaMapaClase = 'h-72',
+  puedeQuitar = true,
 }: Props) {
   const contenedor = useRef<HTMLDivElement>(null);
   const mapa = useRef<L.Map | null>(null);
@@ -144,7 +148,7 @@ export function SelectorUbicacion({
     <section aria-labelledby="titulo-ubicacion" className="grid gap-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="titulo-ubicacion" className={cn(tipografia.textoChico, 'font-semibold text-tinta')}>
-          {t.ubicacion}
+          {etiqueta}
         </h2>
         {mostrarUbicacionActual ? (
           <Button
@@ -176,7 +180,7 @@ export function SelectorUbicacion({
         <p className={cn(tipografia.textoChico, 'text-texto-secundario')} aria-live="polite">
           {valor ? t.coordenadas(valor.latitud, valor.longitud) : t.sinUbicacion}
         </p>
-        {valor ? (
+        {valor && puedeQuitar ? (
           <Button type="button" variant="ghost" size="sm" onClick={() => alCambiar(null)}>
             <MapPinOff aria-hidden="true" strokeWidth={1.75} />
             {t.quitarUbicacion}

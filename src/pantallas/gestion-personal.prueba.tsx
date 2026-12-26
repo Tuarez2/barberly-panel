@@ -527,6 +527,15 @@ describe('Dueño que también atiende en Equipo (D-150, T10.339)', () => {
     citasFuturas: 1,
   };
 
+  it.each([
+    ['servicios', 'Equipo'],
+    ['horario', 'Horario propio'],
+  ])('enfoca %s al recargar el detalle del dueño que atiende', async (destino, nombre) => {
+    configurarBase([duenoQueAtiende]);
+    renderizarPanel(`/equipo/${corteFino.id}#${destino}`);
+    expect(await screen.findByRole('region', { name: nombre })).toHaveFocus();
+  });
+
   it('activa la atención del propietario desde Equipo con borde, avisa y lleva al detalle', async () => {
     const api = configurarBase([duenoSinPerfil]);
     api.responder(PATCH_PROPIO, () => json({ datos: duenoQueAtiende }));

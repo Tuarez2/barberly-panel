@@ -173,6 +173,7 @@ describe('Registrar barberia (HU-AUT-03, AUT-10, D-13, D-151)', () => {
         telefono: '042345678',
         tambienAtiende: false,
       });
+      expect(screen.queryByLabelText('También es mi número personal')).not.toBeInTheDocument();
       expect(screen.getByLabelText('Tu celular')).toBeInTheDocument();
       escribir('Tu celular', '0987654321');
       registrar();

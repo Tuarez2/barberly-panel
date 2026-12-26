@@ -47,7 +47,7 @@ export function PasosRegistro({ variante, pasoActual }: Props) {
                   'grid size-6 shrink-0 place-items-center rounded-total border font-semibold tabular-nums',
                   activo
                     ? sobreFoto
-                      ? 'border-sobre-primario bg-sobre-primario text-tinta'
+                      ? 'border-sobre-primario bg-sobre-primario text-velo'
                       : 'border-tinta bg-tinta text-fondo'
                     : completado
                       ? sobreFoto

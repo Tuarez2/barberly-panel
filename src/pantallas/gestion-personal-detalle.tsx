@@ -29,7 +29,7 @@ import {
   invalidarTrasCambioPersonal,
   quitarFotoBarbero,
   subirFotoBarbero,
-  usePersonal,
+  usePersonalDetalle,
 } from '@/api/personal';
 import { useServiciosGestion } from '@/api/servicios';
 import { useSuscripcion } from '@/api/suscripcion';
@@ -41,6 +41,7 @@ import { EstadoError } from '@/componentes/estado-error';
 import { TarjetaQrBarbero } from '@/componentes/tarjeta-qr-barbero';
 import { GuardadoFormulario } from '@/componentes/guardado-formulario';
 import { Pagina } from '@/componentes/pagina';
+import { SeccionDestino } from '@/componentes/seccion-destino';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -428,7 +429,7 @@ function HorarioPropio({
   const propias = horarios.filter((fila) => fila.barberoId === barberoId);
 
   return (
-    <section aria-labelledby="titulo-horario-barbero" className="grid gap-3">
+    <SeccionDestino id="horario" etiqueta={t.horarioTitulo} className="grid gap-3">
       <h2
         id="titulo-horario-barbero"
         className={cn(tipografia.subtitulo, 'flex items-center gap-1 text-tinta')}
@@ -452,7 +453,7 @@ function HorarioPropio({
       <Button asChild variant="outline" className="justify-self-start">
         <Link to={`/horarios?barbero=${barberoId}`}>{t.editarHorario}</Link>
       </Button>
-    </section>
+    </SeccionDestino>
   );
 }
 
@@ -794,7 +795,7 @@ export function GestionPersonalDetalle() {
   const { state } = useLocation();
   const { barberiaId, membresia } = useBarberiaActiva();
   const consultaBarberia = useBarberiaGestion();
-  const consultaPersonal = usePersonal(paginaInicial(state));
+  const consultaPersonal = usePersonalDetalle(membresiaId, paginaInicial(state));
   const consultaServicios = useServiciosGestion();
   const consultaHorarios = useHorarios();
 
@@ -871,13 +872,18 @@ export function GestionPersonalDetalle() {
                   />
                 ) : null}
                 {consultaServicios.data ? (
-                  <FormularioPerfilBarbero
-                    key={elemento.membresiaId}
-                    barberiaId={barberiaId}
-                    elemento={elemento}
-                    barbero={elemento.barbero}
-                    servicios={consultaServicios.data}
-                  />
+                  <SeccionDestino
+                    id="servicios"
+                    etiqueta={textos.configuracion.pasos.EQUIPO.titulo}
+                  >
+                    <FormularioPerfilBarbero
+                      key={elemento.membresiaId}
+                      barberiaId={barberiaId}
+                      elemento={elemento}
+                      barbero={elemento.barbero}
+                      servicios={consultaServicios.data}
+                    />
+                  </SeccionDestino>
                 ) : null}
                 {consultaHorarios.isPending ? <CargaHorarios /> : null}
                 {consultaHorarios.isError ? (
@@ -911,19 +917,23 @@ export function GestionPersonalDetalle() {
           ) : (
             <>
               {esPropioPropietario ? (
-                <TarjetaAtencionPropietario
+                <SeccionDestino id="atencion" etiqueta={t.atencionTitulo}>
+                  <TarjetaAtencionPropietario
+                    barberiaId={barberiaId}
+                    elemento={elemento}
+                    zonaHoraria={zonaHoraria}
+                    avisoDespublicacion={avisoDespublicacion}
+                  />
+                </SeccionDestino>
+              ) : null}
+              <SeccionDestino id="estado" etiqueta={textos.configuracion.verInvitacion}>
+                <EstadoMembresia
                   barberiaId={barberiaId}
                   elemento={elemento}
                   zonaHoraria={zonaHoraria}
                   avisoDespublicacion={avisoDespublicacion}
                 />
-              ) : null}
-              <EstadoMembresia
-                barberiaId={barberiaId}
-                elemento={elemento}
-                zonaHoraria={zonaHoraria}
-                avisoDespublicacion={avisoDespublicacion}
-              />
+              </SeccionDestino>
             </>
           )}
         </div>

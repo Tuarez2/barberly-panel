@@ -284,7 +284,9 @@ export function VerificarCorreo() {
   return (
     <MarcoAcceso
       titulo={t.titulo}
-      subtitulo={t.subtitulo(usuario.email ?? '')}
+      subtitulo={(envioInicialFallido || avisoEsperaLimite || errorReenviarRojo
+        ? t.subtituloSinEnvio
+        : t.subtitulo)(usuario.email ?? '')}
       dividido
       contexto={textos.marca.accesoPanel}
       contenidoPortada={<PasosRegistro variante="portada" />}

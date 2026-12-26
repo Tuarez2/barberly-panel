@@ -256,7 +256,7 @@ export function RegistrarBarberia() {
               }}
             />
 
-            {sinTelefonoUsuario ? (
+            {sinTelefonoUsuario && !telefonoNoEsCelular ? (
               <label
                 htmlFor="mismo-celular-personal"
                 className={cn(

@@ -7,6 +7,16 @@ import { type ReactNode, useId, useState } from 'react';
 import { AvisoError } from '@/componentes/aviso-error';
 import { EstadoVacio } from '@/componentes/estado-vacio';
 import { GuardadoFormulario } from '@/componentes/guardado-formulario';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/componentes/ui/alert-dialog';
 import { Button } from '@/componentes/ui/button';
 import {
   Dialog,
@@ -172,6 +182,14 @@ export function EditorHorario({ inicial, referencia, barberoId, accionCierres }:
   const [semana, setSemana] = useState(inicial);
   const sinHorarioBase = barberoId !== undefined && filasDesdeSemana(base).length === 0;
   const [iniciado, setIniciado] = useState(false);
+  const [confirmarHorarioLocal, setConfirmarHorarioLocal] = useState(false);
+  const puedeCopiarLocal =
+    referencia && filasDesdeSemana(referencia).length > 0 && hayCambios(referencia, semana);
+
+  const aplicarHorarioLocal = () => {
+    if (referencia) setSemana(copiarSemana(referencia));
+    setIniciado(true);
+  };
 
   const errores = validarSemana(semana);
   const salidas = referencia ? salidasDeBarberia(semana, referencia) : [];
@@ -194,11 +212,9 @@ export function EditorHorario({ inicial, referencia, barberoId, accionCierres }:
         <EstadoVacio
           icono={CalendarOff}
           texto={t.sinHorarioBarbero}
-          textoAccion={t.copiarDeBarberia}
-          alAccion={() => {
-            if (referencia) setSemana(copiarSemana(referencia));
-            setIniciado(true);
-          }}
+          textoAccion={puedeCopiarLocal ? t.copiarDeBarberia : undefined}
+          alAccion={puedeCopiarLocal ? aplicarHorarioLocal : undefined}
+          varianteAccion="outline"
         />
         <Button
           type="button"
@@ -241,6 +257,35 @@ export function EditorHorario({ inicial, referencia, barberoId, accionCierres }:
         <div className="flex flex-wrap items-center gap-3">
           {accionCierres}
           <DialogoCopiarHorario alAplicar={copiar} />
+          {puedeCopiarLocal ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                if (filasDesdeSemana(base).length > 0 || filasDesdeSemana(semana).length > 0) {
+                  setConfirmarHorarioLocal(true);
+                } else {
+                  aplicarHorarioLocal();
+                }
+              }}
+            >
+              {t.copiarDeBarberia}
+            </Button>
+          ) : null}
+          <AlertDialog open={confirmarHorarioLocal} onOpenChange={setConfirmarHorarioLocal}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t.reemplazarHorarioTitulo}</AlertDialogTitle>
+                <AlertDialogDescription>{t.reemplazarHorarioTexto}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t.cancelarCopia}</AlertDialogCancel>
+                <AlertDialogAction onClick={aplicarHorarioLocal}>
+                  {t.reemplazarHorarioAccion}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
         {!cambios ? (
           <span

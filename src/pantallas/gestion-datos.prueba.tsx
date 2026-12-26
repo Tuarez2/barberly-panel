@@ -89,6 +89,29 @@ async function abrir(detalle = detalleBarberia()) {
 }
 
 describe('Datos de la barberia (ADM-01)', () => {
+  it('al abrir el destino de Ubicación enfoca el mapa y una publicada conserva el pin', async () => {
+    const api = conSesionGuardada(propietario);
+    api.responder(GET_BARBERIA, () =>
+      json({
+        datos: detalleBarberia({ publicada: true, latitud: -2.18, longitud: -79.89 }),
+      }),
+    );
+    renderizarPanel('/barberia#ubicacion');
+    const ubicacion = await screen.findByRole('region', { name: 'Ubicación' });
+    expect(ubicacion).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Quitar ubicación' })).not.toBeInTheDocument();
+    expect(
+      screen.getByText('Puedes mover el pin para ajustar la ubicación de tu barbería.'),
+    ).toBeInTheDocument();
+  });
+
+  it('enfoca Portada al abrir su enlace directamente', async () => {
+    const api = conSesionGuardada(propietario);
+    api.responder(GET_BARBERIA, () => json({ datos: detalleBarberia() }));
+    renderizarPanel('/barberia#portada');
+    expect(await screen.findByRole('region', { name: 'Portada' })).toHaveFocus();
+  });
+
   it('ADM-01: desde el menu abre Datos con los valores actuales', async () => {
     const api = conSesionGuardada(propietario);
     api.responder(GET_BARBERIA, () => json({ datos: detalleBarberia() }));

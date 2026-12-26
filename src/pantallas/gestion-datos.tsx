@@ -24,7 +24,7 @@ import {
   esquemaRegistroBarberia,
 } from '@/api/contrato';
 import { useBarberiaGestion } from '@/api/gestion';
-import { invalidarPanel } from '@/api/panel';
+import { invalidarPanel, useConfiguracion } from '@/api/panel';
 import { AvisoError } from '@/componentes/aviso-error';
 import { avisarExito } from '@/componentes/avisos';
 import { BotonSugerirDescripcion } from '@/componentes/boton-sugerir-descripcion';
@@ -34,6 +34,7 @@ import { EstadoError } from '@/componentes/estado-error';
 import { GuardadoFormulario } from '@/componentes/guardado-formulario';
 import { CamposRedesSociales } from '@/componentes/campos-redes-sociales';
 import { Pagina } from '@/componentes/pagina';
+import { SeccionDestino } from '@/componentes/seccion-destino';
 import { SelectorUbicacion, type Ubicacion } from '@/componentes/selector-ubicacion';
 import { TarjetaQrBarberia } from '@/componentes/tarjeta-qr-barberia';
 import { TarjetaVisibilidadBarberia } from '@/componentes/tarjeta-visibilidad-barberia';
@@ -262,6 +263,7 @@ function VistaPreviaYPortada({
 }
 
 function ContenidoBarberia({ barberia }: { barberia: DetalleBarberia }) {
+  const publicada = useConfiguracion().data?.publicada ?? barberia.publicada;
   const clienteConsultas = useQueryClient();
   const { recargarPerfil } = useSesion();
   const [ubicacion, setUbicacion] = useState<Ubicacion | null>(ubicacionDe(barberia));
@@ -316,7 +318,8 @@ function ContenidoBarberia({ barberia }: { barberia: DetalleBarberia }) {
       });
     },
     onSuccess: async (editada) => {
-      const { nombre, descripcion, direccion, telefono, urlPortada, latitud, longitud } = editada;
+      const { nombre, descripcion, direccion, telefono, urlPortada, latitud, longitud, publicada } =
+        editada;
       const redesSociales = editada.redesSociales ?? barberia.redesSociales ?? {};
       clienteConsultas.setQueryData<DetalleBarberia>(claveBarberia(barberia.id), (actual) =>
         actual
@@ -327,6 +330,7 @@ function ContenidoBarberia({ barberia }: { barberia: DetalleBarberia }) {
               direccion,
               telefono,
               urlPortada,
+              publicada,
               latitud,
               longitud,
               redesSociales,
@@ -382,58 +386,60 @@ function ContenidoBarberia({ barberia }: { barberia: DetalleBarberia }) {
               className="grid min-w-0 gap-6"
               onSubmit={(evento) => void guardar(evento)}
             >
-              <Card className="min-w-0">
-                <CardContent className="grid min-w-0 gap-4">
-                  {mutacion.isError ? (
-                    <AvisoError mensaje={mensajeDeError(mutacion.error)} />
-                  ) : null}
-                  <CampoTexto control={formulario.control} nombre="nombre" etiqueta={t.nombre} />
-                  <CampoAreaTexto
-                    control={formulario.control}
-                    nombre="descripcion"
-                    etiqueta={t.descripcion}
-                    info={t.ayudaDescripcion}
-                    autoAjustar
-                    accion={
-                      <BotonSugerirDescripcion
-                        alPedir={pedirSugerenciaBarberia}
-                        alSugerir={(descripcion) => {
-                          setAvisoSugerencia(null);
-                          formulario.setValue('descripcion', descripcion, {
-                            shouldDirty: true,
-                            shouldValidate: true,
-                          });
-                        }}
-                        alAviso={setAvisoSugerencia}
-                      />
-                    }
-                    pie={
-                      avisoSugerencia ? (
-                        <p
-                          role="status"
-                          className={cn(tipografia.textoChico, 'text-texto-secundario')}
-                        >
-                          {avisoSugerencia}
-                        </p>
-                      ) : null
-                    }
-                  />
-                  <CampoTexto
-                    control={formulario.control}
-                    nombre="direccion"
-                    etiqueta={t.direccion}
-                    autoComplete="street-address"
-                  />
-                  <CampoTexto
-                    control={formulario.control}
-                    nombre="telefono"
-                    etiqueta={t.telefono}
-                    ayuda={ayudaTelefono}
-                    type="tel"
-                    autoComplete="tel"
-                  />
-                </CardContent>
-              </Card>
+              <SeccionDestino id="datos" etiqueta={textos.configuracion.pasos.DATOS.titulo}>
+                <Card className="min-w-0">
+                  <CardContent className="grid min-w-0 gap-4">
+                    {mutacion.isError ? (
+                      <AvisoError mensaje={mensajeDeError(mutacion.error)} />
+                    ) : null}
+                    <CampoTexto control={formulario.control} nombre="nombre" etiqueta={t.nombre} />
+                    <CampoAreaTexto
+                      control={formulario.control}
+                      nombre="descripcion"
+                      etiqueta={t.descripcion}
+                      info={t.ayudaDescripcion}
+                      autoAjustar
+                      accion={
+                        <BotonSugerirDescripcion
+                          alPedir={pedirSugerenciaBarberia}
+                          alSugerir={(descripcion) => {
+                            setAvisoSugerencia(null);
+                            formulario.setValue('descripcion', descripcion, {
+                              shouldDirty: true,
+                              shouldValidate: true,
+                            });
+                          }}
+                          alAviso={setAvisoSugerencia}
+                        />
+                      }
+                      pie={
+                        avisoSugerencia ? (
+                          <p
+                            role="status"
+                            className={cn(tipografia.textoChico, 'text-texto-secundario')}
+                          >
+                            {avisoSugerencia}
+                          </p>
+                        ) : null
+                      }
+                    />
+                    <CampoTexto
+                      control={formulario.control}
+                      nombre="direccion"
+                      etiqueta={t.direccion}
+                      autoComplete="street-address"
+                    />
+                    <CampoTexto
+                      control={formulario.control}
+                      nombre="telefono"
+                      etiqueta={t.telefono}
+                      ayuda={ayudaTelefono}
+                      type="tel"
+                      autoComplete="tel"
+                    />
+                  </CardContent>
+                </Card>
+              </SeccionDestino>
 
               <Card className="min-w-0">
                 <CardContent className="grid gap-4">
@@ -447,25 +453,39 @@ function ContenidoBarberia({ barberia }: { barberia: DetalleBarberia }) {
                 </CardContent>
               </Card>
 
-              <Card className="min-w-0">
-                <CardContent>
-                  <SelectorUbicacion valor={ubicacion} alCambiar={setUbicacion} />
-                </CardContent>
-              </Card>
+              <SeccionDestino id="ubicacion" etiqueta={textos.configuracion.pasos.UBICACION.titulo}>
+                <Card>
+                  <CardContent>
+                    <SelectorUbicacion
+                      valor={ubicacion}
+                      alCambiar={setUbicacion}
+                      etiqueta={t.ubicacion}
+                      puedeQuitar={!publicada}
+                      ayuda={publicada ? t.moverPinPublicado : undefined}
+                    />
+                  </CardContent>
+                </Card>
+              </SeccionDestino>
             </form>
           </Form>
           <TarjetaVisibilidadBarberia barberia={barberia} />
-          <TarjetaQrBarberia barberiaId={barberia.id} nombreBarberia={barberia.nombre} />
+          <SeccionDestino id="enlace-qr" etiqueta={textos.configuracion.verEnlace}>
+            <TarjetaQrBarberia barberiaId={barberia.id} nombreBarberia={barberia.nombre} />
+          </SeccionDestino>
         </div>
 
-        <aside aria-labelledby="titulo-vista-previa" className="min-w-0 lg:sticky lg:top-6">
+        <SeccionDestino
+          id="portada"
+          etiqueta={textos.configuracion.pasos.PORTADA.titulo}
+          className="lg:sticky lg:top-6"
+        >
           <VistaPreviaYPortada
             barberia={barberia}
             nombre={nombre ?? ''}
             direccion={direccion ?? ''}
             telefono={telefono ?? ''}
           />
-        </aside>
+        </SeccionDestino>
       </div>
       <GuardadoFormulario
         hayCambios={hayCambios}
