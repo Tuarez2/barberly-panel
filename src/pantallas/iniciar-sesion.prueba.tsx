@@ -65,7 +65,7 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
     );
     expect(api.solicitudes('POST /autenticacion/panel/firebase')[0]?.cuerpo).toEqual({
       idToken: 'id-token-firebase',
-      dispositivo: 'panel web',
+      dispositivo: 'Navegador en computadora',
     });
     expect(api.solicitudes('GET /usuarios/yo')[0]?.autorizacion).toBe('Bearer acceso-secreto');
     expect(signOut).toHaveBeenCalled();

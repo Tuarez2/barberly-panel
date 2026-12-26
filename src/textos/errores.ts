@@ -44,6 +44,7 @@ const MENSAJES: Record<string, string> = {
     'Tu confirmación venció. Vuelve a confirmar tu identidad e intenta de nuevo.',
   PROPIETARIO_CON_BARBERIA_ACTIVA:
     'Eres propietario de una barbería activa. Primero cierra la barbería o transfiere su propiedad desde Barbería.',
+  SESION_ACTUAL_NO_REVOCABLE: 'No puedes cerrar este dispositivo desde aquí. Usa «Cerrar sesión».',
   CUENTA_BARBERO_CON_CITAS:
     'Tienes citas futuras como barbero. Cancélalas o coordina con tu barbería antes de eliminar tu cuenta.',
   CORREO_REGISTRADO: CORREO_EN_USO,

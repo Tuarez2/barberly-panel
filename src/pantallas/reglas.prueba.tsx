@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import type { ReglasBarberia, ServicioGestion } from '@/api/contrato';
 import { conSesionGuardada, errorApi, json, membresia, perfilCon } from '@/pruebas/api-falsa';
+import { crearUsuarioFalso, signInWithEmailAndPassword } from '@/pruebas/firebase-falso';
 import { renderizarPanel, rutaActual } from '@/pruebas/renderizar';
 
 const corteFino = membresia('PROPIETARIO', 'Corte Fino', 1);
@@ -137,7 +138,7 @@ async function abrir(reglas = reglasBase(), servicios: ServicioGestion[] = SERVI
 }
 
 describe('Reglas y anticipo (/reglas, ADM-10, ADM-15, D-61 a D-65)', () => {
-  it('P2 y P9 con Payphone exige confirmar el modo de prueba y borra los campos al guardar', async () => {
+  it('P2, P9 y D-154: Payphone exige confirmación, reautenticación, conserva campos si la clave falla y los borra al guardar', async () => {
     const api = conSesionGuardada(propietario);
     const ruta = `/barberias/${ID}/cuenta-pagos`;
     const cuenta = { proveedor: 'payphone', ultimosCuatro: null, permitePayphone: true };
@@ -147,7 +148,7 @@ describe('Reglas y anticipo (/reglas, ADM-10, ADM-15, D-61 a D-65)', () => {
     api.responder(GET_SERVICIOS, () =>
       json({ datos: SERVICIOS, meta: { total: SERVICIOS.length } }),
     );
-    renderizarPanel('/reglas');
+    const { clienteConsultas } = renderizarPanel('/reglas');
     await screen.findByRole('heading', { name: 'Reglas y anticipo' });
     await screen.findByText('Reglas de reserva');
     fireEvent.click(
@@ -164,12 +165,48 @@ describe('Reglas y anticipo (/reglas, ADM-10, ADM-15, D-61 a D-65)', () => {
     expect(boton).toBeDisabled();
     fireEvent.click(screen.getByLabelText(/Confirmo que la aplicación/));
     fireEvent.click(boton);
+
+    // Contraseña incorrecta: muestra error en el diálogo y NO borra tienda ni token.
+    signInWithEmailAndPassword.mockRejectedValueOnce({ code: 'auth/wrong-password' });
+    fireEvent.change(await screen.findByLabelText('Confirma con tu contraseña'), {
+      target: { value: 'clave-mala' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar y guardar cuenta' }));
+    expect(await screen.findByText('Correo o contraseña incorrectos.')).toBeInTheDocument();
+    expect(token).toHaveValue('token-demo-2345');
+    expect(tienda).toHaveValue('tienda-demo');
+    expect(api.solicitudes(`PUT ${ruta}`)).toHaveLength(0);
+
+    // Contraseña correcta: envía idToken, guarda y borra los campos. Nunca quedan en caché.
+    signInWithEmailAndPassword.mockResolvedValueOnce({
+      user: crearUsuarioFalso({ tokens: ['tok-reauth-payphone'] }),
+    });
+    fireEvent.change(screen.getByLabelText('Confirma con tu contraseña'), {
+      target: { value: 'ClaveBuena1' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar y guardar cuenta' }));
+
     expect(await screen.findByText(/••••2345/)).toBeInTheDocument();
+    expect(api.solicitudes(`PUT ${ruta}`)[0]?.cuerpo).toEqual({
+      proveedor: 'payphone',
+      token: 'token-demo-2345',
+      tienda: 'tienda-demo',
+      pruebas: true,
+      idToken: 'tok-reauth-payphone',
+    });
     await waitFor(() => expect(token).toHaveValue(''));
     expect(tienda).toHaveValue('');
+    const serializadoCache = JSON.stringify(
+      clienteConsultas
+        .getQueryCache()
+        .getAll()
+        .map((q) => q.state.data),
+    );
+    expect(serializadoCache).not.toContain('token-demo-2345');
+    expect(serializadoCache).not.toContain('tienda-demo');
   });
 
-  it('D-87 y D-88: vincular la demo habilita el interruptor y avisa del porcentaje anterior', async () => {
+  it('D-87, D-88 y D-154: vincular la demo pide reautenticación, habilita el interruptor y avisa del porcentaje anterior', async () => {
     const { api } = await abrir(reglasBase({ porcentajeAnticipo: 80 }));
     expect(screen.getByText(/porcentaje anterior/)).toBeInTheDocument();
     api.responder(`PUT /barberias/${ID}/cuenta-pagos`, () =>
@@ -178,8 +215,20 @@ describe('Reglas y anticipo (/reglas, ADM-10, ADM-15, D-61 a D-65)', () => {
     api.responder(GET_BARBERIA, () =>
       json({ datos: barberiaCon(reglasBase({ anticipoDisponible: true })) }),
     );
+    signInWithEmailAndPassword.mockResolvedValueOnce({
+      user: crearUsuarioFalso({ tokens: ['tok-reauth-simulada'] }),
+    });
     fireEvent.click(await screen.findByRole('button', { name: 'Conectar cuenta de prueba' }));
+    fireEvent.change(await screen.findByLabelText('Confirma con tu contraseña'), {
+      target: { value: 'ClaveBuena1' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar y guardar cuenta' }));
+
     expect(await screen.findByText(/••••1234/)).toBeInTheDocument();
+    expect(api.solicitudes(`PUT /barberias/${ID}/cuenta-pagos`)[0]?.cuerpo).toEqual({
+      proveedor: 'simulada',
+      idToken: 'tok-reauth-simulada',
+    });
     await waitFor(() =>
       expect(screen.getByRole('switch', { name: 'Pedir anticipo' })).toBeEnabled(),
     );

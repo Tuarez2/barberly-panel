@@ -6,14 +6,19 @@ import type {
   DatosSesionPanel,
   EntradaCanjeFirebase,
   PerfilUsuario,
+  SesionAbierta,
 } from './contrato';
 
-// D-40, D-149: canjea el ID token de Firebase por la sesion del panel (cookie HttpOnly + tokenAcceso).
-export async function canjearFirebase(entrada: EntradaCanjeFirebase): Promise<DatosSesionPanel> {
+// D-40, D-149, D-154: canjea el ID token de Firebase por la sesion del panel (cookie HttpOnly + tokenAcceso).
+export async function canjearFirebase(
+  entrada: EntradaCanjeFirebase,
+  senal?: AbortSignal,
+): Promise<DatosSesionPanel> {
   const { datos } = await pedir<DatosSesionPanel>('/autenticacion/panel/firebase', {
     metodo: 'POST',
     cuerpo: entrada,
     conCredenciales: true,
+    senal,
   });
   return datos;
 }
@@ -34,11 +39,12 @@ export async function solicitarRecuperacionClave(correo: string): Promise<void> 
   });
 }
 
-// AUT-04, D-17, D-149: rota la cookie HttpOnly y devuelve un token de acceso nuevo.
-export async function renovar(): Promise<DatosRenovacionPanel> {
+// AUT-04, D-17, D-149, D-154: rota la cookie HttpOnly y devuelve un token de acceso nuevo.
+export async function renovar(senal?: AbortSignal): Promise<DatosRenovacionPanel> {
   const { datos } = await pedir<DatosRenovacionPanel>('/autenticacion/panel/renovar', {
     metodo: 'POST',
     conCredenciales: true,
+    senal,
   });
   return datos;
 }
@@ -53,7 +59,24 @@ export async function cerrarSesion(senal?: AbortSignal): Promise<void> {
   });
 }
 
-// D-149 (T10.334): tras cambiar la contraseña, revoca todas las demas sesiones del usuario.
+// D-154 (T10.352): sesiones vigentes del usuario autenticado.
+export async function listarSesiones(senal?: AbortSignal): Promise<SesionAbierta[]> {
+  const { datos } = await pedir<SesionAbierta[]>('/usuarios/yo/sesiones', {
+    autenticado: true,
+    senal,
+  });
+  return datos;
+}
+
+// D-154 (T10.352): cierra una sesión individual (distinta de la actual).
+export async function cerrarSesionPorId(sesionId: string): Promise<void> {
+  await pedir<void>(`/usuarios/yo/sesiones/${encodeURIComponent(sesionId)}`, {
+    metodo: 'DELETE',
+    autenticado: true,
+  });
+}
+
+// D-149 (T10.334): tras cambiar la contraseña o desde Sesiones abiertas, revoca las demás sesiones.
 export async function cerrarOtrasSesiones(idToken: string): Promise<void> {
   await pedir<void>('/usuarios/yo/sesiones/cerrar-otras', {
     metodo: 'POST',

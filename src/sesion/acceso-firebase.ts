@@ -11,8 +11,10 @@ import type { DatosSesionPanel } from '@/api/contrato';
 import { cerrarFirebase, enviarVerificacion } from '@/firebase/acceso';
 import { codigoFirebase } from '@/textos/errores';
 
+import { nombreDispositivoActual } from '@/utilidades/dispositivo';
+
 import { canjearPanelSeguro, type MetodoAcceso } from './almacen-sesion';
-import { DISPOSITIVO, useSesion } from './proveedor-sesion';
+import { useSesion } from './proveedor-sesion';
 import {
   INTERVALO_REENVIO_VERIFICACION_MS,
   limpiarOrigenRegistro,
@@ -79,7 +81,7 @@ export async function canjear(
     const idToken = await usuario.getIdToken(verificado);
     const datos = await canjearPanelSeguro({
       idToken,
-      dispositivo: DISPOSITIVO,
+      dispositivo: nombreDispositivoActual(),
       ...(aceptarTerminos ? { aceptarTerminos: true } : {}),
     });
     await cerrarFirebase();

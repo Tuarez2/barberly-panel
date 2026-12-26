@@ -1,4 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+// Cuenta para anticipos dentro de /reglas (D-87, D-88, E4D.BQ D-154 T10.353):
+// conectar o cambiar la cuenta de cobro abre DialogoReautenticacion (también con simulada).
+// El token y la tienda viven únicamente en los campos (useRef), nunca en el caché, y se conservan
+// si falla la contraseña o la API; solo se limpian al guardar con éxito o al cerrar la sección.
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 
@@ -6,71 +10,67 @@ import { claveBarberia } from '@/api/barberias';
 import { pedir } from '@/api/cliente';
 import type { CuentaPagos, EntradaCuentaPagos } from '@/api/contrato';
 import { AvisoError } from '@/componentes/aviso-error';
+import { avisarExito } from '@/componentes/avisos';
+import { DialogoReautenticacion } from '@/componentes/dialogo-reautenticacion';
 import { Button } from '@/componentes/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/componentes/ui/card';
 import { Casilla } from '@/componentes/ui/casilla';
 import { Input } from '@/componentes/ui/input';
+import { almacenSesion } from '@/sesion/almacen-sesion';
+import { useSesion } from '@/sesion/proveedor-sesion';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
-import { cn } from '@/utilidades/cn';
 import { mensajeDeError } from '@/textos/errores';
+import { cn } from '@/utilidades/cn';
 
 const t = textos.cuentaPagos;
 
 export function CuentaDePagos({ barberiaId }: { barberiaId: string }) {
+  const { perfil } = useSesion();
   const cliente = useQueryClient();
   const ruta = `/barberias/${encodeURIComponent(barberiaId)}/cuenta-pagos`;
   const clave = ['cuenta-pagos', barberiaId];
   const [pruebas, confirmarPruebas] = useState(false);
   const [abierto, setAbierto] = useState(false);
+  const [errorCampos, setErrorCampos] = useState<string | null>(null);
+  const [proveedorPendiente, setProveedorPendiente] = useState<'simulada' | 'payphone' | null>(
+    null,
+  );
   const idPayphone = useId();
   const token = useRef<HTMLInputElement>(null);
   const tienda = useRef<HTMLInputElement>(null);
+
   const consulta = useQuery({
     queryKey: clave,
     queryFn: async ({ signal }) =>
       (await pedir<CuentaPagos>(ruta, { autenticado: true, senal: signal })).datos,
   });
-  const conexion = useMutation({
-    // El cache de mutaciones conserva solo la accion. Las credenciales viven en los campos.
-    mutationFn: async (proveedor: 'simulada' | 'payphone') => {
-      const cuerpo: EntradaCuentaPagos =
-        proveedor === 'simulada'
-          ? { proveedor }
-          : {
-              proveedor,
-              token: token.current?.value.trim() ?? '',
-              tienda: tienda.current?.value.trim() ?? '',
-              pruebas: true,
-            };
-      const respuesta = await pedir<CuentaPagos>(ruta, {
-        metodo: 'PUT',
-        autenticado: true,
-        cuerpo,
-      });
-      return respuesta.datos;
-    },
-    onSuccess: async (cuenta) => {
-      cliente.setQueryData(clave, cuenta);
-      await cliente.invalidateQueries({ queryKey: claveBarberia(barberiaId) });
-    },
-    onSettled: () => {
-      confirmarPruebas(false);
-      if (token.current) token.current.value = '';
-      if (tienda.current) tienda.current.value = '';
-    },
-    retry: false,
-    networkMode: 'always',
-  });
+
+  const metodoAcceso = perfil ? almacenSesion.metodoAcceso(perfil.id) : null;
+  const correo = perfil?.correo ?? '';
+
+  function abrirConfirmacion(proveedor: 'simulada' | 'payphone') {
+    setErrorCampos(null);
+    if (proveedor === 'payphone') {
+      const valorToken = token.current?.value.trim() ?? '';
+      const valorTienda = tienda.current?.value.trim() ?? '';
+      if (!valorToken || !valorTienda) {
+        setErrorCampos(t.camposRequeridos);
+        return;
+      }
+    }
+    setProveedorPendiente(proveedor);
+  }
+
   const cuenta = consulta.data;
-  const error = consulta.error ?? conexion.error;
   return (
     <Card>
       <CardHeader>
         <CardTitle className={tipografia.titulo}>{t.titulo}</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-3">
-        {error ? <AvisoError mensaje={mensajeDeError(error)} /> : null}
+        {consulta.error ? <AvisoError mensaje={mensajeDeError(consulta.error)} /> : null}
+        {errorCampos ? <AvisoError mensaje={errorCampos} /> : null}
         {consulta.isError ? (
           <Button type="button" variant="outline" onClick={() => void consulta.refetch()}>
             {t.reintentar}
@@ -86,8 +86,8 @@ export function CuentaDePagos({ barberiaId }: { barberiaId: string }) {
               <Button
                 type="button"
                 variant="outline"
-                disabled={conexion.isPending}
-                onClick={() => conexion.mutate('simulada')}
+                disabled={proveedorPendiente !== null}
+                onClick={() => abrirConfirmacion('simulada')}
               >
                 {t.demo}
               </Button>
@@ -102,6 +102,7 @@ export function CuentaDePagos({ barberiaId }: { barberiaId: string }) {
                   aria-controls={idPayphone}
                   onClick={() => {
                     if (abierto) {
+                      setErrorCampos(null);
                       confirmarPruebas(false);
                       if (token.current) token.current.value = '';
                       if (tienda.current) tienda.current.value = '';
@@ -132,6 +133,7 @@ export function CuentaDePagos({ barberiaId }: { barberiaId: string }) {
                         form="credenciales-payphone"
                         autoComplete="off"
                         ref={tienda}
+                        onChange={() => setErrorCampos(null)}
                       />
                     </label>
                     <label>
@@ -141,6 +143,7 @@ export function CuentaDePagos({ barberiaId }: { barberiaId: string }) {
                         form="credenciales-payphone"
                         autoComplete="new-password"
                         ref={token}
+                        onChange={() => setErrorCampos(null)}
                       />
                     </label>
                     <label className="flex items-center gap-2">
@@ -153,8 +156,8 @@ export function CuentaDePagos({ barberiaId }: { barberiaId: string }) {
                     <Button
                       type="button"
                       variant="outline"
-                      disabled={!pruebas || conexion.isPending}
-                      onClick={() => conexion.mutate('payphone')}
+                      disabled={!pruebas || proveedorPendiente !== null}
+                      onClick={() => abrirConfirmacion('payphone')}
                     >
                       {t.guardar}
                     </Button>
@@ -165,6 +168,46 @@ export function CuentaDePagos({ barberiaId }: { barberiaId: string }) {
             <p className="text-texto-secundario">{t.deUna}</p>
           </>
         ) : null}
+
+        <DialogoReautenticacion
+          abierto={proveedorPendiente !== null}
+          alCambiarAbierto={(siguiente) => {
+            if (!siguiente) setProveedorPendiente(null);
+          }}
+          titulo={t.dialogoTitulo}
+          descripcion={t.dialogoDescripcion}
+          correo={correo}
+          metodoAcceso={metodoAcceso}
+          varianteBoton="default"
+          etiquetaBotonCorreo={t.dialogoBotonCorreo}
+          etiquetaBotonGoogle={t.dialogoBotonGoogle}
+          etiquetaCargando={t.dialogoCargando}
+          alConfirmar={async (sesionFirebase) => {
+            if (!proveedorPendiente) return;
+            const cuerpo: EntradaCuentaPagos =
+              proveedorPendiente === 'simulada'
+                ? { proveedor: 'simulada', idToken: sesionFirebase.idToken }
+                : {
+                    proveedor: 'payphone',
+                    token: token.current?.value.trim() ?? '',
+                    tienda: tienda.current?.value.trim() ?? '',
+                    pruebas: true,
+                    idToken: sesionFirebase.idToken,
+                  };
+            const respuesta = await pedir<CuentaPagos>(ruta, {
+              metodo: 'PUT',
+              autenticado: true,
+              cuerpo,
+            });
+            // Solo al guardar con éxito se limpian los campos de credenciales.
+            confirmarPruebas(false);
+            if (token.current) token.current.value = '';
+            if (tienda.current) tienda.current.value = '';
+            cliente.setQueryData(clave, respuesta.datos);
+            avisarExito(t.guardadaOk);
+            void cliente.invalidateQueries({ queryKey: claveBarberia(barberiaId) });
+          }}
+        />
       </CardContent>
     </Card>
   );

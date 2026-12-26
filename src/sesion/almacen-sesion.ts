@@ -13,6 +13,9 @@ export const CLAVE_RENOVACION_HEREDADA = 'barberly.tokenRenovacion';
 export const CLAVE_METODO_ACCESO = 'barberly.metodoAcceso';
 export const CLAVE_CIERRE_PENDIENTE = 'barberly.cierrePendiente';
 export const NOMBRE_BLOQUEO_SESION = 'barlis.sesion.panel';
+// D-154 (T10.355): límites dentro del bloqueo entre pestañas para que un servidor colgado no bloquee al resto.
+export const PLAZO_CIERRE_HTTP_MS = 5_000;
+export const PLAZO_SESION_HTTP_MS = 15_000;
 
 export type MetodoAcceso = 'correo' | 'google';
 
@@ -170,33 +173,70 @@ async function conBloqueoSesion<T>(tarea: () => Promise<T>): Promise<T> {
   return conColaLocal(tarea);
 }
 
-async function ejecutarCierreHttp(plazoMs?: number): Promise<boolean> {
-  if (plazoMs === undefined) {
-    try {
-      await cerrarSesion();
-      return true;
-    } catch {
-      return false;
-    }
-  }
+// D-154 (T10.355, ajuste 4): todo cierre HTTP tiene plazo (5 s por defecto) y aborta la petición
+// antes de devolver false y soltar el bloqueo entre pestañas.
+async function ejecutarCierreHttp(plazoMs = PLAZO_CIERRE_HTTP_MS): Promise<boolean> {
   const controlador = new AbortController();
   let vencido = false;
-  const temporizador = setTimeout(() => {
-    vencido = true;
-    controlador.abort();
-  }, plazoMs);
-  const promesaPlazo = new Promise<boolean>((resolver) => {
-    controlador.signal.addEventListener('abort', () => resolver(false), { once: true });
-  });
-  const promesaCierre = cerrarSesion(controlador.signal).then(
-    () => !vencido,
-    () => false,
-  );
+  let finalizado = false;
+  let temporizador: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await Promise.race([promesaCierre, promesaPlazo]);
+    return await new Promise<boolean>((resolver) => {
+      temporizador = setTimeout(() => {
+        vencido = true;
+        controlador.abort();
+        resolver(false);
+      }, plazoMs);
+      cerrarSesion(controlador.signal).then(
+        () => {
+          finalizado = true;
+          if (!vencido) resolver(true);
+        },
+        () => {
+          finalizado = true;
+          if (!vencido) resolver(false);
+        },
+      );
+    });
   } finally {
     clearTimeout(temporizador);
-    controlador.abort();
+    if (!finalizado && !controlador.signal.aborted) controlador.abort();
+  }
+}
+
+// D-154 (T10.355, ajuste 4): ejecuta canje o renovación con plazo (15 s por defecto). Al vencer,
+// aborta con AbortController ANTES de rechazar y liberar el bloqueo entre pestañas para que una
+// respuesta tardía no escriba su cookie sobre otra sesión; trata el vencimiento como SIN_CONEXION.
+async function ejecutarConPlazo<T>(
+  plazoMs: number,
+  tarea: (senal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  const controlador = new AbortController();
+  let vencido = false;
+  let finalizado = false;
+  let temporizador: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await new Promise<T>((resolver, rechazar) => {
+      temporizador = setTimeout(() => {
+        vencido = true;
+        controlador.abort();
+        rechazar(new ErrorApi('SIN_CONEXION', 0, 'Sin conexión'));
+      }, plazoMs);
+      tarea(controlador.signal).then(
+        (resultado) => {
+          finalizado = true;
+          if (!vencido) resolver(resultado);
+        },
+        (error: unknown) => {
+          finalizado = true;
+          if (vencido) return;
+          rechazar(error);
+        },
+      );
+    });
+  } finally {
+    clearTimeout(temporizador);
+    if (!finalizado && !controlador.signal.aborted) controlador.abort();
   }
 }
 
@@ -243,9 +283,9 @@ export const almacenSesion = {
   },
 };
 
-// D-149: marca cierrePendiente antes de llamar al servidor y solo lo borra al recibir HTTP 204.
+// D-149, D-154: marca cierrePendiente antes de llamar al servidor y solo lo borra al recibir HTTP 204.
 // Devuelve true unicamente si esta llamada recibio HTTP 204.
-export function cerrarSesionServidor(plazoMs?: number): Promise<boolean> {
+export function cerrarSesionServidor(plazoMs = PLAZO_CIERRE_HTTP_MS): Promise<boolean> {
   almacenSesion.marcarCierrePendiente();
   return conBloqueoSesion(async () => {
     if (!almacenSesion.tieneCierrePendiente()) return false;
@@ -255,9 +295,9 @@ export function cerrarSesionServidor(plazoMs?: number): Promise<boolean> {
   });
 }
 
-// D-149: reintenta un cierre pendiente (al abrir, volver a la pestaña o recuperar internet),
+// D-149, D-154: reintenta un cierre pendiente (al abrir, volver a la pestaña o recuperar internet),
 // uno a la vez entre pestañas. Devuelve true solo si esta llamada confirmo HTTP 204.
-export function intentarCerrarPendiente(plazoMs?: number): Promise<boolean> {
+export function intentarCerrarPendiente(plazoMs = PLAZO_CIERRE_HTTP_MS): Promise<boolean> {
   if (!almacenSesion.tieneCierrePendiente()) return Promise.resolve(false);
   return conBloqueoSesion(async () => {
     if (!almacenSesion.tieneCierrePendiente()) return false;
@@ -267,16 +307,21 @@ export function intentarCerrarPendiente(plazoMs?: number): Promise<boolean> {
   });
 }
 
-// D-149: al entrar de nuevo, intenta primero el cierre pendiente y luego canjea el idToken bajo
-// el mismo bloqueo entre pestañas. Si el canje responde bien, limpia cierrePendiente antes de
-// soltar el bloqueo para que un reintento atrasado nunca cierre la sesion nueva.
-export function canjearPanelSeguro(entrada: EntradaCanjeFirebase): Promise<DatosSesionPanel> {
+// D-149, D-154: al entrar de nuevo, intenta primero el cierre pendiente (plazo 5 s) y luego canjea
+// el idToken (plazo 15 s) bajo el mismo bloqueo entre pestañas. Si el canje responde bien, limpia
+// cierrePendiente antes de soltar el bloqueo para que un reintento atrasado nunca cierre la sesion nueva.
+export function canjearPanelSeguro(
+  entrada: EntradaCanjeFirebase,
+  plazos?: { plazoCierreMs?: number; plazoCanjeMs?: number },
+): Promise<DatosSesionPanel> {
+  const plazoCierreMs = plazos?.plazoCierreMs ?? PLAZO_CIERRE_HTTP_MS;
+  const plazoCanjeMs = plazos?.plazoCanjeMs ?? PLAZO_SESION_HTTP_MS;
   return conBloqueoSesion(async () => {
     if (almacenSesion.tieneCierrePendiente()) {
-      const cerrado = await ejecutarCierreHttp();
+      const cerrado = await ejecutarCierreHttp(plazoCierreMs);
       if (cerrado) almacenSesion.limpiarCierrePendiente();
     }
-    const datos = await canjearFirebase(entrada);
+    const datos = await ejecutarConPlazo(plazoCanjeMs, (senal) => canjearFirebase(entrada, senal));
     if (almacenSesion.tieneCierrePendiente()) {
       almacenSesion.limpiarCierrePendiente();
     }
@@ -284,15 +329,20 @@ export function canjearPanelSeguro(entrada: EntradaCanjeFirebase): Promise<Datos
   });
 }
 
-// AUT-04, D-02, D-17, D-149: true si obtuvo un token de acceso nuevo; false si hay cierre
-// pendiente (primero intenta cerrar y nunca renueva), si no habia indicio, si la sesion supero
-// las 12 h de inactividad o si la API la rechazo (AUTENTICACION_REQUERIDA). Ante un error de red
-// o 500 rechaza sin borrar nada (D-12).
-export function renovarTokens(): Promise<boolean> {
+// AUT-04, D-02, D-17, D-149, D-154: true si obtuvo un token de acceso nuevo; false si hay cierre
+// pendiente (primero intenta cerrar con plazo 5 s y nunca renueva), si no habia indicio, si la
+// sesion supero las 12 h de inactividad o si la API la rechazo (AUTENTICACION_REQUERIDA). Ante un
+// error de red, plazo vencido (15 s) o 500 rechaza sin borrar nada (D-12).
+export function renovarTokens(plazos?: {
+  plazoCierreMs?: number;
+  plazoRenovarMs?: number;
+}): Promise<boolean> {
+  const plazoCierreMs = plazos?.plazoCierreMs ?? PLAZO_CIERRE_HTTP_MS;
+  const plazoRenovarMs = plazos?.plazoRenovarMs ?? PLAZO_SESION_HTTP_MS;
   if (almacenSesion.tieneCierrePendiente()) {
     return conBloqueoSesion(async () => {
       if (almacenSesion.tieneCierrePendiente()) {
-        const cerrado = await ejecutarCierreHttp();
+        const cerrado = await ejecutarCierreHttp(plazoCierreMs);
         if (cerrado) almacenSesion.limpiarCierrePendiente();
         almacenSesion.limpiar();
       }
@@ -302,7 +352,7 @@ export function renovarTokens(): Promise<boolean> {
   if (!almacenSesion.tieneIndicioSesion()) return Promise.resolve(false);
   return conBloqueoSesion(async () => {
     if (almacenSesion.tieneCierrePendiente()) {
-      const cerrado = await ejecutarCierreHttp();
+      const cerrado = await ejecutarCierreHttp(plazoCierreMs);
       if (cerrado) almacenSesion.limpiarCierrePendiente();
       almacenSesion.limpiar();
       return false;
@@ -312,12 +362,14 @@ export function renovarTokens(): Promise<boolean> {
     if (estaInactiva()) {
       almacenSesion.marcarCierrePendiente();
       almacenSesion.limpiar();
-      const cerrado = await ejecutarCierreHttp();
+      const cerrado = await ejecutarCierreHttp(plazoCierreMs);
       if (cerrado) almacenSesion.limpiarCierrePendiente();
       return false;
     }
     try {
-      const { tokenAcceso: nuevo } = await renovar();
+      const { tokenAcceso: nuevo } = await ejecutarConPlazo(plazoRenovarMs, (senal) =>
+        renovar(senal),
+      );
       almacenSesion.guardarTokenAcceso(nuevo);
       return true;
     } catch (error) {
