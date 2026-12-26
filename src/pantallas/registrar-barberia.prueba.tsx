@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   conSesionGuardada,
@@ -28,7 +28,7 @@ function llenar(datos: {
 }) {
   escribir('Nombre de la barbería', datos.nombre);
   escribir('Dirección', datos.direccion);
-  escribir('Teléfono', datos.telefono);
+  escribir('WhatsApp o teléfono de la barbería', datos.telefono);
   if (datos.tambienAtiende !== undefined) {
     fireEvent.click(screen.getByRole('radio', { name: datos.tambienAtiende ? 'Sí' : 'No' }));
   }
@@ -54,16 +54,22 @@ function respuestaRegistro() {
   );
 }
 
-describe('Registrar barberia (HU-AUT-03, AUT-10, D-13)', () => {
-  it('HU-AUT-03: desde /sin-acceso registra la barberia y entra a / con la nueva como activa', async () => {
+describe('Registrar barberia (HU-AUT-03, AUT-10, D-13, D-151)', () => {
+  it('HU-AUT-03, D-151: desde /sin-acceso registra la barberia en marco dividido (paso 2 marcado) y entra a /configurar', async () => {
     const api = conSesionGuardada(perfilCon([comoBarbero]), perfilCon([comoBarbero, nueva]));
     api.responder('POST /barberias', respuestaRegistro);
-    const { enrutador } = renderizarPanel('/');
+    const { enrutador, container } = renderizarPanel('/');
 
-    await screen.findByRole('heading', { name: 'Este panel es para propietarios' });
-    fireEvent.click(screen.getByRole('link', { name: 'Registrar barbería' }));
+    await screen.findByRole('heading', { name: '¿Cómo usas Barlis?' });
+    fireEvent.click(screen.getByRole('link', { name: /Tengo una barbería/ }));
     await screen.findByRole('heading', { name: 'Registra tu barbería' });
     expect(rutaActual(enrutador)).toBe('/registrar-barberia');
+    expect(container.querySelector('.portada-acceso')).not.toBeNull();
+    const pasoActivo = container.querySelector('.portada-acceso-texto li[aria-current="step"]');
+    expect(pasoActivo?.textContent).toContain('Registra tu barbería');
+    expect(screen.queryByLabelText(/Descripción/)).not.toBeInTheDocument();
+    // El usuario ya tiene teléfono: no sale la casilla de número personal.
+    expect(screen.queryByLabelText('También es mi número personal')).not.toBeInTheDocument();
 
     llenar({
       nombre: 'Zeta Barber',
@@ -74,7 +80,7 @@ describe('Registrar barberia (HU-AUT-03, AUT-10, D-13)', () => {
     registrar();
 
     expect(await screen.findByTestId('barberia-activa')).toHaveTextContent('Zeta Barber');
-    expect(rutaActual(enrutador)).toBe('/resumen');
+    expect(rutaActual(enrutador)).toBe('/configurar');
     const [solicitud] = api.solicitudes('POST /barberias');
     expect(solicitud?.cuerpo).toEqual({
       nombre: 'Zeta Barber',
@@ -87,7 +93,7 @@ describe('Registrar barberia (HU-AUT-03, AUT-10, D-13)', () => {
     expect(localStorage.getItem(CLAVE_BARBERIA_ACTIVA)).toBe(nueva.id);
   });
 
-  it('AUT-09: desde /elegir-barberia registra otra y queda como activa', async () => {
+  it('AUT-09: desde /elegir-barberia registra otra y queda como activa en /configurar', async () => {
     const otra = membresia('PROPIETARIO', 'Barba Negra', 4);
     localStorage.setItem(CLAVE_BARBERIA_ACTIVA, corteFino.id);
     const api = conSesionGuardada(
@@ -105,15 +111,115 @@ describe('Registrar barberia (HU-AUT-03, AUT-10, D-13)', () => {
       telefono: '0991234567',
       tambienAtiende: true,
     });
-    escribir('Descripción (opcional)', '  Cortes clásicos  ');
     registrar();
 
     expect(await screen.findByTestId('barberia-activa')).toHaveTextContent('Zeta Barber');
-    expect(rutaActual(enrutador)).toBe('/resumen');
-    expect(api.solicitudes('POST /barberias')[0]?.cuerpo).toMatchObject({
-      descripcion: 'Cortes clásicos',
+    expect(rutaActual(enrutador)).toBe('/configurar');
+    expect(api.solicitudes('POST /barberias')[0]?.cuerpo).toEqual({
+      nombre: 'Zeta Barber',
+      direccion: 'Av. Amazonas 123',
+      telefono: '+593991234567',
       tambienAtiende: true,
     });
+  });
+
+  it('D-151: sin teléfono personal usa la casilla marcada o pide "Tu celular" si la desmarca o escribe fijo, y soporta ubicación actual', async () => {
+    const perfilSinTel = { ...perfilCon([]), telefono: null, perfilCompleto: false };
+    const api = conSesionGuardada(perfilSinTel, perfilCon([nueva]));
+    api.responder('POST /barberias', respuestaRegistro);
+
+    const getCurrentPosition = vi.fn((exito: PositionCallback) => {
+      exito({
+        coords: {
+          latitude: -2.18,
+          longitude: -79.89,
+          accuracy: 10,
+          altitude: null,
+          altitudeAccuracy: null,
+          heading: null,
+          speed: null,
+          toJSON: () => ({}),
+        },
+        timestamp: Date.now(),
+        toJSON: () => ({}),
+      });
+    });
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      geolocation: { getCurrentPosition },
+    });
+
+    try {
+      const { enrutador } = renderizarPanel('/registrar-barberia');
+      await screen.findByRole('heading', { name: 'Registra tu barbería' });
+
+      // No pide geolocalización al montar.
+      expect(getCurrentPosition).not.toHaveBeenCalled();
+      const casillaPersonal = screen.getByLabelText('También es mi número personal');
+      expect(casillaPersonal).toBeChecked();
+      expect(screen.queryByLabelText('Tu celular')).not.toBeInTheDocument();
+
+      // Al tocar "Usar mi ubicación actual" pide permiso y pone el pin.
+      fireEvent.click(screen.getByRole('button', { name: 'Usar mi ubicación actual' }));
+      expect(getCurrentPosition).toHaveBeenCalledTimes(1);
+      expect(
+        await screen.findByText(/Latitud -2\.180000, longitud -79\.890000/),
+      ).toBeInTheDocument();
+
+      // Si escribe teléfono fijo, pide "Tu celular".
+      llenar({
+        nombre: 'Zeta Barber',
+        direccion: 'Av. Amazonas 123',
+        telefono: '042345678',
+        tambienAtiende: false,
+      });
+      expect(screen.getByLabelText('Tu celular')).toBeInTheDocument();
+      escribir('Tu celular', '0987654321');
+      registrar();
+
+      await screen.findByTestId('barberia-activa');
+      expect(rutaActual(enrutador)).toBe('/configurar');
+      expect(api.solicitudes('POST /barberias')[0]?.cuerpo).toEqual({
+        nombre: 'Zeta Barber',
+        direccion: 'Av. Amazonas 123',
+        telefono: '042345678',
+        tambienAtiende: false,
+        latitud: -2.18,
+        longitud: -79.89,
+        telefonoPropietario: '+593987654321',
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('D-151: un doble clic rápido no crea dos barberías', async () => {
+    let soltar: () => void = () => undefined;
+    const api = conSesionGuardada(perfilCon([comoBarbero]), perfilCon([comoBarbero, nueva]));
+    api.responder('POST /barberias', async () => {
+      await new Promise<void>((resolver) => {
+        soltar = resolver;
+      });
+      return respuestaRegistro();
+    });
+    renderizarPanel('/registrar-barberia');
+    await screen.findByRole('heading', { name: 'Registra tu barbería' });
+
+    llenar({
+      nombre: 'Zeta Barber',
+      direccion: 'Av. Amazonas 123',
+      telefono: '0991234567',
+      tambienAtiende: false,
+    });
+
+    const boton = screen.getByRole('button', { name: 'Registrar barbería' });
+    fireEvent.click(boton);
+    fireEvent.click(boton);
+
+    await waitFor(() => expect(api.solicitudes('POST /barberias')).toHaveLength(1));
+    soltar();
+    await screen.findByTestId('barberia-activa');
+    expect(api.solicitudes('POST /barberias')).toHaveLength(1);
   });
 
   it('HU-AUT-03: valida con el contrato antes de enviar (nombre de 2, direccion vacia)', async () => {
@@ -212,7 +318,7 @@ describe('Registrar barberia (HU-AUT-03, AUT-10, D-13)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Abrir mi barbería' }));
 
     expect(await screen.findByTestId('barberia-activa')).toHaveTextContent('Zeta Barber');
-    expect(rutaActual(enrutador)).toBe('/resumen');
+    expect(rutaActual(enrutador)).toBe('/configurar');
     expect(api.solicitudes('POST /barberias')).toHaveLength(1);
     expect(localStorage.getItem(CLAVE_BARBERIA_ACTIVA)).toBe(nueva.id);
   });

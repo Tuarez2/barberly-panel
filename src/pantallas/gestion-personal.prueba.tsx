@@ -1,6 +1,6 @@
 // Personal e invitaciones del panel (T2.11, ADM-03, ADM-04, ADM-06, ADM-12, RN-23, RN-24, RN-25,
 // D-06, D-08, D-10, D-31, D-44, D-45, Hueco 9 de pantallas.md).
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ElementoPersonal, HorarioAtencion, ServicioGestion } from '@/api/contrato';
@@ -527,7 +527,7 @@ describe('Dueño que también atiende en Equipo (D-150, T10.339)', () => {
     citasFuturas: 1,
   };
 
-  it('activa la atención del propietario desde Equipo y cuenta al dueño como barbero activo', async () => {
+  it('activa la atención del propietario desde Equipo con borde, avisa y lleva al detalle', async () => {
     const api = configurarBase([duenoSinPerfil]);
     api.responder(PATCH_PROPIO, () => json({ datos: duenoQueAtiende }));
     api.responder(
@@ -535,19 +535,111 @@ describe('Dueño que también atiende en Equipo (D-150, T10.339)', () => {
       () => json({ datos: [duenoSinPerfil], meta: { pagina: 1, limite: 50, total: 1 } }),
       () => json({ datos: [duenoQueAtiende], meta: { pagina: 1, limite: 50, total: 1 } }),
     );
-    renderizarPanel('/equipo');
+    const { enrutador } = renderizarPanel('/equipo');
 
     // Sin barberos activos antes de activarse
     expect(await screen.findByText(/No tienes barberos activos/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Yo también atiendo clientes' }));
+    const botonActivar = screen.getByRole('button', { name: 'Yo también atiendo clientes' });
+    expect(botonActivar.className).toContain('border-borde-secundario');
+    fireEvent.click(botonActivar);
 
     expect(
-      await screen.findByText('Listo: ya apareces como barbero en tu equipo.'),
+      await screen.findByText('Ya eres parte del equipo. Falta elegir tus servicios y tu horario'),
     ).toBeInTheDocument();
     expect(api.solicitudes(PATCH_PROPIO)[0]?.cuerpo).toEqual({ atiende: true });
-    expect(await screen.findByText('Propietario · Atiende')).toBeInTheDocument();
-    expect(screen.queryByText(/No tienes barberos activos/)).not.toBeInTheDocument();
+    await waitFor(() => expect(rutaActual(enrutador)).toBe(`/equipo/${corteFino.id}`));
+  });
+
+  it('D-151: "Sin servicios asignados" aparece una sola vez por fila en la tabla', async () => {
+    const barberoSinServicios: ElementoPersonal = {
+      ...duenoQueAtiende,
+      barbero: { ...duenoQueAtiende.barbero!, servicios: [] },
+    };
+    const api = configurarBase([barberoSinServicios]);
+    api.responder(`GET /barberias/${ID}/barberos`, () => json({ datos: [] }));
+    renderizarPanel('/equipo');
+
+    await screen.findByText('Propietario · Atiende');
+    expect(screen.getAllByText('Sin servicios asignados')).toHaveLength(1);
+  });
+
+  it('D-151 (ajuste 4): avisa despublicación en Dejar de atender y Desactivar si otro barbero activo no tiene servicios', async () => {
+    const otroSinServicios: ElementoPersonal = {
+      membresiaId: MEMBRESIA_CARLOS,
+      rol: 'BARBERO',
+      estado: 'ACTIVO',
+      usuario: { nombre: 'Carlos', correo: 'carlos@correo.com' },
+      barbero: {
+        id: BARBERO_CARLOS,
+        nombreVisible: 'Carlos',
+        urlFoto: null,
+        puedeEditarHorario: false,
+        servicios: [],
+      },
+      citasFuturas: 0,
+    };
+    const api = configurarBase([duenoQueAtiende, otroSinServicios]);
+    api.responder(`GET /barberias/${ID}/gestion`, () =>
+      json({
+        datos: {
+          id: ID,
+          nombre: 'Corte Fino',
+          descripcion: null,
+          direccion: 'Av. 1',
+          telefono: '+593991234567',
+          zonaHoraria: 'America/Guayaquil',
+          publicada: true,
+          pausada: false,
+          pausaRegresaEn: null,
+          latitud: null,
+          longitud: null,
+          urlPortada: null,
+          redesSociales: {},
+        },
+      }),
+    );
+
+    renderizarPanel(`/equipo/${corteFino.id}`);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Dejar de atender' }));
+    const dialogo = await screen.findByRole('alertdialog');
+    expect(dialogo).toHaveTextContent(
+      'Tu barbería dejará de aparecer para los clientes hasta que otro barbero atienda.',
+    );
+  });
+
+  it('D-151 (ajuste 4): con más de una página de personal usa el aviso condicional', async () => {
+    const api = configurarBase([duenoQueAtiende]);
+    api.responder(GET_PERSONAL, () =>
+      json({ datos: [duenoQueAtiende], meta: { pagina: 1, limite: 50, total: 60 } }),
+    );
+    api.responder(`GET /barberias/${ID}/gestion`, () =>
+      json({
+        datos: {
+          id: ID,
+          nombre: 'Corte Fino',
+          descripcion: null,
+          direccion: 'Av. 1',
+          telefono: '+593991234567',
+          zonaHoraria: 'America/Guayaquil',
+          publicada: true,
+          pausada: false,
+          pausaRegresaEn: null,
+          latitud: null,
+          longitud: null,
+          urlPortada: null,
+          redesSociales: {},
+        },
+      }),
+    );
+
+    renderizarPanel(`/equipo/${corteFino.id}`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Dejar de atender' }));
+    const dialogo = await screen.findByRole('alertdialog');
+    expect(dialogo).toHaveTextContent(
+      'Si no queda otro barbero con servicios, tu barbería dejará de aparecer para los clientes.',
+    );
   });
 
   it('muestra detalle completo de barbero para el dueño que atiende, oculta puedeEditarHorario y deja dejar de atender con confirmación', async () => {

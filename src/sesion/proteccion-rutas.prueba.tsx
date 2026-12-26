@@ -123,14 +123,25 @@ describe('Proteccion de rutas y sesion al abrir el panel (HU-AUT-02, AUT-08, D-1
     expect(localStorage.getItem(CLAVE_METODO_ACCESO)).not.toBeNull();
   });
 
-  it('HU-AUT-02: un usuario sin membresia PROPIETARIO ve Sin acceso y no llega a /', async () => {
+  it('HU-AUT-02, D-151: un usuario sin membresia PROPIETARIO ve las dos opciones en /sin-acceso y no llega a /', async () => {
     conSesionGuardada(['BARBERO']);
     const { enrutador } = renderizarPanel('/');
 
-    expect(
-      await screen.findByRole('heading', { name: 'Este panel es para propietarios' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '¿Cómo usas Barlis?' })).toBeInTheDocument();
     expect(rutaActual(enrutador)).toBe('/sin-acceso');
+    expect(screen.getByRole('link', { name: /Tengo una barbería/ })).toHaveAttribute(
+      'href',
+      '/registrar-barberia',
+    );
+    const botonCliente = screen.getByRole('button', { name: /Soy cliente o barbero/ });
+    expect(botonCliente).toBeInTheDocument();
+    expect(screen.queryByTestId('panel-app-barlis')).not.toBeInTheDocument();
+    fireEvent.click(botonCliente);
+    expect(screen.getByTestId('panel-app-barlis')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Descargar en Google Play/ })).toHaveAttribute(
+      'href',
+      'https://play.google.com/store/apps/details?id=app.barlis',
+    );
     expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /Hola/ })).not.toBeInTheDocument();
   });

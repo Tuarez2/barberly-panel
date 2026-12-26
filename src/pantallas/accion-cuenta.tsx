@@ -1,14 +1,15 @@
-// /accion-cuenta (AUT-01, AUT-02, AUT-07, D-40, D-81, D-139, D-149): pagina publica para enlaces
-// de correo de Firebase Authentication (verifyEmail, resetPassword y verifyAndChangeEmail). Usa
-// siempre la configuracion fija del panel (ignora apiKey y continueUrl), no persiste ni registra
-// oobCode y limpia la URL al procesar. Al restablecer la contraseña, obtiene un idToken reciente,
-// llama a POST /autenticacion/cerrar-sesiones y cierra Firebase sin guardar la contraseña.
+// /accion-cuenta (AUT-01, AUT-02, AUT-07, D-40, D-81, D-139, D-149, D-151): pagina publica para
+// enlaces de correo de Firebase Authentication (verifyEmail, resetPassword y verifyAndChangeEmail).
+// Usa siempre la configuracion fija del panel (ignora apiKey y continueUrl), no persiste ni registra
+// oobCode y limpia la URL al procesar. En verifyEmail avisa por BroadcastChannel a la pestaña original
+// (solo valores fijos); si confirma que entró, ofrece "Continuar" restaurando la sesión con la cookie
+// HttpOnly; si nadie responde, pide volver a la pantalla donde creó su cuenta.
 import { Lock } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { z } from 'zod';
 
 import { cerrarTodasSesiones } from '@/api/autenticacion';
@@ -26,6 +27,15 @@ import {
   confirmarNuevaClave,
   obtenerIdTokenTrasRestablecer,
 } from '@/firebase/acceso';
+import { useSesion } from '@/sesion/proveedor-sesion';
+import {
+  crearCanalVerificacion,
+  esMensajeVerificacionCorreo,
+  ESPERA_RESPUESTA_PESTANA_MS,
+  limpiarOrigenRegistro,
+  marcarOrigenRegistro,
+  type OrigenVerificacion,
+} from '@/sesion/verificacion-correo';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { codigoFirebase, mensajeDeError } from '@/textos/errores';
@@ -54,7 +64,9 @@ type EstadoAccion =
   | { tipo: 'no-soportado' }
   | { tipo: 'sin-codigo'; modo: ModoSoportado }
   | { tipo: 'cargando'; modo: ModoSoportado }
-  | { tipo: 'verificado' }
+  | { tipo: 'verificado'; fase: 'esperando' }
+  | { tipo: 'verificado'; fase: 'lista'; origen: OrigenVerificacion }
+  | { tipo: 'verificado'; fase: 'sin-respuesta' }
   | { tipo: 'correo-cambiado' }
   | { tipo: 'formulario-clave'; correo: string }
   | { tipo: 'clave-actualizada' }
@@ -124,7 +136,7 @@ function tituloDe(estado: EstadoAccion): string {
     case 'no-soportado':
       return t.tituloNoSoportada;
     case 'verificado':
-      return t.tituloVerificacion;
+      return t.tituloCorreoVerificado;
     case 'correo-cambiado':
       return t.tituloCambioCorreo;
     case 'formulario-clave':
@@ -139,6 +151,8 @@ function tituloDe(estado: EstadoAccion): string {
 }
 
 export function AccionCuenta() {
+  const { restaurarSesion } = useSesion();
+  const navegar = useNavigate();
   const [parametros, establecerParametros] = useSearchParams();
 
   // Captura solo mode y oobCode al montar; ignora apiKey, continueUrl y cualquier otro parametro.
@@ -168,6 +182,20 @@ export function AccionCuenta() {
   });
 
   const [errorGuardarClave, setErrorGuardarClave] = useState<unknown>(null);
+
+  // D-151 (ajuste 2): restaura la sesión con la cookie HttpOnly recién emitida en la pestaña
+  // original; solo si la restauración tuvo éxito y el origen es /registro marca esta pestaña.
+  const continuarConSesion = useMutation({
+    mutationFn: async (origen: OrigenVerificacion) => {
+      const restaurada = await restaurarSesion();
+      if (restaurada && origen === 'registro') marcarOrigenRegistro();
+      else limpiarOrigenRegistro();
+      return restaurada;
+    },
+    onSuccess: (restaurada) => {
+      void navegar(restaurada ? '/' : '/iniciar-sesion', { replace: true });
+    },
+  });
 
   const reintentarCierre = useMutation({
     mutationFn: (idToken: string) => cerrarTodasSesiones(idToken),
@@ -275,9 +303,13 @@ export function AccionCuenta() {
             tipo: 'formulario-clave',
             correo: typeof resultado === 'string' ? resultado : '',
           });
+        } else if (modo === 'verifyEmail') {
+          setCodigoActivo(null);
+          const hayCanal = typeof BroadcastChannel !== 'undefined';
+          setEstado({ tipo: 'verificado', fase: hayCanal ? 'esperando' : 'sin-respuesta' });
         } else {
           setCodigoActivo(null);
-          setEstado({ tipo: modo === 'verifyEmail' ? 'verificado' : 'correo-cambiado' });
+          setEstado({ tipo: 'correo-cambiado' });
         }
       })
       .catch((error: unknown) => {
@@ -291,6 +323,64 @@ export function AccionCuenta() {
       activo = false;
     };
   }, [codigoActivo, estado.tipo, inicial.modo, intento]);
+
+  // D-151 (T10.341): tras verificar el correo, avisa por BroadcastChannel a la pestaña original
+  // (solo valores fijos) y espera su confirmación antes de mostrar el mensaje de respaldo. Mantiene
+  // el canal abierto por si la confirmación llega más tarde (red lenta).
+  const escuchandoVerificacion = estado.tipo === 'verificado' && estado.fase !== 'lista';
+  useEffect(() => {
+    if (!escuchandoVerificacion) return;
+    const canal = crearCanalVerificacion();
+    if (!canal) {
+      const temporizador = setTimeout(() => {
+        setEstado((actual) =>
+          actual.tipo === 'verificado' && actual.fase === 'esperando'
+            ? { tipo: 'verificado', fase: 'sin-respuesta' }
+            : actual,
+        );
+      }, 0);
+      return () => clearTimeout(temporizador);
+    }
+
+    let resuelto = false;
+    const temporizador = setTimeout(() => {
+      if (resuelto) return;
+      setEstado((actual) =>
+        actual.tipo === 'verificado' && actual.fase === 'esperando'
+          ? { tipo: 'verificado', fase: 'sin-respuesta' }
+          : actual,
+      );
+    }, ESPERA_RESPUESTA_PESTANA_MS);
+
+    canal.onmessage = (evento: MessageEvent<unknown>) => {
+      if (resuelto) return;
+      if (!esMensajeVerificacionCorreo(evento.data) || evento.data.tipo !== 'sesion_lista') {
+        return;
+      }
+      resuelto = true;
+      clearTimeout(temporizador);
+      canal.close();
+      setEstado({ tipo: 'verificado', fase: 'lista', origen: evento.data.origen });
+    };
+
+    try {
+      canal.postMessage({ tipo: 'correo_verificado' });
+    } catch {
+      resuelto = true;
+      clearTimeout(temporizador);
+      canal.close();
+      const fallo = setTimeout(() => {
+        setEstado({ tipo: 'verificado', fase: 'sin-respuesta' });
+      }, 0);
+      return () => clearTimeout(fallo);
+    }
+
+    return () => {
+      resuelto = true;
+      clearTimeout(temporizador);
+      canal.close();
+    };
+  }, [escuchandoVerificacion]);
 
   return (
     <MarcoAcceso titulo={tituloDe(estado)} contexto={null}>
@@ -349,10 +439,40 @@ export function AccionCuenta() {
         </div>
       ) : null}
 
-      {estado.tipo === 'verificado' ? (
+      {estado.tipo === 'verificado' && estado.fase === 'esperando' ? (
         <div className="grid gap-4">
           <AvisoExito mensaje={t.verificado} />
-          <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{t.verificadoPanel}</p>
+          <p
+            role="status"
+            aria-live="polite"
+            className={cn(tipografia.textoChico, 'text-texto-secundario')}
+          >
+            {t.continuando}
+          </p>
+        </div>
+      ) : null}
+
+      {estado.tipo === 'verificado' && estado.fase === 'lista' ? (
+        <div className="grid gap-4">
+          <AvisoExito mensaje={t.verificadoListo} />
+          {continuarConSesion.isError ? (
+            <AvisoError mensaje={mensajeDeError(continuarConSesion.error)} />
+          ) : null}
+          <Button
+            type="button"
+            disabled={continuarConSesion.isPending}
+            aria-busy={continuarConSesion.isPending}
+            onClick={() => continuarConSesion.mutate(estado.origen)}
+          >
+            {continuarConSesion.isPending ? t.continuando : t.continuar}
+          </Button>
+        </div>
+      ) : null}
+
+      {estado.tipo === 'verificado' && estado.fase === 'sin-respuesta' ? (
+        <div className="grid gap-4">
+          <AvisoExito mensaje={t.verificado} />
+          <p className={cn(tipografia.cuerpo, 'text-texto-secundario')}>{t.verificadoVuelve}</p>
           <p className={cn(tipografia.textoChico, 'text-center')}>
             <Link
               to="/iniciar-sesion"

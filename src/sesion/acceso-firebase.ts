@@ -1,8 +1,6 @@
-// Acceso con Firebase (D-40, AUT-01, AUT-02, E4B.P T8.67): Firebase identifica, el ID token se
-// canjea en POST /autenticacion/firebase por la sesion de la API (D-12) y la de Firebase se cierra.
-// Google corre en un canal independiente del formulario de correo: mientras el popup está abierto,
-// correo sigue usable; al volver el foco a la pestaña el botón de Google se habilita enseguida;
-// cerrar o cancelar el popup no muestra error y un éxito tardío se procesa con normalidad.
+// Acceso con Firebase (D-40, AUT-01, AUT-02, E4B.P T8.67, E4D.BS D-151): Firebase identifica, el
+// ID token se canjea en POST /autenticacion/panel/firebase por la sesion de la API (D-12, D-149) y
+// la de Firebase se cierra. Google corre en un canal independiente del formulario de correo.
 import { useMutation } from '@tanstack/react-query';
 import type { User } from 'firebase/auth';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -15,6 +13,13 @@ import { codigoFirebase } from '@/textos/errores';
 
 import { canjearPanelSeguro, type MetodoAcceso } from './almacen-sesion';
 import { DISPOSITIVO, useSesion } from './proveedor-sesion';
+import {
+  INTERVALO_REENVIO_VERIFICACION_MS,
+  limpiarOrigenRegistro,
+  marcarOrigenRegistro,
+  registrarEnvioVerificacion,
+  ultimoEnvioVerificacion,
+} from './verificacion-correo';
 
 export const RUTA_VERIFICAR_CORREO = '/verificar-correo';
 
@@ -25,6 +30,10 @@ const CODIGOS_POPUP_CANCELADO = new Set([
 
 export function esCorreoNoVerificado(error: unknown): boolean {
   return error instanceof ErrorApi && error.codigo === 'CORREO_NO_VERIFICADO';
+}
+
+export function esDemasiadosIntentosApi(error: unknown): boolean {
+  return error instanceof ErrorApi && error.codigo === 'DEMASIADAS_SOLICITUDES';
 }
 
 export function esPopupCancelado(error: unknown): boolean {
@@ -46,6 +55,16 @@ export function metodoDeUsuarioFirebase(usuario: Pick<User, 'providerData'>): Me
 export type ResultadoCanjeFirebase = DatosSesionPanel & {
   metodoAcceso: MetodoAcceso | null;
 };
+
+export type EstadoEnvioVerificacion = 'enviado' | 'fallo' | 'reciente' | 'limite';
+
+export interface EstadoNavegacionVerificacion {
+  aceptarTerminos: boolean;
+  desdeRegistro: boolean;
+  nombreRegistro?: string;
+  envio: EstadoEnvioVerificacion;
+  ultimoEnvioEn: number | null;
+}
 
 // verificado: la persona dice que ya abrio el enlace; se recarga el usuario y se pide un token nuevo,
 // porque el anterior todavia dice email_verified falso.
@@ -74,11 +93,49 @@ export async function canjear(
   }
 }
 
+async function prepararVerificacionInicial(
+  usuario: User,
+  forzarEnvio: boolean,
+): Promise<{ envio: EstadoEnvioVerificacion; ultimoEnvioEn: number | null }> {
+  const uid = usuario.uid ?? '';
+  if (!forzarEnvio && uid) {
+    const ultimo = ultimoEnvioVerificacion(uid);
+    if (ultimo !== null && Date.now() - ultimo <= INTERVALO_REENVIO_VERIFICACION_MS) {
+      return { envio: 'reciente', ultimoEnvioEn: ultimo };
+    }
+  }
+  try {
+    await enviarVerificacion(usuario);
+    const ahora = registrarEnvioVerificacion(uid);
+    return { envio: 'enviado', ultimoEnvioEn: ahora };
+  } catch (error) {
+    if (esDemasiadosIntentosApi(error)) {
+      return { envio: 'limite', ultimoEnvioEn: null };
+    }
+    return { envio: 'fallo', ultimoEnvioEn: null };
+  }
+}
+
 export type SolicitudAccesoFirebase =
-  (() => Promise<User>) | { iniciar: () => Promise<User>; aceptarTerminos?: boolean };
+  | (() => Promise<User>)
+  | {
+      iniciar: () => Promise<User>;
+      aceptarTerminos?: boolean;
+      desdeRegistro?: boolean;
+      nombreRegistro?: string;
+    };
+
+export interface OpcionesGoogle {
+  desdeRegistro?: boolean;
+}
+
+type ResultadoAccesoCorreo =
+  | { tipo: 'sesion'; datos: ResultadoCanjeFirebase; desdeRegistro: boolean }
+  | { tipo: 'verificar-correo'; estado: EstadoNavegacionVerificacion };
 
 // Inicia sesion en Firebase con correo o Google de forma independiente y canjea el ID token.
-// Con el correo sin verificar envia el enlace y lleva a "Verifica tu correo".
+// Con el correo sin verificar envia el enlace (salvo reenvio reciente < 10 min en login) y lleva a
+// "Verifica tu correo" sin silenciar un fallo de envio.
 export function useAccesoFirebase() {
   const { entrar } = useSesion();
   const navegar = useNavigate();
@@ -108,34 +165,59 @@ export function useAccesoFirebase() {
     return () => window.removeEventListener('focus', alVolverFoco);
   }, []);
 
-  const mutacionCorreo = useMutation({
-    mutationFn: async (solicitud: SolicitudAccesoFirebase) => {
+  const mutacionCorreo = useMutation<ResultadoAccesoCorreo, unknown, SolicitudAccesoFirebase>({
+    mutationFn: async (solicitud) => {
       const iniciar = typeof solicitud === 'function' ? solicitud : solicitud.iniciar;
       const aceptar = typeof solicitud === 'function' ? undefined : solicitud.aceptarTerminos;
+      const desdeRegistro =
+        typeof solicitud === 'function' ? false : solicitud.desdeRegistro === true;
+      const nombreRegistro = typeof solicitud === 'function' ? undefined : solicitud.nombreRegistro;
+
+      if (!desdeRegistro) limpiarOrigenRegistro();
       const usuario = await iniciar();
       try {
-        return await canjear(usuario, false, aceptar);
+        const datos = await canjear(usuario, false, aceptar);
+        return { tipo: 'sesion', datos, desdeRegistro };
       } catch (error) {
-        if (esCorreoNoVerificado(error)) await enviarVerificacion(usuario).catch(() => undefined);
+        if (esCorreoNoVerificado(error)) {
+          const { envio, ultimoEnvioEn } = await prepararVerificacionInicial(
+            usuario,
+            desdeRegistro,
+          );
+          return {
+            tipo: 'verificar-correo',
+            estado: {
+              aceptarTerminos: aceptar === true,
+              desdeRegistro,
+              ...(nombreRegistro !== undefined ? { nombreRegistro } : {}),
+              envio,
+              ultimoEnvioEn,
+            },
+          };
+        }
         throw error;
       }
     },
     onMutate: () => {
       setErrorGoogle(null);
     },
-    onSuccess: entrar,
-    onError: (error, solicitud) => {
-      if (esCorreoNoVerificado(error)) {
-        const aceptarTerminos =
-          typeof solicitud === 'function' ? false : solicitud.aceptarTerminos === true;
-        void navegar(RUTA_VERIFICAR_CORREO, { state: { aceptarTerminos } });
+    onSuccess: (resultado) => {
+      if (resultado.tipo === 'verificar-correo') {
+        if (resultado.estado.desdeRegistro) marcarOrigenRegistro();
+        void navegar(RUTA_VERIFICAR_CORREO, { state: resultado.estado });
+        return;
       }
+      if (resultado.desdeRegistro) marcarOrigenRegistro();
+      else limpiarOrigenRegistro();
+      entrar(resultado.datos);
     },
   });
 
   const iniciarConGoogle = useCallback(
-    (iniciar: () => Promise<User>) => {
+    (iniciar: () => Promise<User>, opciones: OpcionesGoogle = {}) => {
       if (googleOcupado) return;
+      const desdeRegistro = opciones.desdeRegistro === true;
+      if (!desdeRegistro) limpiarOrigenRegistro();
       const intento = ++intentoGoogleRef.current;
       setErrorGoogle(null);
       mutacionCorreo.reset();
@@ -151,15 +233,27 @@ export function useAccesoFirebase() {
           try {
             const resultado = await canjear(usuario, false);
             if (montadoRef.current) {
+              if (desdeRegistro) marcarOrigenRegistro();
+              else limpiarOrigenRegistro();
               setGoogleOcupado(false);
               entrar(resultado);
             }
           } catch (error) {
             if (esCorreoNoVerificado(error)) {
-              await enviarVerificacion(usuario).catch(() => undefined);
+              const { envio, ultimoEnvioEn } = await prepararVerificacionInicial(
+                usuario,
+                desdeRegistro,
+              );
               if (montadoRef.current) {
+                if (desdeRegistro) marcarOrigenRegistro();
                 setGoogleOcupado(false);
-                void navegar(RUTA_VERIFICAR_CORREO, { state: { aceptarTerminos: false } });
+                const estado: EstadoNavegacionVerificacion = {
+                  aceptarTerminos: false,
+                  desdeRegistro,
+                  envio,
+                  ultimoEnvioEn,
+                };
+                void navegar(RUTA_VERIFICAR_CORREO, { state: estado });
               }
               return;
             }

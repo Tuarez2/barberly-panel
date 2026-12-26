@@ -42,7 +42,7 @@ describe('Barberia activa del propietario (AUT-09)', () => {
     conSesionGuardada(perfilCon([comoBarbero]));
     const { enrutador } = renderizarPanel('/elegir-barberia');
 
-    await screen.findByRole('heading', { name: 'Este panel es para propietarios' });
+    await screen.findByRole('heading', { name: '¿Cómo usas Barlis?' });
     expect(rutaActual(enrutador)).toBe('/sin-acceso');
   });
 

@@ -1,15 +1,20 @@
-// Proteccion de rutas del panel (HU-AUT-02, AUT-08, D-10, D-40, D-147): sin sesion → /iniciar-sesion
-// (con estado interno si la sesion se perdio sola); con el perfil incompleto (sin telefono) →
-// /completar-perfil; sin membresia PROPIETARIO → /sin-acceso; con PROPIETARIO → la administracion.
+// Proteccion de rutas del panel (HU-AUT-02, AUT-08, D-10, D-40, D-147, D-151): sin sesion →
+// /iniciar-sesion (con estado interno si la sesion se perdio sola); perfil incompleto (nombre o
+// telefono si ya es propietario; solo nombre/terminos si aun no lo es) → /completar-perfil;
+// terminos pendientes → /aceptar-terminos; sin membresia PROPIETARIO → /registrar-barberia si vino
+// de /registro en esta pestaña o /sin-acceso en caso contrario; con PROPIETARIO → administracion.
 import { useEffect } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 
+import type { PerfilUsuario } from '@/api/contrato';
 import { EstadoCarga } from '@/pantallas/estado-carga';
 import { EstadoError } from '@/pantallas/estado-error';
+import { nombreInicialPerfil } from '@/utilidades/nombre-perfil';
 
 import { useBarberiaActiva } from './barberia-activa';
 import { crearEstadoSesionCerrada, leerEstadoAcceso } from './estado-acceso';
 import { useSesion } from './proveedor-sesion';
+import { limpiarOrigenRegistro, tieneOrigenRegistro } from './verificacion-correo';
 
 type Acceso =
   | 'cargando'
@@ -23,6 +28,33 @@ type Acceso =
 export const RUTA_COMPLETAR_PERFIL = '/completar-perfil';
 export const RUTA_ACEPTAR_TERMINOS = '/aceptar-terminos';
 
+export interface RequisitosPerfilPanel {
+  esPropietario: boolean;
+  faltaNombre: boolean;
+  faltaTelefono: boolean;
+  faltanTerminos: boolean;
+  requiereCompletarPerfil: boolean;
+}
+
+// D-151 (T10.342): perfilCompleto de la API no cambia de significado (la app lo usa). En el panel,
+// quien aun no es propietario no necesita telefono antes de registrar su barberia: solo pasa por
+// /completar-perfil si le falta un nombre valido o aceptar los terminos en su primer acceso.
+export function requisitosPerfilPanel(perfil: PerfilUsuario): RequisitosPerfilPanel {
+  const esPropietario = perfil.membresias.some((m) => m.rol === 'PROPIETARIO');
+  const faltaNombre = nombreInicialPerfil(perfil.nombre) === '';
+  const faltaTelefono = esPropietario && !perfil.telefono;
+  const faltanTerminos = !perfil.terminosVigentes;
+  const requiereCompletarPerfil =
+    faltaNombre || faltaTelefono || (!esPropietario && !perfil.perfilCompleto && faltanTerminos);
+  return {
+    esPropietario,
+    faltaNombre,
+    faltaTelefono,
+    faltanTerminos,
+    requiereCompletarPerfil,
+  };
+}
+
 function useAcceso(): { acceso: Acceso; error: unknown; reintentar: () => void } {
   const { estado, errorInicio, perfil, errorPerfil, esPropietario, reintentar } = useSesion();
   if (estado === 'cargando') return { acceso: 'cargando', error: null, reintentar };
@@ -33,8 +65,13 @@ function useAcceso(): { acceso: Acceso; error: unknown; reintentar: () => void }
       ? { acceso: 'error', error: errorPerfil, reintentar }
       : { acceso: 'cargando', error: null, reintentar };
   }
-  if (!perfil.perfilCompleto) return { acceso: 'perfil-incompleto', error: null, reintentar };
-  if (!perfil.terminosVigentes) return { acceso: 'terminos-pendientes', error: null, reintentar };
+  const requisitos = requisitosPerfilPanel(perfil);
+  if (requisitos.requiereCompletarPerfil) {
+    return { acceso: 'perfil-incompleto', error: null, reintentar };
+  }
+  if (requisitos.faltanTerminos) {
+    return { acceso: 'terminos-pendientes', error: null, reintentar };
+  }
   return { acceso: esPropietario ? 'propietario' : 'sin-propietario', error: null, reintentar };
 }
 
@@ -50,12 +87,18 @@ function RedireccionSinSesion() {
 // Rutas de administracion: solo propietarios.
 export function SoloPropietario() {
   const { acceso, error, reintentar } = useAcceso();
+  useEffect(() => {
+    if (acceso === 'propietario') limpiarOrigenRegistro();
+  }, [acceso]);
   if (acceso === 'cargando') return <EstadoCarga />;
   if (acceso === 'error') return <EstadoError error={error} alReintentar={reintentar} />;
   if (acceso === 'sin-sesion') return <RedireccionSinSesion />;
   if (acceso === 'perfil-incompleto') return <Navigate to={RUTA_COMPLETAR_PERFIL} replace />;
   if (acceso === 'terminos-pendientes') return <Navigate to={RUTA_ACEPTAR_TERMINOS} replace />;
-  if (acceso === 'sin-propietario') return <Navigate to="/sin-acceso" replace />;
+  if (acceso === 'sin-propietario') {
+    const destino = tieneOrigenRegistro() ? '/registrar-barberia' : '/sin-acceso';
+    return <Navigate to={destino} replace />;
+  }
   return <Outlet />;
 }
 
@@ -97,7 +140,8 @@ export function SoloSinPropietario() {
   return <Outlet />;
 }
 
-// /completar-perfil (D-40): con sesion y sin telefono; nada mas se abre hasta completarlo.
+// /completar-perfil (D-40, D-151): propietario sin telefono o cuenta nueva a la que falta nombre
+// valido o aceptar terminos. Nada mas se abre hasta completarlo.
 export function SoloPerfilIncompleto() {
   const { acceso, error, reintentar } = useAcceso();
   if (acceso === 'cargando') return <EstadoCarga />;

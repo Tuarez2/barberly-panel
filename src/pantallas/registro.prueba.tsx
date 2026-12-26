@@ -121,6 +121,10 @@ describe('Registro con Firebase (HU-AUT-01, AUT-01, D-40)', () => {
     api.responder('POST /autenticacion/panel/firebase', () =>
       errorApi('CORREO_NO_VERIFICADO', 403),
     );
+    api.responder(
+      'POST /autenticacion/correo-verificacion',
+      () => new Response(null, { status: 204 }),
+    );
     firebaseFalso.fallar('updateProfile', 'auth/network-request-failed');
     const { enrutador } = renderizarPanel('/registro');
 
@@ -133,11 +137,38 @@ describe('Registro con Firebase (HU-AUT-01, AUT-01, D-40)', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('D-40: con Google y perfilCompleto falso pasa a "Completa tu perfil"', async () => {
+  it('D-151: con Google nuevo desde /registro pide solo términos en Completa tu perfil (sin teléfono) y lleva a /registrar-barberia', async () => {
     const api = crearApiFalsa();
     api.responder('POST /autenticacion/panel/firebase', canjeCorrecto(false));
-    api.responder('GET /usuarios/yo', () =>
-      json({ datos: { ...perfil([]), telefono: null, perfilCompleto: false } }),
+    api.responder(
+      'GET /usuarios/yo',
+      () =>
+        json({
+          datos: {
+            ...perfil([]),
+            telefono: null,
+            perfilCompleto: false,
+            terminosVigentes: false,
+          },
+        }),
+      () =>
+        json({
+          datos: {
+            ...perfil([]),
+            telefono: null,
+            perfilCompleto: false,
+            terminosVigentes: true,
+          },
+        }),
+    );
+    api.responder('POST /usuarios/yo/aceptar-terminos', () =>
+      json({
+        datos: {
+          terminosAceptadosEn: '2026-12-25T20:00:00.000Z',
+          versionTerminos: '2026-12',
+          terminosVigentes: true,
+        },
+      }),
     );
     const { enrutador } = renderizarPanel('/registro');
 
@@ -145,9 +176,32 @@ describe('Registro con Firebase (HU-AUT-01, AUT-01, D-40)', () => {
 
     expect(await screen.findByRole('heading', { name: 'Completa tu perfil' })).toBeInTheDocument();
     expect(rutaActual(enrutador)).toBe('/completar-perfil');
+    expect(screen.queryByLabelText('Teléfono')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Nombre')).not.toBeInTheDocument();
     expect(signInWithPopup).toHaveBeenCalledTimes(1);
     expect(createUserWithEmailAndPassword).not.toHaveBeenCalled();
     expect(signOut).toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Registra tu barbería' }),
+    ).toBeInTheDocument();
+    expect(rutaActual(enrutador)).toBe('/registrar-barberia');
+    expect(api.solicitudes('PATCH /usuarios/yo')).toHaveLength(0);
+  });
+
+  it('D-151: con Google desde /registro si ya es propietario entra normal a /resumen', async () => {
+    const api = crearApiFalsa();
+    api.responder('POST /autenticacion/panel/firebase', canjeCorrecto(true));
+    api.responder('GET /usuarios/yo', () => json({ datos: perfil(['PROPIETARIO']) }));
+    const { enrutador } = renderizarPanel('/registro');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Continuar con Google' }));
+
+    expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
+    expect(rutaActual(enrutador)).toBe('/resumen');
   });
 
   it.each([

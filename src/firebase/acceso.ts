@@ -47,10 +47,16 @@ export function usuarioActual(): User | null {
   return autenticacionFirebase().currentUser;
 }
 
-// D-81: la API genera el enlace con firebase-admin y envia el correo propio hacia /accion-cuenta.
+// D-81, D-151: fuerza renovación del ID token para que incluya el displayName recién guardado
+// antes de que la API genere el correo propio hacia /accion-cuenta.
 export async function enviarVerificacion(usuario: User): Promise<void> {
-  const idToken = await usuario.getIdToken();
+  const idToken = await usuario.getIdToken(true);
   await solicitarCorreoVerificacion(idToken);
+}
+
+// D-151 (T10.341): borra la cuenta de Firebase sin verificar al corregir un correo mal escrito.
+export async function eliminarCuentaSinVerificar(usuario: User): Promise<void> {
+  await deleteUser(usuario);
 }
 
 // AUT-07, D-81: la API responde 202 neutro y envia el correo propio hacia /accion-cuenta.

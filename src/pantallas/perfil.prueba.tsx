@@ -94,7 +94,7 @@ describe('Editar perfil (AUT-05)', () => {
     conSesionGuardada(perfilCon([membresia('BARBERO', 'Corte Fino', 1)]));
     const { enrutador } = renderizarPanel('/perfil');
 
-    await screen.findByRole('heading', { name: 'Este panel es para propietarios' });
+    await screen.findByRole('heading', { name: '¿Cómo usas Barlis?' });
     expect(rutaActual(enrutador)).toBe('/sin-acceso');
   });
 

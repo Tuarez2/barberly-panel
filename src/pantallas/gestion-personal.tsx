@@ -191,11 +191,11 @@ function CeldaPerfilBarbero({
             {t.trabajosCuenta(publico.totalTrabajos)}
           </span>
         </span>
-      ) : (
+      ) : !sinServicios ? (
         <span className={cn(tipografia.textoChico, 'text-texto-secundario tabular-nums')}>
           {t.serviciosCuenta(elemento.barbero.servicios.length)}
         </span>
-      )}
+      ) : null}
       {sinServicios ? (
         <span className={cn(tipografia.textoChico, 'font-medium text-aviso')}>
           {t.serviciosCuenta(0)}
@@ -221,8 +221,8 @@ function TablaPersonal({
   alActivarAtencion: (membresiaId: string) => void;
 }) {
   return (
-    <Card>
-      <CardContent className="px-2">
+    <Card className="min-w-0">
+      <CardContent className="min-w-0 px-2">
         <Table>
           <TableHeader>
             <TableRow>
@@ -269,8 +269,9 @@ function TablaPersonal({
                       {puedeActivarAtencion ? (
                         <Button
                           type="button"
-                          variant="secondary"
+                          variant="outline"
                           size="sm"
+                          className="border-borde-secundario"
                           disabled={activandoAtencion}
                           aria-busy={activandoAtencion}
                           onClick={() => alActivarAtencion(elemento.membresiaId)}
@@ -360,8 +361,9 @@ function TarjetasPersonal({
                   <div className="relative z-10">
                     <Button
                       type="button"
-                      variant="secondary"
+                      variant="outline"
                       size="sm"
+                      className="border-borde-secundario"
                       disabled={activandoAtencion}
                       aria-busy={activandoAtencion}
                       onClick={() => alActivarAtencion(elemento.membresiaId)}
@@ -442,11 +444,12 @@ export function GestionPersonal() {
   const activarAtencion = useMutation({
     mutationFn: (membresiaId: string) =>
       editarPersonal(barberiaId!, membresiaId, { atiende: true }),
-    onSuccess: async () => {
+    onSuccess: async (_actualizado, membresiaId) => {
       setErrorAtencion(null);
       if (barberiaId) await invalidarTrasCambioPersonal(clienteConsultas, barberiaId);
       await recargarPerfil().catch(() => null);
       avisarExito(t.atencionActivada);
+      void navegar(`/equipo/${membresiaId}`, { state: { pagina } });
     },
     onError: (error) => {
       setErrorAtencion(error);

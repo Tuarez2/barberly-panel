@@ -29,6 +29,7 @@ import {
 } from './almacen-sesion';
 import { estaInactiva, registrarActividad, tiempoRestanteActividadMs } from './inactividad';
 import { esRutaPublicaSinApi } from './rutas-publicas';
+import { limpiarOrigenRegistro } from './verificacion-correo';
 
 // 'error': la renovacion al abrir fallo por red o servidor; la sesion sigue guardada.
 export type EstadoSesion = 'cargando' | 'error' | 'sin-sesion' | 'con-sesion';
@@ -59,6 +60,8 @@ export interface Sesion {
   marcarCierreManual: () => void;
   // D-40, D-149: recibe el tokenAcceso y metadatos del canje del panel.
   entrar: (datos: EntradaSesion) => void;
+  // D-151: restaura la sesión en una pestaña que arrancó sin sesión (p. ej. /accion-cuenta).
+  restaurarSesion: () => Promise<boolean>;
   salir: () => Promise<void>;
   reintentar: () => void;
   // Vuelve a pedir GET /usuarios/yo (p. ej., tras registrar una barberia, AUT-10).
@@ -147,6 +150,7 @@ export function ProveedorSesion({
   }, []);
 
   const limpiarEstadoLocal = useCallback(() => {
+    limpiarOrigenRegistro();
     almacenSesion.limpiar();
     olvidarBarberia();
     clienteConsultas.clear();
@@ -308,15 +312,19 @@ export function ProveedorSesion({
       }
       if (evento.key !== null && evento.key !== CLAVE_METODO_ACCESO) return;
       if (evento.newValue === null) {
+        limpiarOrigenRegistro();
         if (almacenSesion.tokenAcceso() !== null) {
           olvidarPorCierreManual(false);
         }
         return;
       }
-      // Otra persona inicio sesion en otra pestaña: descarta token, cache y barberia activa de
-      // esta pestaña (sin borrar el metodoAcceso de la persona nueva) y recarga en "/".
+      // Otra persona inicio sesion en otra pestaña: limpia marca de registro de esta pestaña y,
+      // si habia sesion activa de otra persona, descarta token, cache y barberia y recarga en "/".
       const nuevoUsuarioId = extraerUsuarioIdDeRegistro(evento.newValue);
       const activoId = usuarioActivoIdRef.current;
+      if (nuevoUsuarioId !== null && nuevoUsuarioId !== activoId) {
+        limpiarOrigenRegistro();
+      }
       if (activoId !== null && nuevoUsuarioId !== null && nuevoUsuarioId !== activoId) {
         almacenSesion.descartarMemoria();
         olvidarBarberia();
@@ -439,6 +447,25 @@ export function ProveedorSesion({
     [clienteConsultas, olvidarBarberia],
   );
 
+  // D-151 (T10.341, ajuste 2): restaura la sesión con la cookie HttpOnly recién emitida en otra
+  // pestaña (botón "Continuar" en /accion-cuenta) sin pedir contraseña.
+  const restaurarSesion = useCallback(async (): Promise<boolean> => {
+    const renovada = await renovarTokens();
+    if (!renovada) return false;
+    const usuarioId = almacenSesion.usuarioGuardadoId();
+    cerrandoManualmenteRef.current = false;
+    perdidaRegistradaRef.current = false;
+    setSesionPerdida(null);
+    registrarActividad(Date.now(), true);
+    usuarioActivoIdRef.current = usuarioId;
+    setUsuarioSesionId(usuarioId);
+    olvidarBarberia();
+    clienteConsultas.removeQueries({ queryKey: CLAVE_PERFIL });
+    setErrorInicio(null);
+    setEstado('con-sesion');
+    return true;
+  }, [clienteConsultas, olvidarBarberia]);
+
   // AUT-03, D-147, D-149: revoca esta sesion en el servidor solo con la cookie y la borra aqui
   // aunque falle la red o la API no responda dentro del plazo (dejando cierrePendiente hasta 204).
   // Marca cierre manual antes de cualquier red para que un 401 concurrente nunca muestre "Tu sesion se cerro".
@@ -503,6 +530,7 @@ export function ProveedorSesion({
       consumirSesionPerdida,
       marcarCierreManual,
       entrar,
+      restaurarSesion,
       salir,
       reintentar,
       recargarPerfil,
@@ -521,6 +549,7 @@ export function ProveedorSesion({
       consumirSesionPerdida,
       marcarCierreManual,
       entrar,
+      restaurarSesion,
       salir,
       reintentar,
       recargarPerfil,
