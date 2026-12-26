@@ -77,8 +77,6 @@ const comparacionVacia = {
   citasAnterior: 0,
   ingresosActual: '0.00',
   ingresosAnterior: '0.00',
-  ocupacionActual: 0,
-  ocupacionAnterior: 0,
 };
 
 beforeEach(() => {
@@ -203,10 +201,24 @@ describe('O4 — Visible para clientes en /barberia y /resumen (D-83)', () => {
       json({
         datos: {
           fecha: '2026-12-07',
-          citas: { total: 0, completadas: 0, porAtender: 0, canceladas: 0, ausentes: 0 },
+          citas: {
+            total: 0,
+            completadas: 0,
+            porAtender: 0,
+            porCerrar: 0,
+            canceladas: 0,
+            ausentes: 0,
+          },
           ingresos: '0.00',
           ingresosEsperados: '0.00',
+          dinero: {
+            anticiposCobrados: '0.00',
+            cobradoEnLocal: '0.00',
+            porCobrar: '0.00',
+            esperado: '0.00',
+          },
           ocupacion: 0,
+          ocupacionMinutos: { reservados: 0, laborables: 0 },
           serieSemanal: serieVacia,
           comparacionSemanaAnterior: comparacionVacia,
           proximas: [],
@@ -232,8 +244,11 @@ describe('O4 — Visible para clientes en /barberia y /resumen (D-83)', () => {
 
     const tarjeta = await screen.findByTestId('tarjeta-barberia-pausada');
     expect(within(tarjeta).getByText('Tu barbería sigue pausada')).toBeInTheDocument();
+    // D-156: la tarjeta de barbería pausada nunca lleva botón rojo.
+    const botonReactivar = within(tarjeta).getByRole('button', { name: 'Reactivar barbería' });
+    expect(botonReactivar).toHaveAttribute('data-variant', 'outline');
 
-    fireEvent.click(within(tarjeta).getByRole('button', { name: 'Reactivar barbería' }));
+    fireEvent.click(botonReactivar);
 
     await waitFor(() =>
       expect(screen.queryByTestId('tarjeta-barberia-pausada')).not.toBeInTheDocument(),

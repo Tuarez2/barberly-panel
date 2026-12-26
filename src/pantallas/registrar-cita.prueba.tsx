@@ -130,7 +130,7 @@ describe('Registrar cita', () => {
   it('registra a un cliente sin cuenta y vuelve a la agenda de la fecha', async () => {
     const { api, enrutador } = abrir();
     await completarSinCuenta();
-    clic('Registrar cita');
+    clic('Nueva cita');
 
     await waitFor(() => expect(cuerpos(api)).toHaveLength(1));
     const cuerpo = cuerpos(api)[0]!;
@@ -158,7 +158,7 @@ describe('Registrar cita', () => {
     escribir('Teléfono del cliente', '0991234567');
     clic(await screen.findByRole('button', { name: 'Usar Ana Paz' }));
     expect(screen.queryByLabelText('Nombre del cliente')).toBeNull();
-    clic('Registrar cita');
+    clic('Nueva cita');
 
     await waitFor(() => expect(cuerpos(api)).toHaveLength(1));
     const cuerpo = cuerpos(api)[0]!;
@@ -180,7 +180,7 @@ describe('Registrar cita', () => {
     fireEvent.change(await screen.findByLabelText('Nombre del cliente'), {
       target: { value: '  Ana   Paz-Mora  ' },
     });
-    clic('Registrar cita');
+    clic('Nueva cita');
 
     await waitFor(() => expect(cuerpos(api)).toHaveLength(1));
     const cuerpo = cuerpos(api)[0]!;
@@ -200,7 +200,7 @@ describe('Registrar cita', () => {
     fireEvent.change(await screen.findByLabelText('Nombre del cliente'), {
       target: { value: 'Ana 99' },
     });
-    clic('Registrar cita');
+    clic('Nueva cita');
 
     expect(await screen.findByText('Solo letras, espacios, apóstrofo o guion')).toBeInTheDocument();
     expect(cuerpos(api)).toHaveLength(0);
@@ -208,7 +208,7 @@ describe('Registrar cita', () => {
     fireEvent.change(screen.getByLabelText('Nombre del cliente'), {
       target: { value: 'a'.repeat(21) },
     });
-    clic('Registrar cita');
+    clic('Nueva cita');
 
     expect(
       await screen.findByText('Cada palabra puede tener hasta 20 caracteres'),
@@ -225,19 +225,17 @@ describe('Registrar cita', () => {
       () => json({ datos: citaCreada }, 201),
     );
     await completarSinCuenta();
-    clic('Registrar cita');
+    clic('Nueva cita');
     expect(await screen.findByText(/No hay conexión/)).toBeInTheDocument();
-    clic('Registrar cita');
+    clic('Nueva cita');
     await waitFor(() => expect(cuerpos(api)).toHaveLength(2));
     expect(cuerpos(api)[1]!.claveIdempotencia).toBe(cuerpos(api)[0]!.claveIdempotencia);
 
     fireEvent.change(screen.getByLabelText('Nombre del cliente'), {
       target: { value: "Carlos O'Connor Mena" },
     });
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Registrar cita' })).toBeEnabled(),
-    );
-    clic('Registrar cita');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Nueva cita' })).toBeEnabled());
+    clic('Nueva cita');
     await waitFor(() => expect(cuerpos(api)).toHaveLength(3));
     expect(cuerpos(api)[2]!.nombreCliente).toBe("Carlos O'Connor Mena");
     expect(cuerpos(api)[2]!.claveIdempotencia).not.toBe(cuerpos(api)[0]!.claveIdempotencia);
@@ -254,7 +252,7 @@ describe('Registrar cita', () => {
         }),
     );
     await completarSinCuenta();
-    const boton = screen.getByRole('button', { name: 'Registrar cita' });
+    const boton = screen.getByRole('button', { name: 'Nueva cita' });
     fireEvent.click(boton);
     fireEvent.click(boton);
     await waitFor(() => expect(cuerpos(api)).toHaveLength(1));
@@ -273,7 +271,7 @@ describe('Registrar cita', () => {
     api.responder(`POST /barberias/${ID}/citas`, () => errorApi(codigo, estado));
     await completarSinCuenta();
     const antes = api.solicitudes(`GET /barberias/${ID}/disponibilidad`).length;
-    clic('Registrar cita');
+    clic('Nueva cita');
 
     expect(await screen.findByText(texto)).toBeInTheDocument();
     await waitFor(() =>
@@ -307,7 +305,7 @@ describe('Registrar cita', () => {
   it('valida en local y deja los errores junto a cada campo sin enviar', async () => {
     const { api } = abrir();
     await screen.findByRole('button', { name: 'Degradado' });
-    clic('Registrar cita');
+    clic('Nueva cita');
 
     expect(await screen.findByText('Elige un servicio')).toBeInTheDocument();
     expect(screen.getByText('Elige un barbero')).toBeInTheDocument();
@@ -322,7 +320,7 @@ describe('Registrar cita', () => {
     const { api } = abrir();
     await completarSinCuenta();
     expect(screen.getByRole('button', { name: '09:00' })).toHaveAttribute('aria-pressed', 'true');
-    clic('Registrar cita');
+    clic('Nueva cita');
     await waitFor(() => expect(cuerpos(api)).toHaveLength(1));
     expect(cuerpos(api)[0]!.iniciaEn).toBe('2026-12-05T14:00:00Z');
   });

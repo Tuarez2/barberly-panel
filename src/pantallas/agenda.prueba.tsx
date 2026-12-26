@@ -367,7 +367,7 @@ describe('Agenda, estados de carga, vacío y error', () => {
 });
 
 describe('Agenda, cabecera y URL', () => {
-  it('la flecha y Hoy cambian la fecha en la URL; Registrar cita está en la cabecera', async () => {
+  it('la flecha y Hoy cambian la fecha en la URL; Nueva cita está en la cabecera', async () => {
     const { enrutador } = abrir(`/agenda?vista=dia&fecha=${FECHA}`, respuestaDia());
     await screen.findByTestId('agenda-dia');
     fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
@@ -378,7 +378,7 @@ describe('Agenda, cabecera y URL', () => {
     await waitFor(() =>
       expect(new URLSearchParams(enrutador.state.location.search).get('fecha')).toBe(FECHA),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Registrar cita' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nueva cita' }));
     await waitFor(() => expect(enrutador.state.location.pathname).toBe('/agenda/citas/nueva'));
   });
 
@@ -396,7 +396,7 @@ describe('Agenda, cabecera y URL', () => {
     await screen.findByRole('button', { name: 'Invitar barbero' });
     const primarios = document.querySelectorAll('[data-slot="button"][data-variant="default"]');
     expect(primarios).toHaveLength(1);
-    expect(primarios[0]).toHaveTextContent('Registrar cita');
+    expect(primarios[0]).toHaveTextContent('Nueva cita');
   });
 
   it('D-155: Día, Semana y Lista viven en pestañas del encabezado, conservan filtros, soportan historial y se ven antes de cargar', async () => {
@@ -475,5 +475,41 @@ describe('Agenda, cabecera y URL', () => {
       'aria-current',
       'page',
     );
+  });
+
+  it('D-156: refresco cada 30 s en Agenda no reconsulta el detalle de cita abierto y conserva datos ante fallo de red o 500', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const api = conSesionGuardada(propietario);
+      api.responder(`GET /barberias/${ID}`, () =>
+        json({
+          datos: { id: ID, zonaHoraria: 'America/Guayaquil', publicada: true, horarios: [] },
+        }),
+      );
+      api.responder(`GET /barberias/${ID}/personal`, () =>
+        json({ datos: personal, meta: { pagina: 1, limite: 50, total: personal.length } }),
+      );
+      api.responder(`GET /barberias/${ID}/agenda`, respuestaDia(), () =>
+        json({ error: { codigo: 'INTERNO' } }, 500),
+      );
+      api.responder(`GET /citas/${CITA}`, () => json({ datos: citaManana }));
+      renderizarPanel(`/agenda/citas/${CITA}?vista=dia&fecha=${FECHA}`);
+
+      await screen.findByRole('dialog');
+      expect(api.solicitudes(`GET /barberias/${ID}/agenda`)).toHaveLength(1);
+      expect(api.solicitudes(`GET /citas/${CITA}`)).toHaveLength(1);
+
+      await vi.advanceTimersByTimeAsync(30_000);
+      await waitFor(() => expect(api.solicitudes(`GET /barberias/${ID}/agenda`)).toHaveLength(2));
+      // Nunca invalida ['citas', id] durante el refresco automático.
+      expect(api.solicitudes(`GET /citas/${CITA}`)).toHaveLength(1);
+      // Con 500 conserva la agenda y muestra el aviso de servidor.
+      expect(await screen.findByTestId('aviso-actualizacion-fallida')).toHaveTextContent(
+        /No pudimos actualizar · datos de las/,
+      );
+      expect(screen.getByTestId('agenda-dia')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

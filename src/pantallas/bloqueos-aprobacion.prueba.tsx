@@ -180,12 +180,14 @@ describe('D-80: aviso al propietario en el panel', () => {
     ).toBeInTheDocument();
   });
 
-  it('el Resumen muestra la tarjeta con Revisar hacia Feriados y cierres', async () => {
+  it('el Resumen muestra el bloqueo en Te necesita con Aprobar (no rojo) y Rechazar', async () => {
     const api = conSesionGuardada(perfilCon([corteFino]));
     api.responder(`GET /barberias/${ID}/configuracion`, () =>
       json({
         datos: {
           publicada: true,
+          visibleParaClientes: true,
+          fechaRegresoEn: null,
           activo: true,
           progreso: { completos: 4, total: 4 },
           pasos: [],
@@ -196,9 +198,39 @@ describe('D-80: aviso al propietario en el panel', () => {
       json({
         datos: {
           fecha: '2026-12-05',
-          citas: { total: 0, completadas: 0, porAtender: 0, canceladas: 0, ausentes: 0 },
+          citas: {
+            total: 0,
+            completadas: 0,
+            porAtender: 0,
+            porCerrar: 0,
+            canceladas: 0,
+            ausentes: 0,
+          },
           ingresos: '0.00',
+          ingresosEsperados: '0.00',
+          dinero: {
+            anticiposCobrados: '0.00',
+            cobradoEnLocal: '0.00',
+            porCobrar: '0.00',
+            esperado: '0.00',
+          },
           ocupacion: 0,
+          ocupacionMinutos: { reservados: 0, laborables: 0 },
+          serieSemanal: [
+            { fecha: '2026-11-29', citas: 0, ingresos: '0.00', ocupacion: 0 },
+            { fecha: '2026-11-30', citas: 0, ingresos: '0.00', ocupacion: 0 },
+            { fecha: '2026-12-01', citas: 0, ingresos: '0.00', ocupacion: 0 },
+            { fecha: '2026-12-02', citas: 0, ingresos: '0.00', ocupacion: 0 },
+            { fecha: '2026-12-03', citas: 0, ingresos: '0.00', ocupacion: 0 },
+            { fecha: '2026-12-04', citas: 0, ingresos: '0.00', ocupacion: 0 },
+            { fecha: '2026-12-05', citas: 0, ingresos: '0.00', ocupacion: 0 },
+          ],
+          comparacionSemanaAnterior: {
+            citasActual: 0,
+            citasAnterior: 0,
+            ingresosActual: '0.00',
+            ingresosAnterior: '0.00',
+          },
           proximas: [],
           avisos: [],
         },
@@ -207,17 +239,31 @@ describe('D-80: aviso al propietario en el panel', () => {
     api.responder(`GET /barberias/${ID}`, () =>
       json({ datos: { id: ID, zonaHoraria: 'America/Guayaquil', publicada: true } }),
     );
+    api.responder(`GET /barberias/${ID}/personal`, () =>
+      json({
+        datos: [
+          {
+            membresiaId: '6f1c2a40-0000-4000-8000-000000000901',
+            rol: 'BARBERO',
+            estado: 'ACTIVO',
+            barbero: { id: LUIS, nombreVisible: 'Luis', urlFoto: null },
+          },
+        ],
+        meta: { pagina: 1, limite: 50, total: 1 },
+      }),
+    );
     api.responder(GET_PENDIENTES, () =>
       json({ datos: [PENDIENTE], meta: { pagina: 1, limite: 50, total: 1 } }),
     );
     renderizarPanel('/resumen');
 
-    const tarjeta = await screen.findByTestId('tarjeta-por-aprobar');
-    expect(tarjeta).toHaveTextContent('1 bloqueo por aprobar');
-    expect(within(tarjeta).getByRole('link', { name: 'Revisar' })).toHaveAttribute(
-      'href',
-      '/horarios/cierres',
-    );
+    const bloque = await screen.findByTestId('bloque-te-necesita');
+    expect(bloque).toHaveTextContent('Luis · Médico');
+    const botonAprobar = within(bloque).getByRole('button', { name: /^Aprobar el bloqueo del/ });
+    expect(botonAprobar).toHaveAttribute('data-variant', 'outline');
+    expect(
+      within(bloque).getByRole('button', { name: /^Rechazar el bloqueo del/ }),
+    ).toBeInTheDocument();
   });
 });
 
