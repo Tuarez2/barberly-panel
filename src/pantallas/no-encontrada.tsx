@@ -13,18 +13,20 @@ export function NoEncontrada() {
   const marco = useOutletContext<ContextoMarcoPanel | null>() ?? null;
 
   return (
-    <div className="mx-auto grid w-full max-w-5xl gap-4">
-      {marco?.mostrarCampanaEnEncabezado ? (
-        <div className="flex justify-end">
-          <BotonCampana noLeidas={marco.notificacionesNoLeidas} />
-        </div>
-      ) : null}
-      <EstadoVacio
-        icono={Compass}
-        texto={textos.noEncontrada.texto}
-        textoAccion={textos.noEncontrada.accion}
-        alAccion={() => void navegar('/resumen', { replace: true })}
-      />
+    <div className="mx-auto w-full min-w-0 max-w-7xl">
+      <div className="grid w-full max-w-5xl gap-4">
+        {marco?.mostrarCampanaEnEncabezado ? (
+          <div className="flex justify-end">
+            <BotonCampana noLeidas={marco.notificacionesNoLeidas} />
+          </div>
+        ) : null}
+        <EstadoVacio
+          icono={Compass}
+          texto={textos.noEncontrada.texto}
+          textoAccion={textos.noEncontrada.accion}
+          alAccion={() => void navegar('/resumen', { replace: true })}
+        />
+      </div>
     </div>
   );
 }

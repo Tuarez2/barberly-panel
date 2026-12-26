@@ -32,8 +32,17 @@ export function CitaPanel() {
   const barberia = useBarberiaGestion();
   // El elemento que tenía el foco al abrir (la cita pulsada) se captura antes de que el Sheet lo mueva.
   const [apertura] = useState<Element | null>(() => document.activeElement);
+  // D-156 (ajuste 5): solo el valor exacto desde=resumen vuelve al Resumen al cerrar; cualquier otro se ignora.
+  const desdeResumen = new URLSearchParams(search).get('desde') === 'resumen';
 
-  const cerrar = () => void navegar({ pathname: '/agenda', search });
+  const cerrar = () => {
+    if (desdeResumen) {
+      // replace evita que pulsar Atrás en el navegador reabra la cita en bucle.
+      void navegar('/resumen', { replace: true, state: { enfocarCitaId: id } });
+    } else {
+      void navegar({ pathname: '/agenda', search });
+    }
+  };
   const irADetalle = () => void navegar({ pathname: `/agenda/citas/${id}`, search });
   const irAReasignar = () => void navegar({ pathname: `/agenda/citas/${id}/reasignar`, search });
   const irACambiarServicio = () =>
@@ -41,6 +50,7 @@ export function CitaPanel() {
 
   function devolverFoco(evento: Event) {
     evento.preventDefault();
+    if (desdeResumen) return;
     const opener =
       apertura instanceof HTMLElement && apertura.isConnected && apertura !== document.body
         ? apertura

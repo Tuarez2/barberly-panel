@@ -1,43 +1,26 @@
-// Ruta /resumen (PNL-02, PNL-03, ADM-13, E4B.P T8.63): aviso compacto de visibilidad, métricas del
-// día (con cobrado y esperado), comparativa semanal y gráfico de barras puro en SVG, avisos
-// enlazados a su destino (incluyendo citas sin cerrar → Agenda filtrada) y próximas citas.
-import {
-  Calendar,
-  CalendarClock,
-  CalendarX,
-  Clock,
-  Clock3,
-  DollarSign,
-  EyeOff,
-  Gauge,
-  type LucideIcon,
-  UserPlus,
-  UserRoundX,
-} from 'lucide-react';
+// Ruta /resumen (PNL-02, PNL-03, ADM-13, D-156, T10.362, T10.363):
+// - Encabezado con saludo, fecha larga local y único botón rojo "Nueva cita" (si publicada).
+// - TarjetaBarberiaPausada arriba (sin botón rojo), bloque unificado "Te necesita", tres tarjetas
+//   de métricas a igual altura, "Próximas citas" y "Últimos 7 días" compacto.
+// - Actualización cada 30 s solo con la pestaña visible sin solapar peticiones ni borrar datos ante
+//   fallos de red, 5xx o 429 (con 401/403/404 no conserva los datos).
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { EyeOff, Plus } from 'lucide-react';
 import { DateTime } from 'luxon';
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 
 import { actualizarVisibilidadBarberia, claveBarberia } from '@/api/barberias';
-import { usePendientes } from '@/api/bloqueos';
+import { clavePendientes, usePendientes } from '@/api/bloqueos';
 import { useCitas } from '@/api/citas';
-import type {
-  AvisoResumen,
-  ComparacionSemanaAnterior,
-  ConfiguracionBarberia,
-  DetalleBarberia,
-  PuntoSerieSemanal,
-  ResumenDia,
-} from '@/api/contrato';
+import type { ConfiguracionBarberia, DetalleBarberia } from '@/api/contrato';
 import { useBarberiaGestion } from '@/api/gestion';
-import { invalidarPanel, useConfiguracion, useResumen } from '@/api/panel';
+import { claveResumen, invalidarPanel, useConfiguracion, useResumen } from '@/api/panel';
+import { usePersonal } from '@/api/personal';
+import { AvisoActualizacionFallida } from '@/componentes/aviso-actualizacion-fallida';
 import { avisarError, avisarExito } from '@/componentes/avisos';
 import { BarraProgreso } from '@/componentes/barra-progreso';
-import { Chip } from '@/componentes/chip';
 import { EstadoError } from '@/componentes/estado-error';
-import { EstadoVacio } from '@/componentes/estado-vacio';
-import { FilaOpcion } from '@/componentes/fila-opcion';
 import { Pagina } from '@/componentes/pagina';
 import { formatearInstanteRegreso } from '@/componentes/tarjeta-visibilidad-barberia';
 import { Button } from '@/componentes/ui/button';
@@ -49,15 +32,35 @@ import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { mensajeDeError } from '@/textos/errores';
 import { cn } from '@/utilidades/cn';
-import { aFechaHoraLocal } from '@/utilidades/zona-horaria';
+import {
+  clasificarFalloActualizacion,
+  useActualizacionVisible,
+} from '@/utilidades/usar-actualizacion-visible';
 
 import { destinoPaso } from './configuracion-pasos';
 import { ListaConfiguracion } from './configurar';
+import { contarCitasDelDia, TarjetasMetricasResumen } from './resumen-metricas';
+import { BloqueProximasResumen } from './resumen-proximas';
+import { GraficoSemanalResumen } from './resumen-semana';
+import { BloqueTeNecesita } from './resumen-te-necesita';
 
 const t = textos.configuracion;
 const r = textos.resumen;
 // El listado admite rangos históricos. Se pide una fila para saber si hubo citas fuera del Resumen.
 const HISTORIAL = { desde: '0100-01-01', hasta: '9999-12-30', limite: 1 };
+
+function primerNombre(nombre: string | null | undefined): string {
+  const limpio = (nombre ?? '').trim();
+  if (!limpio) return '';
+  return limpio.split(/\s+/)[0] ?? limpio;
+}
+
+function fechaLargaLocal(fechaIso: string, zonaHoraria?: string): string {
+  const dt = DateTime.fromISO(fechaIso, { zone: zonaHoraria || 'UTC' }).setLocale('es');
+  if (!dt.isValid) return '';
+  const formateada = dt.toFormat("cccc d 'de' LLLL");
+  return formateada.charAt(0).toUpperCase() + formateada.slice(1);
+}
 
 function TarjetaConfiguracion({ configuracion }: { configuracion: ConfiguracionBarberia }) {
   const { progreso, pasos } = configuracion;
@@ -90,431 +93,18 @@ function TarjetaConfiguracion({ configuracion }: { configuracion: ConfiguracionB
   );
 }
 
-const DIAS_CORTOS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'] as const;
-
-function etiquetaProxima(iso: string, fechaHoy: string, zonaHoraria: string): string {
-  const local = aFechaHoraLocal(iso, zonaHoraria);
-  if (local.fecha === fechaHoy) return local.hora;
-  const dia = DateTime.fromISO(local.fecha, { zone: zonaHoraria });
-  const nombre = DIAS_CORTOS[dia.weekday - 1] ?? '';
-  return `${nombre} ${dia.day} · ${local.hora}`;
-}
-
-function etiquetaDiaCorto(fecha: string): string {
-  const dia = DateTime.fromISO(fecha, { zone: 'UTC' });
-  if (!dia.isValid) return fecha.slice(-2);
-  return DIAS_CORTOS[dia.weekday - 1] ?? fecha.slice(-2);
-}
-
-const ICONO_AVISO: Record<AvisoResumen['tipo'], LucideIcon> = {
-  INVITACION_PENDIENTE: UserPlus,
-  BARBERO_SIN_HORARIO: CalendarClock,
-  CITAS_SIN_CERRAR: Clock,
-  CITAS_FUERA_DE_HORARIO: CalendarX,
-  CLIENTES_INACTIVOS: UserRoundX,
-  BARBERIA_PAUSADA: EyeOff,
-};
-
-function textoAviso(aviso: AvisoResumen): string {
-  switch (aviso.tipo) {
-    case 'INVITACION_PENDIENTE':
-      return r.aviso.INVITACION_PENDIENTE(aviso.nombre);
-    case 'BARBERO_SIN_HORARIO':
-      return r.aviso.BARBERO_SIN_HORARIO(aviso.nombre);
-    case 'CITAS_SIN_CERRAR':
-      return r.aviso.CITAS_SIN_CERRAR(aviso.cantidad, aviso.nombre);
-    case 'CITAS_FUERA_DE_HORARIO':
-      return r.aviso.CITAS_FUERA_DE_HORARIO(aviso.cantidad);
-    case 'CLIENTES_INACTIVOS':
-      return r.aviso.CLIENTES_INACTIVOS(aviso.cantidad);
-    case 'BARBERIA_PAUSADA':
-      return r.aviso.BARBERIA_PAUSADA();
-  }
-}
-
-// Equipo para invitaciones y barberos sin horario; Agenda filtrada en el barbero para citas sin
-// cerrar (T8.63); /clientes-inactivos para retencion (E4D.B); /barberia para pausa (O4, D-83).
-function destinoAviso(aviso: AvisoResumen): string | null {
-  if (aviso.tipo === 'INVITACION_PENDIENTE' || aviso.tipo === 'BARBERO_SIN_HORARIO') {
-    return aviso.membresiaId ? `/equipo/${aviso.membresiaId}` : '/equipo';
-  }
-  if (aviso.tipo === 'CITAS_SIN_CERRAR') {
-    return aviso.barberoId
-      ? `/agenda?vista=lista&barbero=${encodeURIComponent(aviso.barberoId)}`
-      : '/agenda?vista=lista';
-  }
-  if (aviso.tipo === 'CLIENTES_INACTIVOS') {
-    return '/clientes-inactivos';
-  }
-  if (aviso.tipo === 'BARBERIA_PAUSADA') {
-    return '/barberia';
-  }
-  return null;
-}
-
-function FilaAviso({ aviso, primera }: { aviso: AvisoResumen; primera: boolean }) {
-  const Icono = ICONO_AVISO[aviso.tipo];
-  const destino = destinoAviso(aviso);
-  return (
-    <li>
-      <FilaOpcion
-        primera={primera}
-        icono={Icono}
-        iconoClassName="text-aviso"
-        etiqueta={textoAviso(aviso)}
-        to={destino ?? undefined}
-      />
-    </li>
-  );
-}
-
-function Metrica({
-  etiqueta,
-  valor,
-  detalle,
-  icono: Icono,
-}: {
-  etiqueta: string;
-  valor: string;
-  detalle?: string;
-  icono: LucideIcon;
-}) {
-  return (
-    <Card data-testid={`metrica-${etiqueta}`} className="gap-1 py-4">
-      <CardContent className="grid gap-1">
-        <div className="flex items-center justify-between gap-2">
-          <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{etiqueta}</p>
-          <Icono
-            aria-hidden="true"
-            strokeWidth={1.75}
-            className="size-4 shrink-0 text-texto-secundario"
-          />
-        </div>
-        <p className={cn(tipografia.cifra, 'text-tinta')}>{valor}</p>
-        {detalle ? (
-          <p className={cn(tipografia.textoChico, 'text-texto-secundario tabular-nums')}>
-            {detalle}
-          </p>
-        ) : null}
-      </CardContent>
-    </Card>
-  );
-}
-
-function Seccion({ titulo, children }: { titulo: string; children: React.ReactNode }) {
-  return (
-    <section className="grid content-start gap-2">
-      <h2 className={cn(tipografia.subtitulo, 'text-tinta')}>{titulo}</h2>
-      <Card className="gap-0 overflow-hidden py-0">{children}</Card>
-    </section>
-  );
-}
-
-function textoDelta(actual: number, anterior: number, formatear: (abs: number) => string) {
-  const diff = Number((actual - anterior).toFixed(2));
-  if (diff === 0) return { texto: r.semana.igual, clase: 'text-texto-secundario' };
-  if (diff > 0) return { texto: r.semana.arriba(formatear(diff)), clase: 'text-exito' };
-  return { texto: r.semana.abajo(formatear(Math.abs(diff))), clase: 'text-error' };
-}
-
-function GraficoSemanal({
-  serie,
-  comparacion,
-  fechaHoy,
-}: {
-  serie?: PuntoSerieSemanal[];
-  comparacion?: ComparacionSemanaAnterior;
-  fechaHoy: string;
-}) {
-  const [modo, setModo] = useState<'ingresos' | 'citas'>('ingresos');
-
-  if (!serie || serie.length === 0) return null;
-
-  const valores = serie.map((punto) =>
-    modo === 'ingresos' ? Number(punto.ingresos) : punto.citas,
-  );
-  const maximo = Math.max(...valores, 1);
-
-  const alto = 144;
-  const margenArriba = 22;
-  const margenAbajo = 26;
-  const altoUtil = alto - margenArriba - margenAbajo;
-  const anchoColumnaPct = 100 / serie.length;
-
-  const deltaIngresos = comparacion
-    ? textoDelta(
-        Number(comparacion.ingresosActual),
-        Number(comparacion.ingresosAnterior),
-        (v) => `$${v.toFixed(2)}`,
-      )
-    : null;
-  const deltaCitas = comparacion
-    ? textoDelta(comparacion.citasActual, comparacion.citasAnterior, (v) => String(v))
-    : null;
-  const deltaOcupacion = comparacion
-    ? textoDelta(comparacion.ocupacionActual, comparacion.ocupacionAnterior, (v) => `${v}%`)
-    : null;
-
-  return (
-    <section aria-labelledby="titulo-semana" className="grid content-start gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 id="titulo-semana" className={cn(tipografia.subtitulo, 'text-tinta')}>
-            {r.semana.titulo}
-          </h2>
-          <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{r.semana.subtitulo}</p>
-        </div>
-        <div role="group" aria-label={r.semana.titulo} className="flex items-center gap-2">
-          <Chip
-            etiqueta={r.semana.ingresos}
-            seleccionado={modo === 'ingresos'}
-            alPresionar={() => setModo('ingresos')}
-            data-testid="grafico-modo-ingresos"
-          />
-          <Chip
-            etiqueta={r.semana.citas}
-            seleccionado={modo === 'citas'}
-            alPresionar={() => setModo('citas')}
-            data-testid="grafico-modo-citas"
-          />
-        </div>
-      </div>
-
-      <Card data-testid="grafico-semanal" className="py-4">
-        <CardContent className="grid gap-4">
-          {comparacion ? (
-            <div className="grid gap-3 border-b border-borde pb-4 sm:grid-cols-3">
-              <div>
-                <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
-                  {r.semana.ingresos}
-                </p>
-                <p className={cn(tipografia.cuerpoFuerte, 'text-tinta tabular-nums')}>
-                  ${comparacion.ingresosActual}
-                </p>
-                {deltaIngresos ? (
-                  <p className={cn(tipografia.textoChico, 'tabular-nums', deltaIngresos.clase)}>
-                    {deltaIngresos.texto}
-                  </p>
-                ) : null}
-              </div>
-              <div>
-                <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
-                  {r.semana.citas}
-                </p>
-                <p className={cn(tipografia.cuerpoFuerte, 'text-tinta tabular-nums')}>
-                  {comparacion.citasActual}
-                </p>
-                {deltaCitas ? (
-                  <p className={cn(tipografia.textoChico, 'tabular-nums', deltaCitas.clase)}>
-                    {deltaCitas.texto}
-                  </p>
-                ) : null}
-              </div>
-              <div>
-                <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>
-                  {r.semana.ocupacion}
-                </p>
-                <p className={cn(tipografia.cuerpoFuerte, 'text-tinta tabular-nums')}>
-                  {comparacion.ocupacionActual}%
-                </p>
-                {deltaOcupacion ? (
-                  <p className={cn(tipografia.textoChico, 'tabular-nums', deltaOcupacion.clase)}>
-                    {deltaOcupacion.texto}
-                  </p>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-
-          <svg
-            width="100%"
-            height={alto}
-            role="img"
-            aria-label={r.semana.etiquetaGrafico(
-              modo === 'ingresos' ? r.semana.ingresos : r.semana.citas,
-            )}
-            className="block w-full overflow-visible"
-          >
-            <line
-              x1="0%"
-              y1={margenArriba + altoUtil}
-              x2="100%"
-              y2={margenArriba + altoUtil}
-              stroke="var(--color-borde)"
-              strokeWidth="1"
-            />
-            {serie.map((punto, indice) => {
-              const valor = valores[indice] ?? 0;
-              const altura = valor > 0 ? Math.max(4, (valor / maximo) * altoUtil) : 2;
-              const y = margenArriba + altoUtil - altura;
-              const esHoy = punto.fecha === fechaHoy;
-              const dia = etiquetaDiaCorto(punto.fecha);
-              const textoValor =
-                modo === 'ingresos'
-                  ? valor > 0
-                    ? `$${Math.round(valor)}`
-                    : ''
-                  : valor > 0
-                    ? String(valor)
-                    : '';
-              return (
-                <svg
-                  key={punto.fecha}
-                  x={`${indice * anchoColumnaPct}%`}
-                  y={0}
-                  width={`${anchoColumnaPct}%`}
-                  height={alto}
-                  className="overflow-visible"
-                >
-                  <title>{`${dia} (${punto.fecha}): $${punto.ingresos} · ${punto.citas} citas · ${punto.ocupacion}%`}</title>
-                  <rect
-                    x="22%"
-                    y={y}
-                    width="56%"
-                    height={altura}
-                    rx={4}
-                    fill={
-                      esHoy
-                        ? 'var(--color-primario)'
-                        : valor > 0
-                          ? 'var(--color-tinta)'
-                          : 'var(--color-borde)'
-                    }
-                    fillOpacity={esHoy ? 1 : valor > 0 ? 0.78 : 0.6}
-                  />
-                  {textoValor ? (
-                    <text
-                      x="50%"
-                      y={y - 6}
-                      textAnchor="middle"
-                      fontSize="11"
-                      fill="var(--color-texto-secundario)"
-                    >
-                      {textoValor}
-                    </text>
-                  ) : null}
-                  <text
-                    x="50%"
-                    y={alto - 8}
-                    textAnchor="middle"
-                    fontSize="12"
-                    fontWeight={esHoy ? '600' : '400'}
-                    fill={esHoy ? 'var(--color-tinta)' : 'var(--color-texto-secundario)'}
-                  >
-                    {dia}
-                  </text>
-                </svg>
-              );
-            })}
-          </svg>
-        </CardContent>
-      </Card>
-    </section>
-  );
-}
-
-function Metricas({ resumen, zonaHoraria }: { resumen: ResumenDia; zonaHoraria?: string }) {
-  return (
-    <div
-      data-testid="resumen-disposicion"
-      className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]"
-    >
-      <div className="grid gap-6">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-2">
-          <Metrica
-            icono={Calendar}
-            etiqueta={r.metricas.citas}
-            valor={String(resumen.citas.total)}
-          />
-          <Metrica
-            icono={DollarSign}
-            etiqueta={r.metricas.ingresos}
-            valor={`$${resumen.ingresos}`}
-            detalle={
-              resumen.ingresosEsperados !== undefined
-                ? r.metricas.esperado(resumen.ingresosEsperados)
-                : undefined
-            }
-          />
-          <Metrica icono={Gauge} etiqueta={r.metricas.ocupacion} valor={`${resumen.ocupacion}%`} />
-          <Metrica
-            icono={Clock}
-            etiqueta={r.metricas.porAtender}
-            valor={String(resumen.citas.porAtender)}
-          />
-        </div>
-        <GraficoSemanal
-          serie={resumen.serieSemanal}
-          comparacion={resumen.comparacionSemanaAnterior}
-          fechaHoy={resumen.fecha}
-        />
-        <Seccion titulo={r.avisos}>
-          {resumen.avisos.length === 0 ? (
-            <p className={cn(tipografia.cuerpo, 'px-4 py-3 text-texto-secundario')}>
-              {r.sinAvisos}
-            </p>
-          ) : (
-            <ul>
-              {resumen.avisos.map((aviso, i) => (
-                <FilaAviso
-                  key={`${aviso.tipo}-${aviso.membresiaId ?? aviso.barberoId ?? i}`}
-                  aviso={aviso}
-                  primera={i === 0}
-                />
-              ))}
-            </ul>
-          )}
-        </Seccion>
-      </div>
-      <Seccion titulo={r.proximas}>
-        {resumen.proximas.length === 0 ? (
-          <p className={cn(tipografia.cuerpo, 'px-4 py-3 text-texto-secundario')}>
-            {r.sinProximas}
-          </p>
-        ) : (
-          <ul>
-            {resumen.proximas.slice(0, 5).map((cita, i) => (
-              <li key={cita.id}>
-                <FilaOpcion
-                  primera={i === 0}
-                  izquierda={
-                    <span
-                      className={cn(
-                        tipografia.cuerpoFuerte,
-                        'min-w-14 shrink-0 whitespace-nowrap text-tinta tabular-nums',
-                      )}
-                    >
-                      {zonaHoraria
-                        ? etiquetaProxima(cita.iniciaEn, resumen.fecha, zonaHoraria)
-                        : ''}
-                    </span>
-                  }
-                  etiqueta={cita.cliente.nombre ?? r.sinNombre}
-                  descripcion={`${cita.servicio.nombre} · ${cita.barbero.nombreVisible}`}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-      </Seccion>
-    </div>
-  );
-}
-
-// O4 (D-83, RN-PAU-B): fechaRegresoEn es informativa; si la barberia sigue pausada, avisa al
-// propietario con boton directo para reactivar.
+// O4 (D-83, RN-PAU-B, D-156): se conserva arriba, siempre sin botón rojo (el único botón rojo
+// del Resumen publicado es "Nueva cita").
 function TarjetaBarberiaPausada({
   barberiaId,
   fechaRegresoEn,
   zonaHoraria,
   vencida,
-  primario,
 }: {
   barberiaId: string;
   fechaRegresoEn: string | null;
   zonaHoraria?: string;
   vencida: boolean;
-  primario: boolean;
 }) {
   const clienteConsultas = useQueryClient();
   const reactivar = useMutation({
@@ -560,7 +150,7 @@ function TarjetaBarberiaPausada({
         <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
-            variant={primario ? 'default' : 'outline'}
+            variant="outline"
             disabled={reactivar.isPending}
             onClick={() => reactivar.mutate()}
           >
@@ -577,145 +167,209 @@ function TarjetaBarberiaPausada({
   );
 }
 
-// D-80: el propietario no usa la app; esta tarjeta le avisa de los bloqueos por aprobar.
-function TarjetaPorAprobar({ total, primario }: { total: number; primario: boolean }) {
-  if (total === 0) return null;
-  return (
-    <Card data-testid="tarjeta-por-aprobar" className="border-2 border-acento py-4">
-      <CardContent className="flex flex-wrap items-center gap-3">
-        <Clock3
-          aria-hidden="true"
-          strokeWidth={1.75}
-          className="size-6 shrink-0 text-acento-texto"
-        />
-        <div className="min-w-0 flex-1 basis-48">
-          <h2 className={cn(tipografia.cuerpoFuerte, 'text-tinta')}>
-            {textos.panel.porAprobar(total)}
-          </h2>
-          <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{r.porAprobarTexto}</p>
-        </div>
-        <Button asChild variant={primario ? 'default' : 'outline'}>
-          <Link to="/horarios/cierres">{r.revisarBloqueos}</Link>
-        </Button>
-      </CardContent>
-    </Card>
-  );
-}
-
 export function Resumen() {
   const { perfil } = useSesion();
   const { barberiaId } = useBarberiaActiva();
+  const clienteConsultas = useQueryClient();
+  const ubicacion = useLocation();
   const navegar = useNavigate();
   const configuracion = useConfiguracion();
   const resumen = useResumen();
-  const pendientesPorAprobar = usePendientes(barberiaId).data?.total ?? 0;
-  const zonaHoraria = useBarberiaGestion().data?.zonaHoraria;
-  const titulo = textos.inicio.saludo(perfil?.nombre ?? '');
+  const pendientes = usePendientes(barberiaId);
+  const barberia = useBarberiaGestion();
+  const personal = usePersonal();
+  const zonaHoraria = barberia.data?.zonaHoraria;
+  const titulo = textos.inicio.saludo(primerNombre(perfil?.nombre));
+  const refTituloProximas = useRef<HTMLHeadingElement | null>(null);
 
-  const reintentar = () => {
-    void configuracion.refetch();
-    void resumen.refetch();
-  };
+  const nombresBarberos = useMemo(() => {
+    const mapa = new Map<string, string>();
+    for (const fila of personal.data?.datos ?? []) {
+      if (fila.barbero) mapa.set(fila.barbero.id, fila.barbero.nombreVisible);
+    }
+    return mapa;
+  }, [personal.data]);
 
-  let cuerpo: React.ReactNode;
-  const tieneCitasEnResumen =
-    resumen.data &&
-    (resumen.data.citas.total > 0 ||
-      resumen.data.proximas.length > 0 ||
-      resumen.data.serieSemanal?.some((dia) => dia.citas > 0));
+  const nombreDe = useCallback(
+    (id: string | null) => (id ? (nombresBarberos.get(id) ?? null) : null),
+    [nombresBarberos],
+  );
+
+  // Ajuste 1: conserva datos visibles SOLO ante fallo de red, 5xx o 429 (nunca 401/403/404).
+  const motivoFalloResumen = resumen.isError ? clasificarFalloActualizacion(resumen.error) : null;
+  const motivoFalloConfig = configuracion.isError
+    ? clasificarFalloActualizacion(configuracion.error)
+    : null;
+  const motivoFalloPendientes = pendientes.isError
+    ? clasificarFalloActualizacion(pendientes.error)
+    : null;
+
+  const conservarResumen = Boolean(
+    resumen.data && (!resumen.isError || motivoFalloResumen !== null),
+  );
+  const conservarConfig = Boolean(
+    configuracion.data && (!configuracion.isError || motivoFalloConfig !== null),
+  );
+  const datosResumen = conservarResumen ? resumen.data : undefined;
+  const datosConfig = conservarConfig ? configuracion.data : undefined;
+
+  const tieneCitasEnResumen = Boolean(
+    datosResumen &&
+    (datosResumen.citas.total > 0 ||
+      datosResumen.proximas.length > 0 ||
+      datosResumen.serieSemanal?.some((dia) => dia.citas > 0)),
+  );
   const consultarHistorial =
-    configuracion.data?.publicada === false &&
-    Boolean(resumen.data) &&
-    !resumen.isError &&
-    !tieneCitasEnResumen;
+    datosConfig?.publicada === false && Boolean(datosResumen) && !tieneCitasEnResumen;
   const historial = useCitas(consultarHistorial ? barberiaId : null, HISTORIAL);
   const cargandoHistorial = consultarHistorial && historial.isPending;
   const tieneCitas = tieneCitasEnResumen || (historial.data?.meta.total ?? 0) > 0;
   const mostrarLista =
-    configuracion.data?.publicada === false &&
-    (resumen.isError || (resumen.data && !cargandoHistorial && !tieneCitas));
-  if (mostrarLista && configuracion.data) {
-    cuerpo = <ListaConfiguracion configuracion={configuracion.data} />;
-  } else if (configuracion.isError || resumen.isError) {
+    datosConfig?.publicada === false &&
+    ((resumen.isError && !datosResumen) ||
+      (Boolean(datosResumen) && !cargandoHistorial && !tieneCitas));
+
+  // Ajuste 2: refresco cada 30 s solo con pestaña visible, sin solapar peticiones ni tocar ['citas', id].
+  const refrescar = useCallback(() => {
+    if (!barberiaId) return;
+    if (clienteConsultas.isFetching({ queryKey: claveResumen(barberiaId), exact: true }) === 0) {
+      void clienteConsultas.refetchQueries({ queryKey: claveResumen(barberiaId), exact: true });
+    }
+    if (clienteConsultas.isFetching({ queryKey: clavePendientes(barberiaId), exact: true }) === 0) {
+      void clienteConsultas.refetchQueries({ queryKey: clavePendientes(barberiaId), exact: true });
+    }
+  }, [barberiaId, clienteConsultas]);
+
+  useActualizacionVisible(refrescar, {
+    activo: Boolean(barberiaId) && !mostrarLista,
+  });
+
+  // Ajuste 5: al volver desde CitaPanel (?desde=resumen), enfoca la fila cuando los datos ya cargaron.
+  const estadoNav = ubicacion.state as { enfocarCitaId?: string } | null;
+  const enfocarCitaId = estadoNav?.enfocarCitaId ?? null;
+  useEffect(() => {
+    if (!enfocarCitaId || !datosResumen || mostrarLista) return;
+    const fila = document.querySelector<HTMLElement>(
+      `[data-cita-id="${CSS.escape(enfocarCitaId)}"]`,
+    );
+    if (fila) fila.focus();
+    else refTituloProximas.current?.focus();
+    void navegar(ubicacion.pathname + ubicacion.search, { replace: true, state: null });
+  }, [enfocarCitaId, datosResumen, mostrarLista, navegar, ubicacion.pathname, ubicacion.search]);
+
+  const reintentar = () => {
+    void configuracion.refetch();
+    void resumen.refetch();
+    void pendientes.refetch();
+  };
+
+  const avisoActualizacion =
+    resumen.isError && datosResumen && motivoFalloResumen
+      ? { motivo: motivoFalloResumen, actualizadoEn: resumen.dataUpdatedAt }
+      : pendientes.isError && pendientes.data && motivoFalloPendientes
+        ? { motivo: motivoFalloPendientes, actualizadoEn: pendientes.dataUpdatedAt }
+        : configuracion.isError && datosConfig && motivoFalloConfig
+          ? { motivo: motivoFalloConfig, actualizadoEn: configuracion.dataUpdatedAt }
+          : null;
+
+  let cuerpo: React.ReactNode;
+  if (mostrarLista && datosConfig) {
+    cuerpo = <ListaConfiguracion configuracion={datosConfig} />;
+  } else if ((configuracion.isError && !datosConfig) || (resumen.isError && !datosResumen)) {
     cuerpo = (
       <EstadoError mensaje={t.error} textoReintentar={t.reintentar} alReintentar={reintentar} />
     );
-  } else if (!configuracion.data || !resumen.data || !barberiaId || cargandoHistorial) {
+  } else if (!datosConfig || !datosResumen || !barberiaId || cargandoHistorial) {
     cuerpo = (
       <div className="grid gap-4" aria-hidden="true">
-        <Skeleton className="h-28 w-full" />
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 4 }, (_, i) => (
-            <Skeleton key={i} className="h-24 w-full" />
+        <div className="grid gap-4 md:grid-cols-3">
+          {Array.from({ length: 3 }, (_, i) => (
+            <Skeleton key={i} className="h-36 w-full" />
           ))}
         </div>
-        <Skeleton className="h-48 w-full" />
+        <Skeleton className="h-52 w-full" />
       </div>
     );
   } else {
-    const publicada = configuracion.data.publicada;
-    const pausada = !configuracion.data.visibleParaClientes;
-    const pausaVencida = resumen.data.avisos.some((aviso) => aviso.tipo === 'BARBERIA_PAUSADA');
-    const { progreso, pasos } = configuracion.data;
-    const tieneAccionConfig =
-      progreso.completos < progreso.total && pasos.some((paso) => paso.requerido && !paso.completo);
-    // Un solo botón principal por pantalla (E4B.N): configuración → pausa vencida → por aprobar → vacío.
-    const pausadaPrimario = pausada && pausaVencida && !tieneAccionConfig;
-    const porAprobarPrimario = !pausadaPrimario && !tieneAccionConfig && pendientesPorAprobar > 0;
-    const vacioPrimario = !pausadaPrimario && !tieneAccionConfig && !porAprobarPrimario;
-    const tieneActividadSemanal = resumen.data.serieSemanal?.some((dia) => dia.citas > 0) ?? false;
+    const publicada = datosConfig.publicada;
+    const pausada = datosConfig.visibleParaClientes === false;
+    const pausaVencida = datosResumen.avisos.some((aviso) => aviso.tipo === 'BARBERIA_PAUSADA');
+    const citasDeHoy = contarCitasDelDia(datosResumen.citas);
+
     cuerpo = (
       <>
-        {!publicada ? <TarjetaConfiguracion configuracion={configuracion.data} /> : null}
+        {avisoActualizacion ? (
+          <AvisoActualizacionFallida
+            motivo={avisoActualizacion.motivo}
+            actualizadoEn={avisoActualizacion.actualizadoEn}
+            zonaHoraria={zonaHoraria}
+          />
+        ) : null}
+        {!publicada ? <TarjetaConfiguracion configuracion={datosConfig} /> : null}
         {pausada ? (
           <TarjetaBarberiaPausada
             barberiaId={barberiaId}
-            fechaRegresoEn={configuracion.data.fechaRegresoEn}
+            fechaRegresoEn={datosConfig.fechaRegresoEn ?? null}
             zonaHoraria={zonaHoraria}
             vencida={pausaVencida}
-            primario={pausadaPrimario}
           />
         ) : null}
-        <TarjetaPorAprobar total={pendientesPorAprobar} primario={porAprobarPrimario} />
-        {resumen.data.citas.total === 0 ? (
-          <>
-            <EstadoVacio
-              icono={CalendarX}
-              texto={r.vacio}
-              textoAccion={publicada ? r.verHorarios : r.completarConfiguracion}
-              alAccion={() => void navegar(publicada ? '/horarios' : '/configurar')}
-              varianteAccion={vacioPrimario ? 'default' : 'outline'}
-            />
-            {tieneActividadSemanal ? (
-              <GraficoSemanal
-                serie={resumen.data.serieSemanal}
-                comparacion={resumen.data.comparacionSemanaAnterior}
-                fechaHoy={resumen.data.fecha}
-              />
-            ) : null}
-            {resumen.data.avisos.length > 0 ? (
-              <Seccion titulo={r.avisos}>
-                <ul>
-                  {resumen.data.avisos.map((aviso, i) => (
-                    <FilaAviso
-                      key={`${aviso.tipo}-${aviso.membresiaId ?? aviso.barberoId ?? i}`}
-                      aviso={aviso}
-                      primera={i === 0}
-                    />
-                  ))}
-                </ul>
-              </Seccion>
-            ) : null}
-          </>
-        ) : (
-          <Metricas resumen={resumen.data} zonaHoraria={zonaHoraria} />
-        )}
+
+        <div
+          data-testid="resumen-disposicion"
+          className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]"
+        >
+          <BloqueTeNecesita
+            barberiaId={barberiaId}
+            zona={zonaHoraria ?? 'America/Guayaquil'}
+            pendientes={pendientes.data?.datos ?? []}
+            totalPendientes={pendientes.data?.total ?? 0}
+            avisos={datosResumen.avisos}
+            nombreDe={nombreDe}
+            className="xl:col-start-1"
+          />
+          <BloqueProximasResumen
+            barberiaId={barberiaId}
+            fechaHoy={datosResumen.fecha}
+            zonaHoraria={zonaHoraria ?? 'America/Guayaquil'}
+            citasHoySinCanceladas={citasDeHoy}
+            proximas={datosResumen.proximas}
+            alVencerAnticipo={refrescar}
+            refTitulo={refTituloProximas}
+            className="xl:col-start-2 xl:row-span-3 xl:row-start-1"
+          />
+          <TarjetasMetricasResumen resumen={datosResumen} className="xl:col-start-1" />
+          <GraficoSemanalResumen
+            key={barberiaId}
+            barberiaId={barberiaId}
+            resumen={datosResumen}
+            className="xl:col-start-1"
+          />
+        </div>
       </>
     );
   }
 
+  const mostrarNuevaCita = !mostrarLista && datosConfig?.publicada === true;
+  const subtituloFecha =
+    !mostrarLista && datosResumen ? fechaLargaLocal(datosResumen.fecha, zonaHoraria) : undefined;
+
   return (
-    <Pagina titulo={mostrarLista ? t.titulo : titulo} ancho={mostrarLista ? undefined : 'ancho'}>
+    <Pagina
+      titulo={mostrarLista ? t.titulo : titulo}
+      subtitulo={subtituloFecha || undefined}
+      ancho={mostrarLista ? undefined : 'ancho'}
+      acciones={
+        mostrarNuevaCita ? (
+          <Button asChild>
+            <Link to="/agenda/citas/nueva">
+              <Plus aria-hidden="true" strokeWidth={1.75} />
+              {r.nuevaCita}
+            </Link>
+          </Button>
+        ) : undefined
+      }
+    >
       {cuerpo}
     </Pagina>
   );

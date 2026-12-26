@@ -31,6 +31,8 @@ export interface PaginaBloqueos {
 }
 
 export const claveBloqueos = (barberiaId: string) => ['barberias', barberiaId, 'bloqueos'] as const;
+export const clavePendientes = (barberiaId: string) =>
+  [...claveBloqueos(barberiaId), 'pendientes'] as const;
 
 const base = (barberiaId: string) => `/barberias/${encodeURIComponent(barberiaId)}/bloqueos`;
 
@@ -111,7 +113,7 @@ export interface Pendientes {
 // Se quedan solo los PENDIENTE por si la respuesta trae otros (no debería).
 export function usePendientes(barberiaId: string | null) {
   return useQuery({
-    queryKey: [...claveBloqueos(barberiaId ?? ''), 'pendientes'] as const,
+    queryKey: clavePendientes(barberiaId ?? ''),
     queryFn: async ({ signal }): Promise<Pendientes> => {
       const { datos, meta } = await listarPendientes(barberiaId ?? '', signal);
       const pendientes = datos.filter((bloqueo) => bloqueo.estado === 'PENDIENTE');
@@ -168,11 +170,12 @@ export async function rechazarBloqueo(barberiaId: string, bloqueoId: string): Pr
   });
 }
 
-// Un bloqueo cambia la lista, la agenda (bloqueos y huecos) y la disponibilidad.
+// Un bloqueo cambia la lista, la agenda (bloqueos y huecos), el resumen y la disponibilidad.
 export function invalidarBloqueos(cliente: QueryClient, barberiaId: string): Promise<unknown> {
   return Promise.all([
     cliente.invalidateQueries({ queryKey: claveBloqueos(barberiaId) }),
     cliente.invalidateQueries({ queryKey: ['barberias', barberiaId, 'agenda'] }),
+    cliente.invalidateQueries({ queryKey: ['barberias', barberiaId, 'resumen'] }),
     cliente.invalidateQueries({ queryKey: ['barberias', barberiaId, 'disponibilidad'] }),
   ]);
 }
@@ -216,7 +219,11 @@ export function useAprobarBloqueo(barberiaId: string) {
   const cliente = useQueryClient();
   return useMutation({
     mutationFn: (bloqueoId: string) => aprobarBloqueo(barberiaId, bloqueoId),
-    onSuccess: () => invalidarBloqueos(cliente, barberiaId),
+    onSuccess: () => {
+      // No devolver la promesa: permite que el onSuccess local de FilaPendiente inicie check y
+      // pliegue antes de que el refetch retire el bloqueo de la caché.
+      void invalidarBloqueos(cliente, barberiaId);
+    },
   });
 }
 
@@ -224,6 +231,8 @@ export function useRechazarBloqueo(barberiaId: string) {
   const cliente = useQueryClient();
   return useMutation({
     mutationFn: (bloqueoId: string) => rechazarBloqueo(barberiaId, bloqueoId),
-    onSuccess: () => invalidarBloqueos(cliente, barberiaId),
+    onSuccess: () => {
+      void invalidarBloqueos(cliente, barberiaId);
+    },
   });
 }

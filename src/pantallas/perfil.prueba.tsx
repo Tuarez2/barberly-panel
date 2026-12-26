@@ -438,7 +438,7 @@ describe('Completa tu perfil (D-40, AUT-05)', () => {
     escribir('Teléfono', '099 123 4567');
     fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
 
-    await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
+    await screen.findByRole('heading', { name: 'Hola, Ana' });
     expect(rutaActual(enrutador)).toBe('/resumen');
     const [solicitud] = api.solicitudes('PATCH /usuarios/yo');
     expect(solicitud?.cuerpo).toEqual({ nombre: 'Ana Pérez', telefono: '+593991234567' });
@@ -483,7 +483,7 @@ describe('Completa tu perfil (D-40, AUT-05)', () => {
     conSesionGuardada(propietario);
     const { enrutador } = renderizarPanel('/completar-perfil');
 
-    await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
+    await screen.findByRole('heading', { name: 'Hola, Ana' });
     expect(rutaActual(enrutador)).toBe('/resumen');
   });
 

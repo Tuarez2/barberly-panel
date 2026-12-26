@@ -39,13 +39,21 @@ function migasDeRuta(handle: unknown): Miga[] | undefined {
 
 interface Props {
   titulo: string;
+  subtitulo?: string;
   migas?: Miga[];
   acciones?: ReactNode;
   ancho?: 'formulario' | 'ancho';
   children?: ReactNode;
 }
 
-export function Pagina({ titulo, migas, acciones, ancho = 'formulario', children }: Props) {
+export function Pagina({
+  titulo,
+  subtitulo,
+  migas,
+  acciones,
+  ancho = 'formulario',
+  children,
+}: Props) {
   const coincidencias = useMatches();
   const seccion = useContextoSeccion();
   const marco = useOutletContext<ContextoMarcoPanel | null>() ?? null;
@@ -81,48 +89,50 @@ export function Pagina({ titulo, migas, acciones, ancho = 'formulario', children
   const mostrarCampana = Boolean(marco?.mostrarCampanaEnEncabezado);
 
   return (
-    <div
-      className={cn(
-        'mx-auto grid w-full min-w-0 gap-6',
-        ancho === 'ancho' ? 'max-w-7xl' : 'max-w-5xl',
-      )}
-    >
-      <header className="grid gap-2">
-        {lista.length > 1 ? (
-          <Breadcrumb etiqueta={textos.panel.migas}>
-            <BreadcrumbList>
-              {lista.map((miga, indice) => (
-                <Fragment key={`${miga.texto}-${indice}`}>
-                  {indice > 0 ? <BreadcrumbSeparator /> : null}
-                  <BreadcrumbItem>
-                    {miga.ruta && indice < lista.length - 1 ? (
-                      <BreadcrumbLink asChild>
-                        <Link to={miga.ruta}>{miga.texto}</Link>
-                      </BreadcrumbLink>
-                    ) : (
-                      <BreadcrumbPage>{miga.texto}</BreadcrumbPage>
-                    )}
-                  </BreadcrumbItem>
-                </Fragment>
-              ))}
-            </BreadcrumbList>
-          </Breadcrumb>
-        ) : null}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className={cn(tipografia.tituloGrande, 'min-w-0 wrap-anywhere text-tinta')}>
-            {titulo}
-          </h1>
-          {acciones || mostrarCampana ? (
-            <div className="ml-auto flex flex-wrap items-center gap-2">
-              {acciones}
-              {mostrarCampana ? (
-                <BotonCampana noLeidas={marco?.notificacionesNoLeidas ?? 0} />
+    <div className="mx-auto w-full min-w-0 max-w-7xl">
+      <div className={cn('grid w-full min-w-0 gap-6', ancho === 'formulario' && 'max-w-5xl')}>
+        <header className="grid gap-2">
+          {lista.length > 1 ? (
+            <Breadcrumb etiqueta={textos.panel.migas}>
+              <BreadcrumbList>
+                {lista.map((miga, indice) => (
+                  <Fragment key={`${miga.texto}-${indice}`}>
+                    {indice > 0 ? <BreadcrumbSeparator /> : null}
+                    <BreadcrumbItem>
+                      {miga.ruta && indice < lista.length - 1 ? (
+                        <BreadcrumbLink asChild>
+                          <Link to={miga.ruta}>{miga.texto}</Link>
+                        </BreadcrumbLink>
+                      ) : (
+                        <BreadcrumbPage>{miga.texto}</BreadcrumbPage>
+                      )}
+                    </BreadcrumbItem>
+                  </Fragment>
+                ))}
+              </BreadcrumbList>
+            </Breadcrumb>
+          ) : null}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="grid min-w-0 gap-0.5">
+              <h1 className={cn(tipografia.tituloGrande, 'min-w-0 wrap-anywhere text-tinta')}>
+                {titulo}
+              </h1>
+              {subtitulo ? (
+                <p className={cn(tipografia.textoChico, 'text-texto-secundario')}>{subtitulo}</p>
               ) : null}
             </div>
-          ) : null}
-        </div>
-      </header>
-      {children}
+            {acciones || mostrarCampana ? (
+              <div className="ml-auto flex flex-wrap items-center gap-2">
+                {acciones}
+                {mostrarCampana ? (
+                  <BotonCampana noLeidas={marco?.notificacionesNoLeidas ?? 0} />
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </header>
+        {children}
+      </div>
     </div>
   );
 }

@@ -56,7 +56,7 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
 
     await iniciar();
 
-    expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeInTheDocument();
     expect(rutaActual(enrutador)).toBe('/resumen');
     expect(signInWithEmailAndPassword).toHaveBeenCalledWith(
       firebaseFalso.auth,
@@ -78,7 +78,7 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
 
     await conGoogle();
 
-    await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
+    await screen.findByRole('heading', { name: 'Hola, Ana' });
     expect(rutaActual(enrutador)).toBe('/resumen');
     const proveedor = signInWithPopup.mock.calls[0]?.[1] as GoogleAuthProvider;
     expect(proveedor).toBeInstanceOf(GoogleAuthProvider);
@@ -92,7 +92,7 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
     renderizarPanel('/iniciar-sesion');
 
     await iniciar();
-    await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
+    await screen.findByRole('heading', { name: 'Hola, Ana' });
 
     expect(localStorage.getItem(CLAVE_RENOVACION_HEREDADA)).toBeNull();
     expect(localStorage.getItem(CLAVE_METODO_ACCESO)).not.toBeNull();
@@ -248,7 +248,7 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
       escribir('Contraseña', 'clave1234');
       fireEvent.click(boton);
 
-      expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeInTheDocument();
       expect(rutaActual(enrutador)).toBe('/resumen');
       expect(api.solicitudes('POST /autenticacion/panel/firebase')).toHaveLength(1);
     });
@@ -300,7 +300,7 @@ describe('Inicio de sesion con Firebase (HU-AUT-02, AUT-02, D-40)', () => {
         popup.resolver();
       });
 
-      expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeInTheDocument();
       expect(rutaActual(enrutador)).toBe('/resumen');
       expect(api.solicitudes('POST /autenticacion/panel/firebase')).toHaveLength(1);
     });

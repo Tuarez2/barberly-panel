@@ -96,7 +96,7 @@ describe('Verifica tu correo (D-40, AUT-01, D-151)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Ya verifiqué' }));
 
-    await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
+    await screen.findByRole('heading', { name: 'Hola, Ana' });
     expect(rutaActual(enrutador)).toBe('/resumen');
     expect(usuario.reload).toHaveBeenCalled();
     expect(usuario.getIdToken).toHaveBeenLastCalledWith(true);
@@ -253,7 +253,7 @@ describe('Verifica tu correo (D-40, AUT-01, D-151)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Corregirlo' }));
 
-    await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
+    await screen.findByRole('heading', { name: 'Hola, Ana' });
     expect(rutaActual(enrutador)).toBe('/resumen');
     expect(deleteUser).not.toHaveBeenCalled();
   });
@@ -295,7 +295,7 @@ describe('Verifica tu correo (D-40, AUT-01, D-151)', () => {
         canalPrueba.postMessage({ tipo: 'correo_verificado' });
       });
 
-      await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
+      await screen.findByRole('heading', { name: 'Hola, Ana' });
       expect(rutaActual(enrutador)).toBe('/resumen');
       expect(usuario.reload).toHaveBeenCalledTimes(1);
       await waitFor(() =>
@@ -359,7 +359,7 @@ describe('Verifica tu correo (D-40, AUT-01, D-151)', () => {
         soltarPrimero();
       });
 
-      await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
+      await screen.findByRole('heading', { name: 'Hola, Ana' });
       expect(rutaActual(enrutador)).toBe('/resumen');
       expect(api.solicitudes('POST /autenticacion/panel/firebase')).toHaveLength(3);
     } finally {
@@ -385,7 +385,7 @@ describe('Verifica tu correo (D-40, AUT-01, D-151)', () => {
       window.dispatchEvent(new Event('focus'));
     });
 
-    await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
+    await screen.findByRole('heading', { name: 'Hola, Ana' });
     expect(rutaActual(enrutador)).toBe('/resumen');
     expect(usuario.reload).toHaveBeenCalledTimes(1);
     expect(usuario.getIdToken).toHaveBeenLastCalledWith(true);
@@ -405,7 +405,7 @@ describe('Verifica tu correo (D-40, AUT-01, D-151)', () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
 
-    await screen.findByRole('heading', { name: 'Hola, Ana Pérez' });
+    await screen.findByRole('heading', { name: 'Hola, Ana' });
     expect(rutaActual(enrutador)).toBe('/resumen');
     expect(usuario.reload).toHaveBeenCalledTimes(1);
   });
