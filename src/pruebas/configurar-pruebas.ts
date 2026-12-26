@@ -24,7 +24,9 @@ globalThis.ResizeObserver ??= class {
 vi.mock('leaflet', () => import('@/pruebas/mapa-falso'));
 
 afterEach(() => {
-  cleanup();
+  if (typeof document !== 'undefined') {
+    cleanup();
+  }
   // sonner guarda los avisos en un estado global: sin esto se filtran a la prueba siguiente.
   toast.dismiss();
   // La sesion vive en memoria del modulo y en localStorage: cada prueba empieza sin ella.
@@ -32,7 +34,11 @@ afterEach(() => {
   almacenSesion.limpiarCierrePendiente();
   reiniciarEstadoInactividad();
   reiniciarEstadoVerificacionPruebas();
-  localStorage.clear();
-  sessionStorage.clear();
+  if (typeof localStorage !== 'undefined' && typeof localStorage.clear === 'function') {
+    localStorage.clear();
+  }
+  if (typeof sessionStorage !== 'undefined' && typeof sessionStorage.clear === 'function') {
+    sessionStorage.clear();
+  }
   firebaseFalso.reiniciar();
 });
