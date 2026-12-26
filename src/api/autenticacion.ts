@@ -6,6 +6,7 @@ import type {
   DatosSesionPanel,
   EntradaCanjeFirebase,
   PerfilUsuario,
+  SesionAbierta,
 } from './contrato';
 
 // D-40, D-149: canjea el ID token de Firebase por la sesion del panel (cookie HttpOnly + tokenAcceso).
@@ -53,7 +54,24 @@ export async function cerrarSesion(senal?: AbortSignal): Promise<void> {
   });
 }
 
-// D-149 (T10.334): tras cambiar la contraseña, revoca todas las demas sesiones del usuario.
+// D-154 (T10.352): sesiones vigentes del usuario autenticado.
+export async function listarSesiones(senal?: AbortSignal): Promise<SesionAbierta[]> {
+  const { datos } = await pedir<SesionAbierta[]>('/usuarios/yo/sesiones', {
+    autenticado: true,
+    senal,
+  });
+  return datos;
+}
+
+// D-154 (T10.352): cierra una sesión individual (distinta de la actual).
+export async function cerrarSesionPorId(sesionId: string): Promise<void> {
+  await pedir<void>(`/usuarios/yo/sesiones/${encodeURIComponent(sesionId)}`, {
+    metodo: 'DELETE',
+    autenticado: true,
+  });
+}
+
+// D-149 (T10.334): tras cambiar la contraseña o desde Sesiones abiertas, revoca las demás sesiones.
 export async function cerrarOtrasSesiones(idToken: string): Promise<void> {
   await pedir<void>('/usuarios/yo/sesiones/cerrar-otras', {
     metodo: 'POST',

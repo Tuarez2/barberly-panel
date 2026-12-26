@@ -107,7 +107,7 @@ describe('Registro con Firebase (HU-AUT-01, AUT-01, D-40)', () => {
     expect(updateProfile).toHaveBeenCalledWith(expect.anything(), { displayName: 'Ana Pérez' });
     expect(api.solicitudes('POST /autenticacion/panel/firebase')[0]?.cuerpo).toEqual({
       idToken: 'id-token-firebase',
-      dispositivo: 'panel web',
+      dispositivo: 'Navegador en computadora',
       aceptarTerminos: true,
     });
     expect(api.solicitudes('POST /autenticacion/correo-verificacion')).toHaveLength(1);
