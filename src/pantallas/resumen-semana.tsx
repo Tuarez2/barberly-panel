@@ -160,7 +160,7 @@ export function GraficoSemanalResumen({ barberiaId, resumen, className }: Props)
         </h2>
         <div
           data-testid="controles-semana"
-          className="flex w-full flex-nowrap items-center justify-between gap-2 sm:w-auto"
+          className="flex w-full flex-wrap items-center justify-between gap-x-1.5 gap-y-1 sm:w-auto sm:flex-nowrap sm:gap-2"
         >
           <div
             role="group"
@@ -181,7 +181,7 @@ export function GraficoSemanalResumen({ barberiaId, resumen, className }: Props)
               onClick={() => setModo('ingresos')}
               className={cn(
                 tipografia.textoChico,
-                'relative z-10 min-h-9 cursor-pointer rounded-chico px-2.5 font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-tinta focus-visible:ring-inset sm:px-3',
+                'relative z-10 min-h-9 cursor-pointer rounded-chico px-2 font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-tinta focus-visible:ring-inset sm:px-3',
                 modo === 'ingresos' ? 'text-tinta' : 'text-texto-secundario hover:text-tinta',
               )}
             >
@@ -194,7 +194,7 @@ export function GraficoSemanalResumen({ barberiaId, resumen, className }: Props)
               onClick={() => setModo('citas')}
               className={cn(
                 tipografia.textoChico,
-                'relative z-10 min-h-9 cursor-pointer rounded-chico px-2.5 font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-tinta focus-visible:ring-inset sm:px-3',
+                'relative z-10 min-h-9 cursor-pointer rounded-chico px-2 font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-tinta focus-visible:ring-inset sm:px-3',
                 modo === 'citas' ? 'text-tinta' : 'text-texto-secundario hover:text-tinta',
               )}
             >
@@ -205,7 +205,7 @@ export function GraficoSemanalResumen({ barberiaId, resumen, className }: Props)
             asChild
             variant="ghost"
             size="sm"
-            className="shrink-0 px-2 whitespace-nowrap text-tinta"
+            className="shrink-0 px-1.5 whitespace-nowrap text-tinta sm:px-2"
           >
             <Link to="/estadisticas">{s.verEstadisticas}</Link>
           </Button>

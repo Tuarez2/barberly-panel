@@ -425,6 +425,9 @@ export const textos = {
     verTodosBloqueos: (total: number) => `Ver los ${total}`,
     metricas: {
       citas: 'Citas de hoy',
+      atendidas: (completadas: number) =>
+        completadas === 1 ? '1 atendida' : `${completadas} atendidas`,
+      quedan: (quedan: number) => (quedan === 1 ? 'queda 1' : `quedan ${quedan}`),
       atendidasYQuedan: (completadas: number, quedan: number) =>
         `${completadas === 1 ? '1 atendida' : `${completadas} atendidas`} · ${quedan === 1 ? 'queda 1' : `quedan ${quedan}`}`,
       porCerrar: (cantidad: number) => (cantidad === 1 ? '1 por cerrar' : `${cantidad} por cerrar`),
@@ -478,8 +481,8 @@ export const textos = {
     sinNombre: 'Cliente',
     estadoConfirmada: 'Confirmada',
     anticipoPagado: 'Anticipo pagado',
-    anticipoPendiente: 'Anticipo pendiente',
-    anticipoPendienteVence: (minutos: number) => `Anticipo pendiente · vence en ${minutos} min`,
+    anticipoPendiente: 'Falta el anticipo',
+    anticipoPendienteVence: (minutos: number) => `Falta el anticipo · vence en ${minutos} min`,
     anticipoVencido: 'Anticipo vencido',
     aviso: {
       DEVOLUCIONES_PENDIENTES: (cantidad: number) =>
@@ -607,11 +610,17 @@ export const textos = {
       buscarAyuda: 'Escribe al menos 2 caracteres',
     },
     estados: {
-      PENDIENTE: 'Pendiente',
+      PENDIENTE: 'Falta el anticipo',
       CONFIRMADA: 'Confirmada',
       COMPLETADA: 'Completada',
       CANCELADA: 'Cancelada',
-      AUSENTE: 'Ausente',
+      AUSENTE: 'No vino',
+    },
+    anticipo: {
+      faltaConMinutos: (minutos: number) => `Falta el anticipo · ${minutos} min`,
+      vencido: 'Anticipo vencido',
+      pagado: 'Anticipo pagado',
+      confirmadaPagado: 'Confirmada · Anticipo pagado',
     },
     marcasCliente: {
       PRIMERA_VISITA: 'Primera visita',
@@ -619,6 +628,28 @@ export const textos = {
       AUSENCIAS: 'Ausencias',
       VOLVIO: 'Volvió',
     },
+    marcasDia: {
+      AUSENCIAS: 'Suele faltar',
+      VOLVIO: 'Volvió después de tiempo',
+    },
+    cabeceraColumna: {
+      citas: (cantidad: number) => (cantidad === 1 ? '1 cita' : `${cantidad} citas`),
+      sinCitas: 'Sin citas',
+      hoyNoTrabaja: 'Hoy no trabaja',
+      noTrabajaDia: 'No trabaja este día',
+      diaLibre: 'Día libre',
+      sinHorario: 'Sin horario',
+      localCerrado: 'Local cerrado',
+      inactivo: 'Ya no atiende',
+    },
+    pausa: 'Pausa',
+    porAprobar: 'Por aprobar',
+    localCerradoHoy: 'Hoy el local está cerrado',
+    localCerradoDia: 'Local cerrado este día',
+    faltanBarberos: (cantidad: number) =>
+      cantidad === 1 ? 'Falta 1 barbero por ver' : `Faltan ${cantidad} barberos por ver`,
+    verMasBarberos: 'Ver siguientes',
+    verAnterioresBarberos: 'Ver anteriores',
     porCerrar: 'Por cerrar',
     leyenda: 'Leyenda',
     bloqueo: 'Bloqueo',

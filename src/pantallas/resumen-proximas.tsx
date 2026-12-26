@@ -15,12 +15,12 @@ import { Card } from '@/componentes/ui/card';
 import { tipografia } from '@/tema';
 import { textos } from '@/textos';
 import { cn } from '@/utilidades/cn';
+import { resolverEstadoAnticipoPendiente, useRelojAnticipos } from '@/utilidades/reloj-anticipo';
 import { aFechaHoraLocal } from '@/utilidades/zona-horaria';
 
 const r = textos.resumen;
 const DIAS_CORTOS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'] as const;
 const MAXIMO_PROXIMAS = 5;
-const TICK_RELOJ_LOCAL_MS = 10_000;
 const DURACION_RESALTE_MS = 1200;
 
 function etiquetaHoraProxima(iso: string, fechaHoy: string, zonaHoraria: string): string {
@@ -53,48 +53,7 @@ export function BloqueProximasResumen({
   className,
 }: Props) {
   const visibles = proximas.slice(0, MAXIMO_PROXIMAS);
-  const hayPendienteConVencimiento = visibles.some(
-    (c) => c.estado === 'PENDIENTE' && c.anticipo?.estado === 'PENDIENTE' && c.anticipo.venceEn,
-  );
-
-  // Reloj local para recalcular "vence en N min" incluso sin conexión (ajuste 3).
-  const [ahoraMs, setAhoraMs] = useState<number>(() => Date.now());
-  useEffect(() => {
-    if (!hayPendienteConVencimiento) return;
-    const intervalo = setInterval(() => setAhoraMs(Date.now()), TICK_RELOJ_LOCAL_MS);
-    return () => clearInterval(intervalo);
-  }, [hayPendienteConVencimiento]);
-
-  // Refresco único cuando un anticipo vence mientras miras la pantalla (nunca en bucle).
-  const vencidasNotificadas = useRef<Set<string>>(new Set());
-  const refAlVencer = useRef(alVencerAnticipo);
-  useEffect(() => {
-    refAlVencer.current = alVencerAnticipo;
-  }, [alVencerAnticipo]);
-
-  useEffect(() => {
-    let debeRefrescar = false;
-    for (const cita of visibles) {
-      if (
-        cita.estado === 'PENDIENTE' &&
-        cita.anticipo?.estado === 'PENDIENTE' &&
-        cita.anticipo.venceEn
-      ) {
-        const venceMs = Date.parse(cita.anticipo.venceEn);
-        if (
-          Number.isFinite(venceMs) &&
-          venceMs <= ahoraMs &&
-          !vencidasNotificadas.current.has(cita.id)
-        ) {
-          vencidasNotificadas.current.add(cita.id);
-          debeRefrescar = true;
-        }
-      }
-    }
-    if (debeRefrescar) {
-      refAlVencer.current();
-    }
-  }, [visibles, ahoraMs]);
+  const ahoraMs = useRelojAnticipos(visibles, alVencerAnticipo);
 
   // Resalta citas nuevas SOLO en actualizaciones de la misma barbería (nunca en primera carga ni
   // al cambiar de barbería).
@@ -179,45 +138,31 @@ export function BloqueProximasResumen({
 
               let nodoEstado: React.ReactNode;
               if (cita.estado === 'PENDIENTE') {
-                const venceEn =
-                  cita.anticipo?.estado === 'PENDIENTE' ? cita.anticipo.venceEn : null;
-                if (venceEn) {
-                  const venceMs = Date.parse(venceEn);
-                  const restanteMs = Number.isFinite(venceMs) ? venceMs - ahoraMs : 0;
-                  if (restanteMs <= 0) {
-                    nodoEstado = (
-                      <span
-                        className={cn(
-                          tipografia.textoChico,
-                          'inline-flex items-center gap-1 font-medium text-error',
-                        )}
-                      >
-                        <Clock3
-                          aria-hidden="true"
-                          strokeWidth={1.75}
-                          className="size-3.5 shrink-0"
-                        />
-                        {r.anticipoVencido}
-                      </span>
-                    );
-                  } else {
-                    const minutos = Math.max(1, Math.ceil(restanteMs / 60_000));
-                    nodoEstado = (
-                      <span
-                        className={cn(
-                          tipografia.textoChico,
-                          'inline-flex items-center gap-1 font-medium text-aviso tabular-nums',
-                        )}
-                      >
-                        <Clock3
-                          aria-hidden="true"
-                          strokeWidth={1.75}
-                          className="size-3.5 shrink-0"
-                        />
-                        {r.anticipoPendienteVence(minutos)}
-                      </span>
-                    );
-                  }
+                const estadoAnticipo = resolverEstadoAnticipoPendiente(cita, ahoraMs);
+                if (estadoAnticipo.tipo === 'VENCIDO') {
+                  nodoEstado = (
+                    <span
+                      className={cn(
+                        tipografia.textoChico,
+                        'inline-flex items-center gap-1 font-medium text-error',
+                      )}
+                    >
+                      <Clock3 aria-hidden="true" strokeWidth={1.75} className="size-3.5 shrink-0" />
+                      {r.anticipoVencido}
+                    </span>
+                  );
+                } else if (estadoAnticipo.tipo === 'VIGENTE') {
+                  nodoEstado = (
+                    <span
+                      className={cn(
+                        tipografia.textoChico,
+                        'inline-flex items-center gap-1 font-medium text-aviso tabular-nums',
+                      )}
+                    >
+                      <Clock3 aria-hidden="true" strokeWidth={1.75} className="size-3.5 shrink-0" />
+                      {r.anticipoPendienteVence(estadoAnticipo.minutos)}
+                    </span>
+                  );
                 } else {
                   nodoEstado = (
                     <span

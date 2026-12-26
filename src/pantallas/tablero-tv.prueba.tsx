@@ -108,19 +108,30 @@ describe('T10.33 (D-82): Tablero para TV (/tablero)', () => {
 
     const citas: CitaAgenda[] = [
       // En curso (empezó hace 10 min, dura 30 min)
-      citaHoy('c-en-curso', -10, 30, {
-        clienteNombre: 'Mateo Villalba',
-        telefono: '+593991112233',
-        marcaCliente: 'AUSENCIAS',
-        servicioNombre: 'Degradado',
-      }),
+      {
+        ...citaHoy('c-en-curso', -10, 30, {
+          clienteNombre: 'Mateo Villalba',
+          telefono: '+593991112233',
+          marcaCliente: 'AUSENCIAS',
+          servicioNombre: 'Degradado',
+        }),
+        anticipo: { estado: 'PAGADO', monto: '5.00', venceEn: null },
+      },
       // Siguiente (en 40 min)
-      citaHoy('c-siguiente', 40, 30, {
-        clienteNombre: 'Diego Paredes',
-        telefono: '+593994445566',
-        marcaCliente: 'PRIMERA_VISITA',
-        servicioNombre: 'Barba',
-      }),
+      {
+        ...citaHoy('c-siguiente', 40, 30, {
+          estado: 'PENDIENTE',
+          clienteNombre: 'Diego Paredes',
+          telefono: '+593994445566',
+          marcaCliente: 'PRIMERA_VISITA',
+          servicioNombre: 'Barba',
+        }),
+        anticipo: {
+          estado: 'PENDIENTE',
+          monto: '4.50',
+          venceEn: DateTime.now().plus({ minutes: 20 }).toUTC().toISO()!,
+        },
+      },
       // Más tarde (en 90 min)
       citaHoy('c-tarde', 90, 30, {
         clienteNombre: 'Luis',
@@ -157,7 +168,9 @@ describe('T10.33 (D-82): Tablero para TV (/tablero)', () => {
     expect(screen.queryByText(/Pedro/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Andrés/)).not.toBeInTheDocument();
 
-    // Cero teléfonos, notas, correos o marcas del cliente.
+    // Cero teléfonos, notas, correos, marcas del cliente ni datos de anticipo (D-157).
+    expect(screen.queryByText(/Anticipo/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\$5\.00|\$4\.50/)).not.toBeInTheDocument();
     expect(screen.queryByText(/59399/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Nota privada/)).not.toBeInTheDocument();
     expect(screen.queryByText('Ausencias')).not.toBeInTheDocument();

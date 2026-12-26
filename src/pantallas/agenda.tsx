@@ -64,25 +64,24 @@ export function Agenda() {
     vista === 'LISTA' || !zona ? null : vista === 'DIA' ? { fecha } : rangoSemana(fecha, zona);
   const agenda = useAgenda(consultaAgenda ? barberiaId : null, consultaAgenda ?? {});
 
+  const refrescarAgenda = () => {
+    if (!barberiaId) return;
+    if (vista === 'LISTA') {
+      const clave = ['barberias', barberiaId, 'citas'] as const;
+      if (clienteConsultas.isFetching({ queryKey: clave }) === 0) {
+        void clienteConsultas.refetchQueries({ queryKey: clave, type: 'active' });
+      }
+    } else {
+      const clave = ['barberias', barberiaId, 'agenda'] as const;
+      if (clienteConsultas.isFetching({ queryKey: clave }) === 0) {
+        void clienteConsultas.refetchQueries({ queryKey: clave, type: 'active' });
+      }
+    }
+  };
+
   // D-156 (ajuste 2): refresco cada 30 s solo con pestaña visible, limitado a agenda/citas de la
   // barbería (nunca invalida ['citas', id] ni solapa peticiones en curso).
-  useActualizacionVisible(
-    () => {
-      if (!barberiaId) return;
-      if (vista === 'LISTA') {
-        const clave = ['barberias', barberiaId, 'citas'] as const;
-        if (clienteConsultas.isFetching({ queryKey: clave }) === 0) {
-          void clienteConsultas.refetchQueries({ queryKey: clave, type: 'active' });
-        }
-      } else {
-        const clave = ['barberias', barberiaId, 'agenda'] as const;
-        if (clienteConsultas.isFetching({ queryKey: clave }) === 0) {
-          void clienteConsultas.refetchQueries({ queryKey: clave, type: 'active' });
-        }
-      }
-    },
-    { activo: Boolean(barberiaId && zona) },
-  );
+  useActualizacionVisible(refrescarAgenda, { activo: Boolean(barberiaId && zona) });
 
   const barberos: BarberoColumna[] = (personal.data?.datos ?? [])
     .filter((p) => p.estado === 'ACTIVO' && p.barbero !== null)
@@ -110,6 +109,17 @@ export function Agenda() {
   const conservarAgenda = Boolean(agenda.data && (!agenda.isError || motivoFalloAgenda !== null));
   const datosAgenda = conservarAgenda ? agenda.data : undefined;
 
+  const diaActual = datosAgenda?.dias.find((d) => d.fecha === fecha);
+  const barberosDia = diaActual?.barberos ?? [];
+
+  // Para el filtro de barberos incluimos los activos y cualquier barbero de dia.barberos (ej. INACTIVO con citas).
+  const barberosFiltro: BarberoColumna[] = [
+    ...barberos,
+    ...barberosDia
+      .filter((b) => !barberos.some((a) => a.id === b.barberoId))
+      .map((b) => ({ id: b.barberoId, nombre: b.nombreVisible, urlFoto: b.urlFoto })),
+  ];
+
   let cuerpo: React.ReactNode;
   if (
     !barberiaId ||
@@ -134,6 +144,42 @@ export function Agenda() {
         alAbrirCita={irACita}
       />
     );
+  } else if (vista === 'DIA' && datosAgenda) {
+    // Ajuste 8: "Invitar barbero" solo si la API no devuelve ningún barbero para ese día;
+    // un barbero INACTIVO con citas debe verse aunque no quede ninguno activo.
+    if (barberosDia.length === 0) {
+      cuerpo = (
+        <EstadoVacio
+          icono={CalendarX}
+          texto={t.sinBarberos}
+          textoAccion={t.invitarBarbero}
+          alAccion={() => void navegar('/equipo/invitar')}
+          varianteAccion="outline"
+        />
+      );
+    } else {
+      const columnas = barberoId
+        ? barberosDia.filter((b) => b.barberoId === barberoId)
+        : barberosDia;
+      const diaSemana = DateTime.fromISO(fecha, { zone: 'UTC' }).weekday % 7;
+      const horarioDia = barberia.data?.horarios?.find((h) => h.diaSemana === diaSemana) ?? null;
+      cuerpo = (
+        <AgendaDia
+          barberiaId={barberiaId}
+          fecha={fecha}
+          hoy={hoy}
+          zona={zona}
+          barberos={columnas}
+          dia={diaActual}
+          horarioDia={horarioDia}
+          estado={estado}
+          esHoy={fecha === hoy}
+          alRegistrar={registrar}
+          alAbrirCita={irACita}
+          alVencerAnticipo={refrescarAgenda}
+        />
+      );
+    }
   } else if (barberos.length === 0) {
     cuerpo = (
       <EstadoVacio
@@ -142,23 +188,6 @@ export function Agenda() {
         textoAccion={t.invitarBarbero}
         alAccion={() => void navegar('/equipo/invitar')}
         varianteAccion="outline"
-      />
-    );
-  } else if (vista === 'DIA' && datosAgenda) {
-    const columnas = barberoId ? barberos.filter((b) => b.id === barberoId) : barberos;
-    const diaSemana = DateTime.fromISO(fecha, { zone: 'UTC' }).weekday % 7;
-    const horarioDia = barberia.data?.horarios?.find((h) => h.diaSemana === diaSemana) ?? null;
-    cuerpo = (
-      <AgendaDia
-        fecha={fecha}
-        zona={zona}
-        barberos={columnas}
-        dia={datosAgenda.dias.find((d) => d.fecha === fecha)}
-        horarioDia={horarioDia}
-        estado={estado}
-        esHoy={fecha === hoy}
-        alRegistrar={registrar}
-        alAbrirCita={irACita}
       />
     );
   } else if (datosAgenda) {
@@ -219,7 +248,7 @@ export function Agenda() {
             />
           )}
           <BotonFiltros
-            barberos={barberos}
+            barberos={barberosFiltro}
             barberoId={barberoId}
             estado={estado}
             alCambiarBarbero={(id) => cambiar({ barberoId: id })}

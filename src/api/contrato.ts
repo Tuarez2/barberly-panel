@@ -3904,7 +3904,19 @@ export const esquemaConsultaAgenda = z
 
 export type ConsultaAgenda = z.infer<typeof esquemaConsultaAgenda>;
 
+export const ESTADOS_ANTICIPO_RESUMEN = ['PAGADO', 'PENDIENTE'] as const;
+
+export const esquemaAnticipoCitaResumen = z.object({
+  estado: z.enum(ESTADOS_ANTICIPO_RESUMEN),
+  monto: z.string().regex(/^\d+\.\d{2}$/),
+  venceEn: z.iso.datetime().nullable(),
+});
+
+export type AnticipoCitaResumen = z.infer<typeof esquemaAnticipoCitaResumen>;
+
 // <citaAgenda>: todos los estados; pendienteDeCierre como en CitaPersonal (RN-20, AGE-11).
+// D-157: `anticipo` va presente (objeto o null) solo en GET /barberias/:id/agenda cuando consulta
+// un PROPIETARIO sin barberoId; omitido con barberoId, para BARBERO y en GET /barberias/:id/citas.
 export const esquemaCitaAgenda = z.object({
   id: z.uuid(),
   estado: z.enum(ESTADOS_CITA),
@@ -3915,6 +3927,7 @@ export const esquemaCitaAgenda = z.object({
   marcaCliente: esquemaMarcaCliente.nullable().optional(),
   servicio: z.object({ id: z.uuid(), nombre: z.string() }),
   barbero: z.object({ id: z.uuid(), nombreVisible: z.string() }),
+  anticipo: esquemaAnticipoCitaResumen.nullable().optional(),
 });
 
 export type CitaAgenda = z.infer<typeof esquemaCitaAgenda>;
@@ -4347,9 +4360,35 @@ export const esquemaJornadaAgenda = z.object({
 
 export type JornadaAgenda = z.infer<typeof esquemaJornadaAgenda>;
 
+// D-157: disponibilidad por barbero en cada dia de GET /barberias/:id/agenda cuando consulta un
+// PROPIETARIO sin barberoId. Invariante: si `jornada` es null, `motivo` nunca es null; si hay
+// `jornada`, `motivo` es null.
+export const MOTIVOS_BARBERO_AGENDA = [
+  'SIN_HORARIO',
+  'NO_TRABAJA',
+  'DIA_LIBRE',
+  'LOCAL_CERRADO',
+  'INACTIVO',
+] as const;
+
+export const esquemaMotivoBarberoAgenda = z.enum(MOTIVOS_BARBERO_AGENDA);
+export type MotivoBarberoAgenda = z.infer<typeof esquemaMotivoBarberoAgenda>;
+
+export const esquemaBarberoDiaAgenda = z.object({
+  barberoId: z.uuid(),
+  nombreVisible: z.string(),
+  urlFoto: z.string().nullable(),
+  jornada: esquemaJornadaAgenda.nullable(),
+  pausas: z.array(esquemaJornadaAgenda),
+  huecos: z.array(esquemaHuecoAgenda),
+  motivo: esquemaMotivoBarberoAgenda.nullable(),
+});
+
+export type BarberoDiaAgenda = z.infer<typeof esquemaBarberoDiaAgenda>;
+
 // Un dia local: citas por iniciaEn ascendente; totalCitas sin CANCELADA; bloqueos que tocan el dia
 // (tambien los de toda la barberia); huecos, jornada, completadas e ingresos (RN-37) solo al
-// consultar un barbero, si no nulos.
+// consultar un barbero, si no nulos; `barberos` solo cuando consulta PROPIETARIO sin barberoId.
 export const esquemaDiaAgenda = z.object({
   fecha: z.string().regex(FORMATO_FECHA_LOCAL),
   totalCitas: z.number().int(),
@@ -4362,6 +4401,7 @@ export const esquemaDiaAgenda = z.object({
   bloqueos: z.array(esquemaBloqueo),
   huecos: z.array(esquemaHuecoAgenda).nullable(),
   jornada: esquemaJornadaAgenda.nullable(),
+  barberos: z.array(esquemaBarberoDiaAgenda).optional(),
 });
 
 export type DiaAgenda = z.infer<typeof esquemaDiaAgenda>;
@@ -4777,20 +4817,11 @@ export const esquemaOcupacionMinutos = z.object({
 
 export type OcupacionMinutos = z.infer<typeof esquemaOcupacionMinutos>;
 
-export const ESTADOS_ANTICIPO_RESUMEN = ['PAGADO', 'PENDIENTE'] as const;
-
-export const esquemaAnticipoCitaResumen = z.object({
-  estado: z.enum(ESTADOS_ANTICIPO_RESUMEN),
-  monto: z.string().regex(/^\d+\.\d{2}$/),
-  venceEn: z.iso.datetime().nullable(),
-});
-
 export const esquemaCitaProximaResumen = esquemaCitaAgenda.extend({
   precioReserva: z.string().regex(/^\d+\.\d{2}$/),
   anticipo: esquemaAnticipoCitaResumen.nullable(),
 });
 
-export type AnticipoCitaResumen = z.infer<typeof esquemaAnticipoCitaResumen>;
 export type CitaProximaResumen = z.infer<typeof esquemaCitaProximaResumen>;
 
 export const esquemaResumenDia = z.object({
